@@ -197,7 +197,12 @@ class ContentValidatorTest {
                 .extracting("file", "pointer", "rule")
                 .containsExactlyInAnyOrder(
                         tuple("media.json", "/flag-chile/url", ContentRule.SCHEMA_VIOLATION),
-                        tuple("media.json", "/flag-japan/url", ContentRule.SCHEMA_VIOLATION));
+                        tuple("media.json", "/flag-japan/url", ContentRule.SCHEMA_VIOLATION),
+                        // A opção da Escolha só aceita imagem bundled (história 3.1).
+                        tuple(
+                                S2,
+                                "/activities/0/items/0/options/1/mediaKey",
+                                ContentRule.MEDIA_NOT_BUNDLED_IMAGE));
     }
 
     @Test

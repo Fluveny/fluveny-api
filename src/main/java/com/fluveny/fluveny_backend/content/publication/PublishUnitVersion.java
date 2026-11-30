@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.content.publication;
 
+import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.validation.ContentError;
 import com.fluveny.fluveny_backend.content.validation.ContentValidator;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
@@ -164,7 +165,11 @@ public class PublishUnitVersion {
             Instant createdAt,
             boolean published) {}
 
-    /** Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}. */
+    /**
+     * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
+     * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
+     * (história 3.1).
+     */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = new HashMap<>();
         this.typeSources
@@ -187,26 +192,16 @@ public class PublishUnitVersion {
             for (int i = 0; i < activities.size(); i++) {
                 JsonNode activity = activities.get(i);
                 String type = activity.get("type").asString();
-                String version = since.get(type);
-                if (version == null || !atMost(version, min)) {
-                    problems.add(
-                            new ContentProblem(
-                                    file,
-                                    "/activities/" + i + "/type",
-                                    activity.path("activityKey").asString(null),
-                                    "UNSUPPORTED_ACTIVITY_TYPE",
-                                    (version == null)
-                                            ? "O Tipo "
-                                                    + type
-                                                    + " ainda não tem sinceAppVersion: nenhuma"
-                                                    + " versão do App o renderiza."
-                                            : "O Tipo "
-                                                    + type
-                                                    + " só é renderizado a partir do App "
-                                                    + version
-                                                    + ", acima do mínimo "
-                                                    + min
-                                                    + "."));
+                String key = activity.path("activityKey").asString(null);
+                String at = "/activities/" + i;
+                checkType(type, since, min, file, at + "/type", key, problems);
+                if (ChoiceActivity.TYPE.equals(type)) {
+                    String variant =
+                            ChoiceActivity.variantSupportType(
+                                    activity.path("variant").asString(null));
+                    if (variant != null) {
+                        checkType(variant, since, min, file, at + "/variant", key, problems);
+                    }
                 }
             }
         }
@@ -219,6 +214,60 @@ public class PublishUnitVersion {
                             + ") não renderiza; nada foi gravado.",
                     Map.of("errors", List.copyOf(problems)));
         }
+    }
+
+    /**
+     * Confere uma entrada de {@code GET /api/v1/meta}: o Tipo, ou {@code choice:<variant>} na
+     * Escolha (história 3.1), com {@code sinceAppVersion} não nulo e ≤ {@code min}.
+     */
+    private static void checkType(
+            String type,
+            Map<String, String> since,
+            String min,
+            String file,
+            String pointer,
+            String activityKey,
+            List<ContentProblem> problems) {
+        String version = since.get(type);
+        if (version == null || !atMost(version, min)) {
+            problems.add(
+                    new ContentProblem(
+                            file,
+                            pointer,
+                            activityKey,
+                            "UNSUPPORTED_ACTIVITY_TYPE",
+                            message(type, version, min)));
+        }
+    }
+
+    /**
+     * O detalhe da recusa: o Tipo, ou a variante da Escolha na entrada {@code choice:<variant>}
+     * (história 3.1), que não é Tipo.
+     */
+    private static String message(String type, String version, String min) {
+        int colon = type.indexOf(':');
+        if (colon >= 0) {
+            String variant = "A variante " + type.substring(colon + 1) + " da Escolha";
+            return (version == null)
+                    ? variant + " ainda não tem sinceAppVersion: nenhuma versão do App a renderiza."
+                    : variant
+                            + " só é renderizada a partir do App "
+                            + version
+                            + ", acima do mínimo "
+                            + min
+                            + ".";
+        }
+        return (version == null)
+                ? "O Tipo "
+                        + type
+                        + " ainda não tem sinceAppVersion: nenhuma versão do App o renderiza."
+                : "O Tipo "
+                        + type
+                        + " só é renderizado a partir do App "
+                        + version
+                        + ", acima do mínimo "
+                        + min
+                        + ".";
     }
 
     /** {@code a ≤ b} em X.Y.Z; fora do formato, {@code false}. */

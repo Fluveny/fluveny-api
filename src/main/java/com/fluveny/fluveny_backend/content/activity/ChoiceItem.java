@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Item da Escolha: uma pergunta, de 2 a 6 opções e uma única correta. {@code correctOptionKey} e
- * {@code justification} são {@code x-fluveny-secret}.
+ * Item da Escolha: uma pergunta, de 2 a 4 opções (A–D) e uma única correta. {@code
+ * correctOptionKey} e {@code justification} são {@code x-fluveny-secret}.
  */
 @Schema(name = "ChoiceItem")
 public record ChoiceItem(

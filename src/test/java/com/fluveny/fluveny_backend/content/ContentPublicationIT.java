@@ -375,6 +375,55 @@ class ContentPublicationIT {
         assertThat(versions()).isZero();
     }
 
+    /**
+     * História 3.1: a Escolha {@code s2-flags} da fixture com o {@code variant} pedido. No V/F, as
+     * opções viram {@code true} e {@code false} e as bandeiras saem do pacote.
+     */
+    private static ObjectNode withVariant(String variant) throws Exception {
+        ObjectNode bundle = validBundle();
+        ObjectNode flags = (ObjectNode) bundle.get("stages").get(1).get("activities").get(0);
+        flags.put("variant", variant);
+        if ("truefalse".equals(variant)) {
+            ObjectNode item = (ObjectNode) flags.get("items").get(0);
+            ArrayNode options = item.putArray("options");
+            options.addObject().put("optionKey", "true").put("text", "True");
+            options.addObject().put("optionKey", "false").put("text", "False");
+            item.put("correctOptionKey", "true");
+            ((ObjectNode) bundle.get("media")).removeAll();
+        }
+        return bundle;
+    }
+
+    /**
+     * História 3.1: V/F e Guess Who dependem de {@code choice:<variant>} em {@code /api/v1/meta},
+     * sem {@code sinceAppVersion} até a tag do App, então a publicação os recusa com o App mínimo;
+     * Q&A depende só de {@code choice}.
+     */
+    @Test
+    void trueFalseAndGuessWhoWithoutAppVersionAre422AndQaIsPublished() throws Exception {
+        for (String variant : List.of("truefalse", "guesswho")) {
+            publish(UNIT, withVariant(variant))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(
+                            jsonPath("$.errors[0].file")
+                                    .value("units/unit-1/stages/s2-where-from.json"))
+                    .andExpect(jsonPath("$.errors[0].pointer").value("/activities/0/variant"))
+                    .andExpect(jsonPath("$.errors[0].key").value("s2-flags"))
+                    .andExpect(jsonPath("$.errors[0].rule").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                    .andExpect(
+                            jsonPath("$.errors[0].message")
+                                    .value(
+                                            "A variante "
+                                                    + variant
+                                                    + " da Escolha ainda não tem sinceAppVersion:"
+                                                    + " nenhuma versão do App a renderiza."));
+        }
+        assertThat(versions()).isZero();
+        publish(UNIT, withVariant("qa")).andExpect(status().isCreated());
+    }
+
     @Test
     void theUnitKeyOfThePathMustMatchTheBundle() throws Exception {
         publish("/api/v1/admin/content/units/unit-9/versions", validBundle())

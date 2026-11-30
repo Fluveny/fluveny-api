@@ -489,6 +489,10 @@
             "enum" : [ "choice" ],
             "type" : "string"
           },
+          "variant" : {
+            "enum" : [ "vocab", "qa", "truefalse", "guesswho" ],
+            "type" : "string"
+          },
           "xp" : {
             "format" : "int32",
             "type" : "integer"
@@ -516,6 +520,10 @@
           },
           "type" : {
             "enum" : [ "choice" ],
+            "type" : "string"
+          },
+          "variant" : {
+            "enum" : [ "vocab", "qa", "truefalse", "guesswho" ],
             "type" : "string"
           },
           "xp" : {
@@ -598,6 +606,9 @@
       },
       "ChoiceOption" : {
         "properties" : {
+          "alt" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
           "mediaKey" : {
             "type" : "string"
           },

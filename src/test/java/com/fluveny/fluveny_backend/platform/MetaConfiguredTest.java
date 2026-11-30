@@ -42,7 +42,7 @@ class MetaConfiguredTest {
                 .perform(get("/api/v1/meta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.minAppVersion").value("1.4.0"))
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(12))
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(14))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("multiple-choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("1.0.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("fill-in"))
@@ -74,7 +74,12 @@ class MetaConfiguredTest {
                 .andExpect(jsonPath("$.data.activityTypes[10].sinceAppVersion").value("0.1.0"))
                 // História 1.19: o Grammar Time.
                 .andExpect(jsonPath("$.data.activityTypes[11].type").value("grammar"))
-                .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value("0.1.0"));
+                .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value("0.1.0"))
+                // História 3.1: V/F e Guess Who, sem a tag do App que os renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[12].type").value("choice:truefalse"))
+                .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").doesNotExist())
+                .andExpect(jsonPath("$.data.activityTypes[13].type").value("choice:guesswho"))
+                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").doesNotExist());
     }
 
     @TestConfiguration(proxyBeanMethods = false)
