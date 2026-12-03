@@ -36,6 +36,7 @@ class SpeechPersonalizedGraderTest {
                 List.of(personalized),
                 "receptionist",
                 null,
+                null,
                 10);
     }
 

@@ -175,7 +175,8 @@ public class PublishUnitVersion {
      * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo; a Lacuna
      * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
      * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
-     * com um erro por campo.
+     * com um erro por campo; a Escolha com item com {@code personalized}, também a entrada {@code
+     * choice:personalized} (história 3.8), com um erro por item.
      */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = new HashMap<>();
@@ -208,6 +209,19 @@ public class PublishUnitVersion {
                                     activity.path("variant").asString(null));
                     if (variant != null) {
                         checkType(variant, since, min, file, at + "/variant", key, problems);
+                    }
+                    JsonNode items = activity.path("items");
+                    for (int j = 0; j < items.size(); j++) {
+                        if (items.get(j).has("personalized")) {
+                            checkType(
+                                    ChoiceActivity.PERSONALIZED_SUPPORT_TYPE,
+                                    since,
+                                    min,
+                                    file,
+                                    at + "/items/" + j + "/personalized",
+                                    key,
+                                    problems);
+                        }
                     }
                 }
                 if (SpeechActivity.TYPE.equals(type)) {

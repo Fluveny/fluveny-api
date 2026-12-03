@@ -27,9 +27,10 @@ import org.springframework.stereotype.Component;
  * (nulo enquanto ela não existe). A publicação fora do perfil local recusa o Tipo sem ela ou acima
  * do {@code FLUVENY_MIN_APP_VERSION} do ambiente ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}). As
  * entradas {@code choice:<variant>} (história 3.1) fazem o mesmo para as variantes da Escolha que o
- * App 0.1.0 não renderiza, {@code speech:personalized} (história 3.6) para os campos novos da Fala
- * e {@code gaps:profile} (história 3.7) para a ficha e as respostas personalizadas das lacunas;
- * elas não são Tipos e não entram em {@link #COMPLETIONS}.
+ * App 0.1.0 não renderiza, {@code speech:personalized} (história 3.6) para os campos novos da Fala,
+ * {@code gaps:profile} (história 3.7) para a ficha e as respostas personalizadas das lacunas e
+ * {@code choice:personalized} (história 3.8) para a Escolha corrigida pelo gosto; elas não são
+ * Tipos e não entram em {@link #COMPLETIONS}.
  */
 @Component
 public class LearningActivityTypes implements ActivityTypeSource {
@@ -102,7 +103,10 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 new ActivityTypeSupport(SpeechActivity.PERSONALIZED_SUPPORT_TYPE, null),
                 // História 3.7: a Lacuna com profile ou personalized (e o Extra Help da Resposta
                 // Livre com personalized), sem a tag do App que a renderiza.
-                new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null));
+                new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null),
+                // História 3.8: a Escolha corrigida pelo gosto do Swipe (personalized), sem a tag
+                // do App que a usa.
+                new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

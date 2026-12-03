@@ -37,6 +37,7 @@ class SpeechGraderTest {
                 null,
                 null,
                 null,
+                null,
                 10);
     }
 

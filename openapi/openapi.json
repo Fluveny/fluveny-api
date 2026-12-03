@@ -859,6 +859,15 @@
             },
             "type" : "array"
           },
+          "personalized" : {
+            "description" : "A opção certa pelo gosto do aluno; vale a primeira entrada aplicável, senão o correctOptionKey.",
+            "items" : {
+              "$ref" : "#/components/schemas/ChoicePersonalized"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
+          },
           "question" : {
             "$ref" : "#/components/schemas/ContentText"
           }
@@ -900,6 +909,22 @@
           }
         },
         "required" : [ "optionKey" ],
+        "type" : "object"
+      },
+      "ChoicePersonalized" : {
+        "properties" : {
+          "correctOptionKey" : {
+            "description" : "A opção certa para quem gosta do item.",
+            "type" : "string"
+          },
+          "whenLikes" : {
+            "description" : "O itemKey do Swipe; vale quando o aluno marcou I LIKE nele.",
+            "maxLength" : 40,
+            "pattern" : "^[a-z][a-zA-Z0-9]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "correctOptionKey", "whenLikes" ],
         "type" : "object"
       },
       "Completion" : {
@@ -1002,6 +1027,10 @@
             "minItems" : 1,
             "type" : "array"
           },
+          "scene" : {
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
+            "type" : "string"
+          },
           "title" : {
             "$ref" : "#/components/schemas/ContentText"
           },
@@ -1024,6 +1053,10 @@
             },
             "minItems" : 1,
             "type" : "array"
+          },
+          "scene" : {
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
+            "type" : "string"
           },
           "title" : {
             "$ref" : "#/components/schemas/ContentText"
@@ -2127,6 +2160,10 @@
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
           },
+          "scene" : {
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
+            "type" : "string"
+          },
           "target" : {
             "$ref" : "#/components/schemas/ContentText",
             "description" : "A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno."
@@ -2177,6 +2214,10 @@
           },
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
+          },
+          "scene" : {
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
+            "type" : "string"
           },
           "target" : {
             "$ref" : "#/components/schemas/ContentText",
@@ -2474,6 +2515,10 @@
       },
       "StudentDashboardStage" : {
         "properties" : {
+          "optionalNext" : {
+            "$ref" : "#/components/schemas/StudentDashboardNext",
+            "description" : "Num Estágio COMPLETED, a primeira Atividade da versão publicada sem registro do Aluno (nova depois da conclusão), opcional: a conclusão não muda. Ausente nos outros estados e sem Atividade nova."
+          },
           "stageKey" : {
             "type" : "string"
           },
