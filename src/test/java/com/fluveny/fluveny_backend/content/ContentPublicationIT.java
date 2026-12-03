@@ -85,6 +85,7 @@ class ContentPublicationIT {
         Types.GAPS_SINCE.set("0.0.0");
         Types.FREE_SINCE.set("0.0.0");
         Types.GRAMMAR_SINCE.set("0.0.0");
+        Types.BUILD_SINCE.set(null);
     }
 
     static ObjectNode validBundle() throws Exception {
@@ -520,6 +521,57 @@ class ContentPublicationIT {
         assertThat(versions()).isZero();
     }
 
+    /**
+     * História 3.5: o Build a Sentence fica no source real do {@code learning} sem {@code
+     * sinceAppVersion} até a tag do App, então a publicação o recusa com o App mínimo.
+     */
+    @Test
+    void aBuildWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
+        activities.add(buildFixture());
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(
+                        jsonPath("$.errors[0].pointer")
+                                .value("/activities/" + (activities.size() - 1) + "/type"))
+                .andExpect(jsonPath("$.errors[0].key").value("s3-build-cake"));
+        assertThat(versions()).isZero();
+    }
+
+    /**
+     * História 3.5: com a tag do App, o Build a Sentence publica, e a visão do aluno traz os blocos
+     * e o {@code leftOver}, sem as formas aceitas nem a justificativa.
+     */
+    @Test
+    void theBuildStudentViewHasNoAcceptedNorJustification() throws Exception {
+        Types.BUILD_SINCE.set("0.0.0");
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(0).get("activities");
+        activities.add(buildFixture());
+        publish(UNIT, bundle).andExpect(status().isCreated());
+        String at = "$.data.activities[" + (activities.size() - 1) + "]";
+        this.mvc
+                .perform(get("/api/v1/units/unit-1/stages/s1-meet-alex"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(at + ".type").value("build"))
+                .andExpect(jsonPath(at + ".blocks.length()").value(6))
+                .andExpect(jsonPath(at + ".blocks[1].text").value("don't"))
+                .andExpect(jsonPath(at + ".leftOver").value(2))
+                .andExpect(jsonPath(at + ".accepted").doesNotExist())
+                .andExpect(jsonPath(at + ".justification").doesNotExist());
+    }
+
+    private static JsonNode buildFixture() throws Exception {
+        try (var in =
+                ContentPublicationIT.class.getResourceAsStream(
+                        "/content-fixtures/activities/build-activity-full.json")) {
+            return JsonMapper.builder().build().readTree(in);
+        }
+    }
+
     @Test
     void theUnitKeyOfThePathMustMatchTheBundle() throws Exception {
         publish("/api/v1/admin/content/units/unit-9/versions", validBundle())
@@ -840,6 +892,9 @@ class ContentPublicationIT {
         /** O do Grammar Time (história 1.19). */
         static final AtomicReference<String> GRAMMAR_SINCE = new AtomicReference<>("0.0.0");
 
+        /** O do Build a Sentence (história 3.5); nulo vale o source real (sem tag). */
+        static final AtomicReference<String> BUILD_SINCE = new AtomicReference<>(null);
+
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE)
         ActivityTypeSource testTypes() {
@@ -870,6 +925,9 @@ class ContentPublicationIT {
                 }
                 if (GRAMMAR_SINCE.get() != null) {
                     types.add(new ActivityTypeSupport("grammar", GRAMMAR_SINCE.get()));
+                }
+                if (BUILD_SINCE.get() != null) {
+                    types.add(new ActivityTypeSupport("build", BUILD_SINCE.get()));
                 }
                 return types;
             };
