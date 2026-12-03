@@ -17,10 +17,7 @@ public record DialogueActivityStudentView(
         @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = DialogueActivity.TYPE)
                 String type,
         @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
-        @Schema(
-                        description = Scene.DESCRIPTION,
-                        allowableValues = {Scene.ROOM, Scene.OFFICE, Scene.CAFE, Scene.BOARD})
-                String scene,
+        @Schema(description = Scene.DESCRIPTION) String scene,
         @ArraySchema(minItems = 1, schema = @Schema(requiredMode = RequiredMode.REQUIRED))
                 @Schema(requiredMode = RequiredMode.REQUIRED)
                 List<DialogueLine> lines)

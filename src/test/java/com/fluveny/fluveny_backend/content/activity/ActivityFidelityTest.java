@@ -245,6 +245,9 @@ class ActivityFidelityTest {
         return permittedTypes(family).get(type);
     }
 
+    /** Marca de enum que vale só no conteúdo; o record expõe o campo como string (scene, 3.8). */
+    private static final String OPEN_ENUM_MARKER = "x-fluveny-open-enum";
+
     /** O formato de um nó do JSON Schema: tipo, enum, propriedades, required e itens. */
     static Object schemaShape(Resolved schema, boolean withoutSecrets) {
         JsonNode node = schema.node();
@@ -259,6 +262,12 @@ class ActivityFidelityTest {
         if (node.has("const")) {
             shape.put("type", jsonType(node.get("const")));
             shape.put("enum", List.of(node.get("const").asString()));
+            return shape;
+        }
+        // Enum aberto (história 3.8, scene): o conteúdo valida os valores, mas o record e o
+        // OpenAPI expõem string, para um valor novo não ser valor novo de enum na resposta.
+        if (node.has("enum") && node.path(OPEN_ENUM_MARKER).asBoolean(false)) {
+            shape.put("type", jsonType(node.get("enum").get(0)));
             return shape;
         }
         if (node.has("enum")) {

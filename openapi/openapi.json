@@ -1028,8 +1028,7 @@
             "type" : "array"
           },
           "scene" : {
-            "description" : "O cenário desenhado atrás da Atividade (história 3.8); ausente vale room.",
-            "enum" : [ "room", "office", "cafe", "board" ],
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
             "type" : "string"
           },
           "title" : {
@@ -1056,8 +1055,7 @@
             "type" : "array"
           },
           "scene" : {
-            "description" : "O cenário desenhado atrás da Atividade (história 3.8); ausente vale room.",
-            "enum" : [ "room", "office", "cafe", "board" ],
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
             "type" : "string"
           },
           "title" : {
@@ -2163,8 +2161,7 @@
             "$ref" : "#/components/schemas/ContentText"
           },
           "scene" : {
-            "description" : "O cenário desenhado atrás da Atividade (história 3.8); ausente vale room.",
-            "enum" : [ "room", "office", "cafe", "board" ],
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
             "type" : "string"
           },
           "target" : {
@@ -2219,8 +2216,7 @@
             "$ref" : "#/components/schemas/ContentText"
           },
           "scene" : {
-            "description" : "O cenário desenhado atrás da Atividade (história 3.8); ausente vale room.",
-            "enum" : [ "room", "office", "cafe", "board" ],
+            "description" : "O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece.",
             "type" : "string"
           },
           "target" : {

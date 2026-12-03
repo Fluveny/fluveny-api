@@ -42,8 +42,9 @@
       "maxLength": 30
     },
     "scene": {
-      "description": "História 3.8: o cenário desenhado atrás da Fala (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto.",
-      "enum": ["room", "office", "cafe", "board"]
+      "description": "História 3.8: o cenário desenhado atrás da Fala (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto. x-fluveny-open-enum: o enum vale só no conteúdo; na API o campo é string, para um cenário novo não quebrar o contrato.",
+      "enum": ["room", "office", "cafe", "board"],
+      "x-fluveny-open-enum": true
     },
     "expressions": {
       "description": "O painel de expressões de apoio (\"Expressions you can use\"), com os termos [[texto|expressionKey]] tocáveis. Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",

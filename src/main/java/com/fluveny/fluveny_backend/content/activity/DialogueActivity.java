@@ -19,10 +19,7 @@ public record DialogueActivity(
         @Schema(requiredMode = RequiredMode.REQUIRED) String activityKey,
         @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = TYPE) String type,
         @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
-        @Schema(
-                        description = Scene.DESCRIPTION,
-                        allowableValues = {Scene.ROOM, Scene.OFFICE, Scene.CAFE, Scene.BOARD})
-                String scene,
+        @Schema(description = Scene.DESCRIPTION) String scene,
         @ArraySchema(minItems = 1, schema = @Schema(requiredMode = RequiredMode.REQUIRED))
                 @Schema(requiredMode = RequiredMode.REQUIRED)
                 List<DialogueLine> lines)
