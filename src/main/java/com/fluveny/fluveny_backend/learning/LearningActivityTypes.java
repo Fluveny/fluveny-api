@@ -35,6 +35,12 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_1_0 = "0.1.0";
 
     /**
+     * A tag {@code v0.2.0} do {@code fluveny-app} (história 3.1): a primeira versão do App que
+     * renderiza as variantes V/F e Guess Who da Escolha.
+     */
+    static final String APP_0_2_0 = "0.2.0";
+
+    /**
      * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19). Os
      * expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time) só são
      * vistos; a Escolha, o Associar e as Lacunas não se concluem sem Tentativa; a Fala pode ser
@@ -76,9 +82,11 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 new ActivityTypeSupport(GrammarActivity.TYPE, APP_0_1_0),
                 // História 3.1: as variantes da Escolha que o App 0.1.0 não renderiza.
                 new ActivityTypeSupport(
-                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_TRUE_FALSE), null),
+                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_TRUE_FALSE),
+                        APP_0_2_0),
                 new ActivityTypeSupport(
-                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO), null));
+                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO),
+                        APP_0_2_0));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

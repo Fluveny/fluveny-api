@@ -44,7 +44,8 @@ class LearningActivityTypesTest {
         assertThat(new LearningActivityTypes().activityTypes())
                 .filteredOn(support -> support.type().contains(":"))
                 .extracting(ActivityTypeSupport::type, ActivityTypeSupport::sinceAppVersion)
-                .containsExactly(tuple("choice:truefalse", null), tuple("choice:guesswho", null));
+                .containsExactly(
+                        tuple("choice:truefalse", "0.2.0"), tuple("choice:guesswho", "0.2.0"));
         assertThat(ChoiceActivity.variantSupportType("qa")).isNull();
         assertThat(ChoiceActivity.variantSupportType("vocab")).isNull();
         assertThat(ChoiceActivity.variantSupportType(null)).isNull();

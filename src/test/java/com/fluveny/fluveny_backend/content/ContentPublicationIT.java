@@ -750,6 +750,9 @@ class ContentPublicationIT {
             return () -> {
                 List<ActivityTypeSupport> types = new ArrayList<>();
                 types.add(new ActivityTypeSupport("choice", SINCE.get()));
+                // História 3.1: as variantes sem tag do App, independentes do valor de produção.
+                types.add(new ActivityTypeSupport("choice:truefalse", null));
+                types.add(new ActivityTypeSupport("choice:guesswho", null));
                 if (DIALOGUE_SINCE.get() != null) {
                     types.add(new ActivityTypeSupport("dialogue", DIALOGUE_SINCE.get()));
                 }
