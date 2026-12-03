@@ -1,9 +1,9 @@
 package com.fluveny.fluveny_backend.metrics;
 
 /**
- * Os tipos de evento gravados em {@code events} até aqui (AD-14, histórias 1.20, 2.1, 2.4 e 2.6). O
- * catálogo fechado fica nas Consistency Conventions da spine; um tipo novo ou um campo novo muda a
- * spine antes.
+ * Os tipos de evento gravados em {@code events} até aqui (AD-14, histórias 1.20, 2.1, 2.4, 2.6 e
+ * 3.9). O catálogo fechado fica nas Consistency Conventions da spine; um tipo novo ou um campo novo
+ * muda a spine antes.
  */
 public enum EventType {
     /** Uma abertura do player pelo EXPERIMENTAR AGORA; só o identificador. */
@@ -22,6 +22,12 @@ public enum EventType {
      * O Estágio coberto pelo identificador; um só por {@code (identificador, unitKey, stageKey)}.
      */
     STAGE_COMPLETED,
+
+    /**
+     * A Unidade concluída pelo Aluno (história 3.9); só o {@code metricsId}, uma vez por conclusão
+     * gravada em {@code unit_progress}.
+     */
+    UNIT_COMPLETED,
 
     /** Uma conta de Aluno criada (história 2.1); só o {@code metricsId} e o {@code fromVisitor}. */
     STUDENT_REGISTERED,

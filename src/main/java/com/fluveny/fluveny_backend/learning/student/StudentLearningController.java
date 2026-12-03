@@ -47,7 +47,8 @@ class StudentLearningController {
 
     /** A sequência, nas três escritas de Progresso (história 2.5). */
     private static final String LOCK =
-            " Estágio bloqueado na versão publicada (o anterior não está concluído): 409"
+            " Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no"
+                    + " primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409"
                     + " STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de"
                     + " corrigir). O Estágio é o da Atividade na versão publicada, mesmo com"
                     + " versionId antigo; Atividade ou Estágio fora da versão publicada não"
@@ -61,6 +62,8 @@ class StudentLearningController {
 
     private final StudentStageSummaries summaries;
 
+    private final StudentUnitSummaries unitSummaries;
+
     private final DialogueAnswers dialogueAnswers;
 
     private final AvatarChoicesWriter avatarChoices;
@@ -72,6 +75,7 @@ class StudentLearningController {
             StudentEvents events,
             StudentDashboards dashboards,
             StudentStageSummaries summaries,
+            StudentUnitSummaries unitSummaries,
             DialogueAnswers dialogueAnswers,
             AvatarChoicesWriter avatarChoices,
             SwipeChoicesWriter swipeChoices) {
@@ -79,6 +83,7 @@ class StudentLearningController {
         this.events = events;
         this.dashboards = dashboards;
         this.summaries = summaries;
+        this.unitSummaries = unitSummaries;
         this.dialogueAnswers = dialogueAnswers;
         this.avatarChoices = avatarChoices;
         this.swipeChoices = swipeChoices;
@@ -224,12 +229,15 @@ class StudentLearningController {
                     "O painel do Aluno da sessão, calculado a cada leitura sobre a versão publicada"
                             + " de cada Unidade: XP total (o mesmo do /progress), Badges, Estágios"
                             + " concluídos de total, Resultado médio, o estado de cada Estágio"
-                            + " (COMPLETED, CURRENT, LOCKED) e onde retomar (next). Atividade"
+                            + " (COMPLETED, CURRENT, LOCKED), onde retomar (next) e, por Unidade,"
+                            + " se está concluída (completed) e travada (locked, a Unidade"
+                            + " anterior com Estágios não concluída). Atividade"
                             + " removida do conteúdo só conta no XP. name ausente se o Aluno não"
                             + " informou. A leitura reconcilia as conclusões: um Estágio coberto e"
                             + " ainda não gravado (por exemplo, porque uma versão nova removeu a"
                             + " Atividade pendente) é gravado nela, com completedAt na hora da"
-                            + " leitura, e publica o STAGE_COMPLETED."
+                            + " leitura, e publica o STAGE_COMPLETED; a Unidade coberta, com o"
+                            + " Badge, publica o UNIT_COMPLETED."
                             + SESSION)
     @GetMapping("/dashboard")
     ApiResponse<StudentDashboard> dashboard() {
@@ -252,6 +260,39 @@ class StudentLearningController {
     ApiResponse<StudentStageSummary> stageSummary(
             @PathVariable String unitKey, @PathVariable String stageKey) {
         return ApiResponse.of(this.summaries.summary(userId(), unitKey, stageKey));
+    }
+
+    @Operation(
+            operationId = "getMyUnitSummary",
+            description =
+                    "O resumo da Unidade concluída (a tela de conclusão, história 3.9): versionId e"
+                            + " completedAt da conclusão, a soma do XP, o Resultado médio das"
+                            + " Atividades corrigidas (ausente sem nenhuma), as puladas contadas na"
+                            + " conclusão, a soma do tempo de estudo, em milissegundos, e o Badge"
+                            + " da conclusão (ausente se ainda não foi gravado). XP, média e tempo"
+                            + " somam os registros das Atividades da versão publicada, gravados em"
+                            + " qualquer versão. A leitura reconcilia as conclusões da Unidade como"
+                            + " o /dashboard. A Unidade conclui quando todos os Estágios da versão"
+                            + " publicada estão concluídos e o catálogo dela tem o Badge de"
+                            + " conclusão; a Unidade em breve nunca conclui. Unidade não concluída:"
+                            + " 409 UNIT_NOT_COMPLETED. Unidade fora do publicado: 404 NOT_FOUND."
+                            + SESSION)
+    @GetMapping("/units/{unitKey}/summary")
+    ApiResponse<StudentUnitSummary> unitSummary(@PathVariable String unitKey) {
+        return ApiResponse.of(this.unitSummaries.summary(userId(), unitKey));
+    }
+
+    @Operation(
+            operationId = "getMyBadges",
+            description =
+                    "Os Badges do Aluno da sessão, pela ordem da concessão (história 3.9): badgeKey,"
+                            + " unitKey, nome, mediaKey e critério copiados do catálogo na"
+                            + " concessão, e earnedAt. Nenhum Badge é revogado. Sem Badge, lista"
+                            + " vazia."
+                            + SESSION)
+    @GetMapping("/badges")
+    ApiResponse<StudentBadges> badges() {
+        return ApiResponse.of(this.unitSummaries.badges(userId()));
     }
 
     private static String userId() {

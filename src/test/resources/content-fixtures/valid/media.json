@@ -6,5 +6,9 @@
   "flag-japan": {
     "kind": "image",
     "source": "bundled"
+  },
+  "badge-campus-explorer": {
+    "kind": "image",
+    "source": "bundled"
   }
 }

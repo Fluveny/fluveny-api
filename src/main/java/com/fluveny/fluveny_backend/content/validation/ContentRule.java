@@ -145,9 +145,15 @@ public enum ContentRule {
     MISSING_ALT,
 
     /**
-     * Mídia de opção da Escolha (história 3.1) ou de cartaz da Leitura (história 3.3) que não é
-     * imagem que vem no App ({@code kind} diferente de {@code image} ou {@code source} diferente de
-     * {@code bundled}).
+     * Mais de um Badge {@code UNIT_COMPLETED} no catálogo da Unidade (história 3.9): a Unidade
+     * concede no máximo um. Ponteiro em cada {@code /badges/<i>/rule}.
+     */
+    DUPLICATE_BADGE_RULE,
+
+    /**
+     * Mídia de opção da Escolha (história 3.1), de cartaz da Leitura (história 3.3) ou do Badge
+     * (história 3.9) que não é imagem que vem no App ({@code kind} diferente de {@code image} ou
+     * {@code source} diferente de {@code bundled}).
      */
     MEDIA_NOT_BUNDLED_IMAGE,
 

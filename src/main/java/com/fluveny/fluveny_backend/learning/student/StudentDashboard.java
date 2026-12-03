@@ -13,7 +13,7 @@ import java.util.List;
  * @param name o nome da conta; ausente se o Aluno não informou
  * @param xpTotal a soma do {@code xpAwarded} de todos os registros, inclusive de Atividades
  *     removidas (o mesmo do {@code /progress})
- * @param badgeCount os Badges do Aluno; 0 até a história 3.9
+ * @param badgeCount os Badges do Aluno (história 3.9)
  * @param units as Unidades publicadas, por {@code order}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -42,6 +42,10 @@ public record StudentDashboard(
      *
      * @param versionId a versão publicada, base de todo o cálculo
      * @param comingSoon Unidade publicada sem Estágios ("em breve")
+     * @param completed se o Aluno concluiu a Unidade (história 3.9): gravada uma vez, nunca
+     *     reaberta
+     * @param locked se a Unidade está travada (história 3.9): a Unidade anterior com Estágios ainda
+     *     não foi concluída
      * @param started se o Aluno tem registro em alguma Atividade da versão publicada da Unidade
      *     (COMEÇAR ou CONTINUAR); registro de Atividade removida não conta
      * @param stagesCompleted os Estágios da versão publicada concluídos pelo Aluno
@@ -58,6 +62,21 @@ public record StudentDashboard(
             @Schema(requiredMode = RequiredMode.REQUIRED) int order,
             @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean comingSoon,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "Se o Aluno concluiu a Unidade: todos os Estágios da versão"
+                                            + " publicada concluídos, com o Badge da conclusão."
+                                            + " Gravada uma vez; uma versão nova não reabre.")
+                    boolean completed,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "Se a Unidade está travada: a Unidade anterior (por order)"
+                                            + " com Estágios ainda não foi concluída. Travada, os"
+                                            + " Estágios não concluídos ficam LOCKED, sem next, e"
+                                            + " a escrita neles dá 409 STAGE_LOCKED.")
+                    boolean locked,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean started,
             @Schema(requiredMode = RequiredMode.REQUIRED, minimum = "0") int stagesCompleted,
             @Schema(requiredMode = RequiredMode.REQUIRED, minimum = "0") int stagesTotal,

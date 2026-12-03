@@ -34,5 +34,16 @@
         "We get along really well with our roommates."
       ]
     }
+  ],
+  "badges": [
+    {
+      "badgeKey": "campus-explorer",
+      "name": "Campus Explorer",
+      "mediaKey": "badge-campus-explorer",
+      "criteria": "Finish every stage of Unit 1.",
+      "rule": {
+        "type": "UNIT_COMPLETED"
+      }
+    }
   ]
 }

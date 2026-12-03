@@ -390,7 +390,7 @@ class ContentPublicationIT {
             options.addObject().put("optionKey", "true").put("text", "True");
             options.addObject().put("optionKey", "false").put("text", "False");
             item.put("correctOptionKey", "true");
-            ((ObjectNode) bundle.get("media")).removeAll();
+            ((ObjectNode) bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
         }
         return bundle;
     }

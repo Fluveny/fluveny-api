@@ -114,6 +114,7 @@ class ContentValidatorBundleTest {
     void comingSoonUnitWithoutStagesIsValid() throws Exception {
         ObjectNode bundle = bundle("valid");
         ((ObjectNode) bundle.get("unit")).putArray("stages");
+        ((ObjectNode) bundle.get("unit")).remove("badges");
         bundle.putArray("stages");
         bundle.putObject("media");
         assertThat(VALIDATOR.validateBundle("unit-1", bundle)).isEmpty();
