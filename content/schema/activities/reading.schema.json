@@ -60,8 +60,9 @@
           "$ref": "../text.schema.json"
         },
         "attribution": {
-          "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), exibida sob ela (ex. Photo: Autor, CC BY 4.0).",
-          "$ref": "../text.schema.json"
+          "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), em texto simples, exibida sob ela (ex. Photo: Autor, CC BY 4.0). [ASSUMPTION] a confirmar com Letras: atribuição em texto livre no cartaz.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },

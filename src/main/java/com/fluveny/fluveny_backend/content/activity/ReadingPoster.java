@@ -21,8 +21,12 @@ public record ReadingPoster(
                         requiredMode = RequiredMode.REQUIRED,
                         description = "Texto alternativo da imagem, em inglês (UX-DR140).")
                 ContentText alt,
-        @Schema(description = "A atribuição da imagem (autor e licença CC), exibida sob ela.")
-                ContentText attribution) {
+        @Schema(
+                        description =
+                                "A atribuição da imagem (autor e licença CC), em texto simples,"
+                                        + " exibida sob ela.",
+                        minLength = 1)
+                String attribution) {
 
     public ReadingPoster {
         Objects.requireNonNull(posterKey, "posterKey");

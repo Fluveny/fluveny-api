@@ -1807,8 +1807,9 @@
             "description" : "Texto alternativo da imagem, em inglês (UX-DR140)."
           },
           "attribution" : {
-            "$ref" : "#/components/schemas/ContentText",
-            "description" : "A atribuição da imagem (autor e licença CC), exibida sob ela."
+            "description" : "A atribuição da imagem (autor e licença CC), em texto simples, exibida sob ela.",
+            "minLength" : 1,
+            "type" : "string"
           },
           "mediaKey" : {
             "type" : "string"

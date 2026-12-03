@@ -971,7 +971,7 @@ public final class ContentValidator {
                     ContentRule.READING_SHAPE_MISMATCH,
                     present.isEmpty()
                             ? "A Leitura precisa de uma das formas paragraphs, posters ou entries."
-                            : "A Leitura tem exatamente uma forma, e traz "
+                            : "A Leitura precisa ter exatamente uma forma, mas traz "
                                     + String.join(", ", present)
                                     + ".");
         }
