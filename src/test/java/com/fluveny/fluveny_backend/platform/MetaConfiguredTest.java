@@ -75,11 +75,11 @@ class MetaConfiguredTest {
                 // História 1.19: o Grammar Time.
                 .andExpect(jsonPath("$.data.activityTypes[11].type").value("grammar"))
                 .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value("0.1.0"))
-                // História 3.1: V/F e Guess Who, sem a tag do App que os renderiza.
+                // História 3.1: V/F e Guess Who, com a tag v0.2.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[12].type").value("choice:truefalse"))
-                .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").doesNotExist())
+                .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").value("0.2.0"))
                 .andExpect(jsonPath("$.data.activityTypes[13].type").value("choice:guesswho"))
-                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").doesNotExist());
+                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value("0.2.0"));
     }
 
     @TestConfiguration(proxyBeanMethods = false)
