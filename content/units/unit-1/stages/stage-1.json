@@ -369,7 +369,7 @@
         "Today is your first day on campus. You meet Alex. Alex is new here too.",
         "Alex says: \"Hi, I'm Alex. What's your name?\" You say: \"Hi Alex, I'm {name}. Nice to meet you!\"",
         "Alex is from the United States. You are from {country}. You are the new international student.",
-        "It [[looks like|looks-like]] you and Alex are [[roommates|roommates]]! You live in the same space now."
+        "It [[looks like|looks-like]] you and Alex are [[roommates|roommates]]! You share a room now."
       ]
     },
     {

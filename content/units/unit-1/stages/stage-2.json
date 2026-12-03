@@ -27,7 +27,7 @@
         {
           "lineKey": "describe",
           "speaker": "Alex",
-          "text": "For the ID, you describe yourself to her. Let's build your avatar first!"
+          "text": "For the ID, you need to describe yourself. Let's build your avatar first!"
         }
       ]
     },
@@ -101,7 +101,7 @@
       "type": "reading",
       "title": "Around campus",
       "paragraphs": [
-        "After the Admissions Office, we walk around campus. I want you to meet my professors!",
+        "After the Admissions Office, we walk around campus. I want you to meet some people!",
         "This is Professor Miller. She teaches engineering. She has short gray hair and she wears glasses. I want to be an engineer, so her class is my favorite!",
         "This is Professor Davis. He teaches math. He has dark skin and a black beard. He always wears a blue sweater.",
         "This is Professor Chen. She teaches English. She has long, straight black hair and she wears a red scarf.",
@@ -175,7 +175,7 @@
             {
               "optionKey": "alex",
               "mediaKey": "person-alex",
-              "alt": "A young man with curly black hair and a red T-shirt."
+              "alt": "A young man with curly black hair and a red sweatshirt."
             },
             {
               "optionKey": "davis",
@@ -226,7 +226,7 @@
             {
               "optionKey": "alex",
               "mediaKey": "person-alex",
-              "alt": "A young man with curly black hair and a red T-shirt."
+              "alt": "A young man with curly black hair and a red sweatshirt."
             }
           ],
           "correctOptionKey": "jones",
@@ -262,7 +262,7 @@
             {
               "optionKey": "alex",
               "mediaKey": "person-alex",
-              "alt": "A young man with curly black hair and a red T-shirt."
+              "alt": "A young man with curly black hair and a red sweatshirt."
             },
             {
               "optionKey": "davis",
@@ -294,7 +294,7 @@
         {
           "sentenceKey": "you",
           "form": "you",
-          "sentence": "For the ID, **you** describe yourself to her."
+          "sentence": "For the ID, **you** need to describe yourself."
         },
         {
           "sentenceKey": "he",
@@ -375,7 +375,7 @@
         },
         {
           "exampleKey": "we-freshmen",
-          "text": "Alex and I are freshmen. **We** live on campus."
+          "text": "Alex and I are roommates. **We** live on campus."
         },
         {
           "exampleKey": "they-professors",

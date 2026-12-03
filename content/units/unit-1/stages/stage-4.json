@@ -39,7 +39,7 @@
         {
           "posterKey": "radio-dj",
           "name": "Sam",
-          "text": "Hi, I'm Sam, the DJ of the university radio. I play music every morning. Tell me your favorite song!",
+          "text": "Hi, I'm Sam, the DJ on the university radio. I play music every morning. Tell me your favorite song!",
           "mediaKey": "poster-radio-dj",
           "alt": "A poster of a person with headphones and music notes."
         },
@@ -75,7 +75,7 @@
       "items": [
         {
           "itemKey": "s4-true-false-sam",
-          "question": "Sam is the DJ of the university radio.",
+          "question": "Sam is the DJ on the university radio.",
           "options": [
             {
               "optionKey": "true",
@@ -122,8 +122,8 @@
           "justification": "The Book Club meets **in the library** on Wednesdays."
         },
         {
-          "itemKey": "s4-true-false-miller",
-          "question": "Professor Miller teaches math.",
+          "itemKey": "s4-true-false-fair-day",
+          "question": "The Engineering Fair is on Sunday.",
           "options": [
             {
               "optionKey": "true",
@@ -135,7 +135,7 @@
             }
           ],
           "correctOptionKey": "false",
-          "justification": "Professor Miller teaches **engineering**. Professor Davis teaches math."
+          "justification": "The fair is on **Saturday**."
         },
         {
           "itemKey": "s4-true-false-fair",
