@@ -32,8 +32,8 @@ public enum ContentRule {
      * Atividade avaliada sem resposta aceita (na Escolha, {@code correctOptionKey} fora das opções;
      * no Associar, {@code correctResponseKey} fora de {@code responses} ou repetido entre itens;
      * nas Lacunas do {@code bank} e no Extra Help da Resposta Livre, item sem resposta aceita no
-     * banco ou banco sem palavras para todos os itens ao mesmo tempo; na Resposta Livre, sem {@code
-     * modelAnswer}).
+     * banco ou banco sem palavras para todos os itens ao mesmo tempo, e resposta personalizada sem
+     * escolha fora do banco, história 3.7; na Resposta Livre, sem {@code modelAnswer}).
      */
     MISSING_ACCEPTED_ANSWER,
 
@@ -93,8 +93,11 @@ public enum ContentRule {
      * Texto exibido da Fala sem reserva com {@code {avatar.<campo>}} ou {@code {likes.<item>}}
      * (história 3.6): o {@code target} é a frase de reserva de quem não tem a Variável (Visitante,
      * Avatar ou Swipe pulado), e o {@code title}, o {@code prompt} e cada item de {@code
-     * expressions} não têm reserva. As frases com escolhas vão em {@code personalized}. Ponteiro no
-     * texto (ou na variante de pronome); só conta placeholder da gramática.
+     * expressions} não têm reserva. As frases com escolhas vão em {@code personalized}. Nas Lacunas
+     * e no Extra Help da Resposta Livre (história 3.7), o mesmo para os textos fora de {@code
+     * items[].personalized}: {@code title}, {@code prompt}, {@code lines}, {@code bank[].text},
+     * {@code items[].accepted} (a reserva) e {@code items[].justification}. Ponteiro no texto (ou
+     * na variante de pronome); só conta placeholder da gramática.
      */
     CHOICE_PLACEHOLDER_IN_TARGET,
 
@@ -102,7 +105,8 @@ public enum ContentRule {
      * Frase personalizada da Fala (história 3.6) sem {@code whenLikes} e sem nenhum {@code
      * {avatar.<campo>}} ou {@code {likes.<item>}} em alguma variante de pronome: ela sempre se
      * aplicaria e esconderia o {@code target} de reserva. Ponteiro na variante do {@code target} da
-     * entrada.
+     * entrada. Vale também para a resposta personalizada de um item das lacunas (história 3.7), que
+     * esconderia o {@code accepted}, com o ponteiro na variante do {@code accepted} da entrada.
      */
     PERSONALIZED_WITHOUT_CHOICE,
 

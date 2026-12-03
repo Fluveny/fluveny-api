@@ -51,6 +51,31 @@ class StudentViewProjectorTest {
         }
     }
 
+    /**
+     * História 3.7: a visão do aluno da Lacuna da ficha traz {@code profile} e não traz {@code
+     * accepted} nem {@code personalized}; o Extra Help da Resposta Livre herda o segredo.
+     */
+    @Test
+    void theProfileGapsKeepProfileAndDropThePersonalizedAnswers() throws Exception {
+        for (String type : new String[] {"gaps", "free"}) {
+            JsonNode projected =
+                    this.projector.project(
+                            fixture(type + "-activity-full.json"), StudentViewProjector.ACTIVITY);
+            assertThat(projected).as(type).isEqualTo(fixture(type + "-student-view-full.json"));
+            assertThat(keys(projected, new TreeSet<>()))
+                    .as(type)
+                    .doesNotContain("accepted", "personalized", "whenLikes");
+        }
+        assertThat(
+                        this.projector
+                                .project(
+                                        fixture("gaps-activity-full.json"),
+                                        StudentViewProjector.ACTIVITY)
+                                .path("profile")
+                                .asBoolean())
+                .isTrue();
+    }
+
     @Test
     void deserializesIntoTheStudentView() throws Exception {
         ActivityStudentView view = this.projector.activity(fixture("choice-activity-full.json"));

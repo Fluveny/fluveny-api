@@ -1719,8 +1719,12 @@ public final class ContentValidator {
             }
         }
         JsonNode bank = activity.path("bank");
-        if (!complete || !bankMode || !bank.isArray()) {
+        if (!bankMode || !bank.isArray()) {
             // Sem banco no bank é BANK_MODE_MISMATCH; banco fora de lista é erro de schema.
+            return;
+        }
+        checkPersonalizedInBank(items, bank, pointer, file, report);
+        if (!complete) {
             return;
         }
         // Só o banco muda por pronome aqui (a resposta aceita vale em qualquer variante).
@@ -1780,6 +1784,59 @@ public final class ContentValidator {
         }
     }
 
+    /**
+     * As respostas personalizadas sem escolha no banco (história 3.7): cada entrada de {@code
+     * personalized} sem {@code {avatar.<campo>}} nem {@code {likes.<item>}} (a de {@code
+     * whenLikes}, como "coffee") está no banco, como texto de alguma palavra, em cada variante de
+     * pronome do banco, com a comparação das respostas aceitas. A entrada com escolha não é
+     * conferida: o valor depende do Aluno (o conteúdo põe no banco as opções do Avatar).
+     */
+    private static void checkPersonalizedInBank(
+            JsonNode items, JsonNode bank, String pointer, String file, Report report) {
+        boolean variants = false;
+        for (JsonNode word : bank) {
+            variants |= word.path("text").isObject();
+        }
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode personalized = items.get(i).path("personalized");
+            if (!personalized.isArray()) {
+                continue;
+            }
+            for (int j = 0; j < personalized.size(); j++) {
+                JsonNode accepted = personalized.get(j).path("accepted");
+                Map<String, String> texts = avatarTexts(accepted);
+                if (texts.isEmpty()
+                        || texts.values().stream()
+                                .anyMatch(text -> firstChoicePlaceholder(text) != null)) {
+                    continue;
+                }
+                Set<String> forms = new HashSet<>();
+                texts.values().forEach(text -> forms.add(bankForm(text)));
+                List<String> missing = new ArrayList<>();
+                for (String pronoun : PRONOUNS) {
+                    boolean found = false;
+                    for (JsonNode word : bank) {
+                        String text = variant(word.path("text"), pronoun);
+                        found |= text != null && forms.contains(bankForm(text));
+                    }
+                    if (!found) {
+                        missing.add(pronoun);
+                    }
+                }
+                if (!missing.isEmpty()) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/personalized/" + j + "/accepted",
+                            items.get(i).path("itemKey").asString(null),
+                            ContentRule.MISSING_ACCEPTED_ANSWER,
+                            "A resposta personalizada não está no banco (bank)"
+                                    + inVariants(variants, missing)
+                                    + ".");
+                }
+            }
+        }
+    }
+
     /** ", na variante she" (ou "nas variantes he, she") quando o conteúdo tem variantes. */
     private static String inVariants(boolean variants, List<String> pronouns) {
         if (!variants) {
@@ -1798,6 +1855,7 @@ public final class ContentValidator {
             JsonNode activity, String pointer, String file, Report report) {
         String activityKey = activity.path("activityKey").asString(null);
         checkGapCount(activity, pointer, activityKey, file, report);
+        checkGapChoices(activity, pointer, activityKey, file, report);
         String mode = activity.path("mode").asString(null);
         boolean hasBank = activity.has("bank");
         if (GapsActivity.MODE_TYPED.equals(mode) && hasBank) {
@@ -1825,12 +1883,9 @@ public final class ContentValidator {
             JsonNode activity, String pointer, String file, Report report) {
         JsonNode extraHelp = activity.path("extraHelp");
         if (extraHelp.isObject()) {
-            checkGapCount(
-                    extraHelp,
-                    pointer + "/extraHelp",
-                    activity.path("activityKey").asString(null),
-                    file,
-                    report);
+            String activityKey = activity.path("activityKey").asString(null);
+            checkGapCount(extraHelp, pointer + "/extraHelp", activityKey, file, report);
+            checkGapChoices(extraHelp, pointer + "/extraHelp", activityKey, file, report);
         }
     }
 
@@ -2016,30 +2071,123 @@ public final class ContentValidator {
      */
     private static void checkPersonalizedChoices(
             JsonNode activity, String pointer, String file, Report report) {
-        JsonNode personalized = activity.path("personalized");
+        checkPersonalizedWithChoice(
+                activity.path("personalized"),
+                pointer + "/personalized",
+                "target",
+                activity.path("activityKey").asString(null),
+                "A frase personalizada sem whenLikes precisa de um {avatar.<campo>} ou"
+                        + " {likes.<item>}: sem eles, ela sempre se aplica e esconde o target.",
+                file,
+                report);
+    }
+
+    /**
+     * A regra de {@code PERSONALIZED_WITHOUT_CHOICE} sobre uma lista {@code personalized} em {@code
+     * at} (a da Fala, história 3.6, ou a de um item das lacunas, história 3.7): cada entrada sem
+     * {@code whenLikes} tem um {@code {avatar.<campo>}} ou {@code {likes.<item>}} em cada variante
+     * do texto {@code textField}, senão sempre se aplica e esconde a reserva. Um erro por variante.
+     */
+    private static void checkPersonalizedWithChoice(
+            JsonNode personalized,
+            String at,
+            String textField,
+            String key,
+            String message,
+            String file,
+            Report report) {
         if (!personalized.isArray()) {
             return;
         }
-        String key = activity.path("activityKey").asString(null);
         for (int i = 0; i < personalized.size(); i++) {
             JsonNode entry = personalized.get(i);
             if (entry.path("whenLikes").isString()) {
                 continue;
             }
-            String at = "/personalized/" + i + "/target";
-            avatarTexts(entry.path("target"))
+            String where = at + "/" + i + "/" + textField;
+            avatarTexts(entry.path(textField))
                     .forEach((variant, text) -> {
                         if (firstChoicePlaceholder(text) == null) {
                             report.add(
                                     file,
-                                    pointer + at + variantPointer(variant),
+                                    where + variantPointer(variant),
                                     key,
                                     ContentRule.PERSONALIZED_WITHOUT_CHOICE,
-                                    "A frase personalizada sem whenLikes precisa de um"
-                                            + " {avatar.<campo>} ou {likes.<item>}: sem eles, ela"
-                                            + " sempre se aplica e esconde o target.");
+                                    message);
                         }
                     });
+        }
+    }
+
+    /**
+     * As escolhas nas lacunas (história 3.7), sobre um nó com {@code lines}, {@code items} e {@code
+     * bank} (as Lacunas ou o Extra Help da Resposta Livre), em {@code pointer}: os textos dele
+     * ({@code title} e {@code prompt} quando há, {@code lines}, {@code bank[].text}, {@code
+     * items[].accepted} e {@code items[].justification}) não têm reserva e não usam {@code
+     * {avatar.<campo>}} nem {@code {likes.<item>}} ({@code CHOICE_PLACEHOLDER_IN_TARGET}); só
+     * {@code items[].personalized[].accepted} pode, e a entrada sem {@code whenLikes} usa ao menos
+     * um ({@code PERSONALIZED_WITHOUT_CHOICE}). Lista fora do formato já é erro de schema.
+     */
+    private static void checkGapChoices(
+            JsonNode node, String pointer, String key, String file, Report report) {
+        Map<String, JsonNode> texts = new LinkedHashMap<>();
+        texts.put("/title", node.path("title"));
+        texts.put("/prompt", node.path("prompt"));
+        JsonNode lines = node.path("lines");
+        if (lines.isArray()) {
+            for (int i = 0; i < lines.size(); i++) {
+                texts.put("/lines/" + i, lines.get(i));
+            }
+        }
+        JsonNode bank = node.path("bank");
+        if (bank.isArray()) {
+            for (int i = 0; i < bank.size(); i++) {
+                texts.put("/bank/" + i + "/text", bank.get(i).path("text"));
+            }
+        }
+        JsonNode items = node.path("items");
+        if (items.isArray()) {
+            for (int i = 0; i < items.size(); i++) {
+                JsonNode item = items.get(i);
+                JsonNode accepted = item.path("accepted");
+                if (accepted.isArray()) {
+                    for (int a = 0; a < accepted.size(); a++) {
+                        texts.put("/items/" + i + "/accepted/" + a, accepted.get(a));
+                    }
+                }
+                texts.put("/items/" + i + "/justification", item.path("justification"));
+            }
+        }
+        texts.forEach((at, text) ->
+                avatarTexts(text)
+                        .forEach((variant, value) -> {
+                            String choice = firstChoicePlaceholder(value);
+                            if (choice != null) {
+                                report.add(
+                                        file,
+                                        pointer + at + variantPointer(variant),
+                                        key,
+                                        ContentRule.CHOICE_PLACEHOLDER_IN_TARGET,
+                                        "O placeholder {"
+                                                + choice
+                                                + "} não tem reserva neste texto das lacunas: as"
+                                                + " respostas com as escolhas do aluno vão no"
+                                                + " personalized do item.");
+                            }
+                        }));
+        if (items.isArray()) {
+            for (int i = 0; i < items.size(); i++) {
+                checkPersonalizedWithChoice(
+                        items.get(i).path("personalized"),
+                        pointer + "/items/" + i + "/personalized",
+                        "accepted",
+                        items.get(i).path("itemKey").asString(null),
+                        "A resposta personalizada sem whenLikes precisa de um {avatar.<campo>} ou"
+                                + " {likes.<item>}: sem eles, ela sempre se aplica e esconde o"
+                                + " accepted.",
+                        file,
+                        report);
+            }
         }
     }
 

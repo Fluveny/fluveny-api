@@ -1,6 +1,8 @@
 package com.fluveny.fluveny_backend.content.publication;
 
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
+import com.fluveny.fluveny_backend.content.activity.FreeActivity;
+import com.fluveny.fluveny_backend.content.activity.GapsActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.validation.ContentError;
 import com.fluveny.fluveny_backend.content.validation.ContentValidator;
@@ -170,7 +172,10 @@ public class PublishUnitVersion {
      * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
      * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
      * (história 3.1); a Fala com {@code personalized}, {@code listener} ou {@code expressions},
-     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo.
+     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo; a Lacuna
+     * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
+     * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
+     * com um erro por campo.
      */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = new HashMap<>();
@@ -219,6 +224,16 @@ public class PublishUnitVersion {
                         }
                     }
                 }
+                for (String field : profileFields(type, activity)) {
+                    checkType(
+                            GapsActivity.PROFILE_SUPPORT_TYPE,
+                            since,
+                            min,
+                            file,
+                            at + field,
+                            key,
+                            problems);
+                }
             }
         }
         if (!problems.isEmpty()) {
@@ -257,16 +272,49 @@ public class PublishUnitVersion {
     }
 
     /**
+     * Os ponteiros (relativos à Atividade) dos campos da história 3.7 que dependem de {@link
+     * GapsActivity#PROFILE_SUPPORT_TYPE}: {@code /profile} com {@code true} e cada {@code
+     * /items/<i>/personalized} das Lacunas, e cada {@code /extraHelp/items/<i>/personalized} da
+     * Resposta Livre.
+     */
+    private static List<String> profileFields(String type, JsonNode activity) {
+        List<String> fields = new ArrayList<>();
+        JsonNode items;
+        String prefix;
+        if (GapsActivity.TYPE.equals(type)) {
+            if (activity.path("profile").asBoolean(false)) {
+                fields.add("/profile");
+            }
+            items = activity.path("items");
+            prefix = "/items/";
+        } else if (FreeActivity.TYPE.equals(type)) {
+            items = activity.path("extraHelp").path("items");
+            prefix = "/extraHelp/items/";
+        } else {
+            return fields;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).has("personalized")) {
+                fields.add(prefix + i + "/personalized");
+            }
+        }
+        return fields;
+    }
+
+    /**
      * O detalhe da recusa: o Tipo, ou a variante da Escolha na entrada {@code choice:<variant>}
-     * (história 3.1) ou da Fala em {@code speech:personalized} (história 3.6), que não é Tipo.
+     * (história 3.1), da Fala em {@code speech:personalized} (história 3.6) ou das Lacunas em
+     * {@code gaps:profile} (história 3.7), que não é Tipo.
      */
     private static String message(String type, String version, String min) {
         int colon = type.indexOf(':');
         if (colon >= 0) {
             String owner =
-                    SpeechActivity.TYPE.equals(type.substring(0, colon))
-                            ? " da Fala"
-                            : " da Escolha";
+                    switch (type.substring(0, colon)) {
+                        case SpeechActivity.TYPE -> " da Fala";
+                        case GapsActivity.TYPE -> " das Lacunas";
+                        default -> " da Escolha";
+                    };
             String variant = "A variante " + type.substring(colon + 1) + owner;
             return (version == null)
                     ? variant + " ainda não tem sinceAppVersion: nenhuma versão do App a renderiza."

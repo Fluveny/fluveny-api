@@ -42,7 +42,7 @@ class RouteAuthorizationTest {
                 .andExpect(jsonPath("$.data.minAppVersion").value("0.0.0"))
                 // Os Tipos do learning (1.11, 1.13 a 1.19), com a tag v0.1.0 do App (1.20), e
                 // as variantes V/F e Guess Who da Escolha, com a tag v0.2.0 (3.1).
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(16))
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(17))
                 .andExpect(jsonPath("$.data.activityTypes[9].type").value("choice:truefalse"))
                 .andExpect(jsonPath("$.data.activityTypes[10].type").value("choice:guesswho"))
                 // História 3.2: o Avatar, no fim, sem tag ainda.
@@ -60,6 +60,9 @@ class RouteAuthorizationTest {
                 // História 3.6: a Fala com escolhas, no fim, sem tag ainda.
                 .andExpect(jsonPath("$.data.activityTypes[15].type").value("speech:personalized"))
                 .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").value(nullValue()))
+                // História 3.7: a ficha do perfil das Lacunas, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[16].type").value("gaps:profile"))
+                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").value(nullValue()))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("0.1.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("dialogue"))
