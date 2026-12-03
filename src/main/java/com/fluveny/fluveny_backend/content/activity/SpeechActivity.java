@@ -11,7 +11,9 @@ import java.util.Objects;
 /**
  * Fala completa ({@code activities/speech.schema.json}, FR-16), "It's your turn": o aluno diz a
  * frase-alvo. Tem as alternativas aceitas, que são {@code x-fluveny-secret}. Pular conclui com
- * {@code SKIPPED}.
+ * {@code SKIPPED}. Na história 3.6 ganha as frases personalizadas (a primeira que se aplica ao
+ * aluno é a exibida; o {@code target} é a reserva, sem escolhas), quem ouve e o painel de
+ * expressões.
  */
 @JsonTypeName(SpeechActivity.TYPE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -23,12 +25,33 @@ public record SpeechActivity(
         @Schema(requiredMode = RequiredMode.REQUIRED) ContentText prompt,
         @Schema(
                         requiredMode = RequiredMode.REQUIRED,
-                        description = "A frase-alvo, exibida ao aluno.")
+                        description =
+                                "A frase-alvo genérica, exibida quando nenhuma personalizada se"
+                                        + " aplica ao aluno.")
                 ContentText target,
         @ArraySchema(
                         minItems = 1,
                         arraySchema = @Schema(description = "Outras formas aceitas da frase-alvo."))
                 List<ContentText> alternatives,
+        @ArraySchema(
+                        minItems = 1,
+                        maxItems = 10,
+                        arraySchema =
+                                @Schema(
+                                        description =
+                                                "As frases montadas com as escolhas do aluno; vale"
+                                                        + " a primeira que se aplica."))
+                List<SpeechPersonalized> personalized,
+        @Schema(
+                        description = "Quem ouve a Fala (ex. receptionist); ausente, Alex ouve.",
+                        pattern = LISTENER_PATTERN,
+                        maxLength = MAX_LISTENER_LENGTH)
+                String listener,
+        @ArraySchema(
+                        minItems = 1,
+                        maxItems = 6,
+                        arraySchema = @Schema(description = "O painel de expressões de apoio."))
+                List<ContentText> expressions,
         @Schema(requiredMode = RequiredMode.REQUIRED) Integer xp)
         implements Activity {
 
@@ -43,4 +66,10 @@ public record SpeechActivity(
 
     /** Slug do Tipo: o discriminador {@code type} do schema. */
     public static final String TYPE = "speech";
+
+    /** O formato do {@code listener}: substantivo em inglês, em minúsculas. */
+    public static final String LISTENER_PATTERN = "^[a-z]+( [a-z]+)*$";
+
+    /** O tamanho máximo do {@code listener}. */
+    public static final int MAX_LISTENER_LENGTH = 30;
 }

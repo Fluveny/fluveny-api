@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/speech.schema.json",
   "title": "Fala",
-  "description": "Tipo Fala, \"It's your turn\" (FR-16): o aluno diz a frase-alvo e o App manda a transcrição. Acerto com ao menos 80% das palavras do alvo (ou de uma alternativa), em qualquer ordem; os placeholders não contam. O alvo e cada alternativa têm ao menos uma palavra fora de placeholder (ContentValidator). A frase-alvo é exibida; as alternativas são x-fluveny-secret (AD-6). Pular conclui com SKIPPED.",
+  "description": "Tipo Fala, \"It's your turn\" (FR-16): o aluno diz a frase-alvo e o App manda a transcrição. Acerto com ao menos 80% das palavras de uma forma aceita (o alvo, uma alternativa ou uma personalizada, em qualquer variante de pronome), em qualquer ordem; os placeholders sem valor não contam. O alvo, cada alternativa e cada personalizada têm ao menos uma palavra fora de placeholder (ContentValidator). História 3.6: a frase exibida é a primeira personalizada que se aplica ao aluno ou, se nenhuma, o target, a frase genérica de reserva, que por isso não usa {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET). As alternativas são x-fluveny-secret (AD-6). Pular conclui com SKIPPED.",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "prompt", "target", "xp"],
@@ -11,7 +11,10 @@
     "type": { "const": "speech" },
     "title": { "$ref": "../text.schema.json" },
     "prompt": { "$ref": "../text.schema.json" },
-    "target": { "$ref": "../text.schema.json" },
+    "target": {
+      "description": "A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno: a reserva de quem não tem a Variável. Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",
+      "$ref": "../text.schema.json"
+    },
     "alternatives": {
       "description": "Outras formas aceitas da frase-alvo.",
       "type": "array",
@@ -19,14 +22,51 @@
       "items": { "$ref": "../text.schema.json" },
       "x-fluveny-secret": true
     },
+    "personalized": {
+      "description": "História 3.6: as frases montadas com as escolhas do Avatar e do Swipe, em ordem. Vale a primeira que se aplica ao aluno: todo {avatar.*} e {likes.*} da variante do pronome dele tem valor e, com whenLikes, {likes.<whenLikes>} é like. Sem segredo (a escolhida é exibida); todas são formas aceitas.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/personalized" }
+    },
+    "listener": {
+      "description": "Quem ouve a Fala, um substantivo em inglês e minúsculo (ex. receptionist, barista): o App mostra a cena sem Alex e o balão \"The <listener> is listening\". Ausente, Alex ouve.",
+      "type": "string",
+      "pattern": "^[a-z]+( [a-z]+)*$",
+      "maxLength": 30
+    },
+    "expressions": {
+      "description": "O painel de expressões de apoio (\"Expressions you can use\"), com os termos [[texto|expressionKey]] tocáveis.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": { "$ref": "../text.schema.json" }
+    },
     "xp": {
       "type": "integer",
       "minimum": 0
     }
   },
   "$defs": {
+    "personalized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target"],
+      "properties": {
+        "target": {
+          "description": "A frase montada com as escolhas ({avatar.<campo>}, {likes.<item>}).",
+          "$ref": "../text.schema.json"
+        },
+        "whenLikes": {
+          "description": "Só se aplica quando o aluno marcou I LIKE neste item do Swipe ({likes.<whenLikes>} é like). O formato do itemKey do Swipe.",
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$",
+          "maxLength": 40
+        }
+      }
+    },
     "answer": {
-      "description": "Answer da Fala (AD-6): a transcrição do que o aluno disse, com as Variáveis do Aluno já trocadas pelos tokens ({name}) pelo App (AD-10). Em branco é 400 INVALID_ANSWER. No expected, é o alvo cru.",
+      "description": "Answer da Fala (AD-6): a transcrição do que o aluno disse, com as Variáveis do Aluno já trocadas pelos tokens ({name}) pelo App (AD-10). Em branco é 400 INVALID_ANSWER. No expected, a frase exibida ao aluno (a personalizada escolhida ou o target), crua, na variante do pronome.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "transcript"],

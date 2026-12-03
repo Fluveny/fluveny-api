@@ -83,11 +83,19 @@ public enum ContentRule {
     READING_SHAPE_MISMATCH,
 
     /**
-     * Frase-alvo ou alternativa da Fala sem nenhuma palavra fora dos placeholders (história 1.15):
-     * os placeholders não contam no critério, então a frase não teria o que conferir. Com variantes
-     * de pronome, vale para cada uma.
+     * Frase-alvo, alternativa ou frase personalizada (história 3.6) da Fala sem nenhuma palavra
+     * fora dos placeholders (história 1.15): os placeholders não contam no critério, então a frase
+     * não teria o que conferir. Com variantes de pronome, vale para cada uma.
      */
     MISSING_SPEECH_WORD,
+
+    /**
+     * Frase-alvo da Fala com {@code {avatar.<campo>}} ou {@code {likes.<item>}} (história 3.6): o
+     * {@code target} é a frase de reserva de quem não tem a Variável (Visitante, Avatar ou Swipe
+     * pulado), e as frases com escolhas vão em {@code personalized}. Ponteiro em {@code /target}
+     * (ou na variante de pronome).
+     */
+    CHOICE_PLACEHOLDER_IN_TARGET,
 
     /**
      * Build a Sentence (história 3.5) com forma aceita que não se monta com os blocos: em alguma

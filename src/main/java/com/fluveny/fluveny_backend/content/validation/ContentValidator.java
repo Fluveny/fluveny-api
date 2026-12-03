@@ -168,6 +168,9 @@ public final class ContentValidator {
     /** O prefixo dos placeholders do avatar ({@code {avatar.<field>}}, história 3.2). */
     private static final String AVATAR_PREFIX = "avatar.";
 
+    /** O prefixo dos placeholders dos gostos ({@code {likes.<item>}}, história 3.4). */
+    private static final String LIKES_PREFIX = "likes.";
+
     /** Uma lacuna das Lacunas: três ou mais {@code _}. */
     private static final Pattern GAP = Pattern.compile("_{3,}");
 
@@ -1910,11 +1913,15 @@ public final class ContentValidator {
     }
 
     /**
-     * Frase-alvo e alternativas da Fala (história 1.15): cada uma, em cada variante de pronome, tem
-     * ao menos uma palavra fora dos placeholders. Texto fora do formato já é erro de schema.
+     * Frase-alvo, alternativas e frases personalizadas da Fala (histórias 1.15 e 3.6): cada uma, em
+     * cada variante de pronome, tem ao menos uma palavra fora dos placeholders ({@code
+     * MISSING_SPEECH_WORD}). O {@code target}, a reserva de quem não tem a Variável, não usa {@code
+     * {avatar.<campo>}} nem {@code {likes.<item>}} ({@code CHOICE_PLACEHOLDER_IN_TARGET}). Texto
+     * fora do formato já é erro de schema.
      */
     private static void checkSpeechWords(
             JsonNode activity, String pointer, String file, Report report) {
+        checkSpeechTargetWithoutChoices(activity, pointer, file, report);
         Map<String, JsonNode> texts = new LinkedHashMap<>();
         texts.put("/target", activity.path("target"));
         JsonNode alternatives = activity.path("alternatives");
@@ -1922,6 +1929,12 @@ public final class ContentValidator {
         if (alternatives.isArray()) {
             for (int i = 0; i < alternatives.size(); i++) {
                 texts.put("/alternatives/" + i, alternatives.get(i));
+            }
+        }
+        JsonNode personalized = activity.path("personalized");
+        if (personalized.isArray()) {
+            for (int i = 0; i < personalized.size(); i++) {
+                texts.put("/personalized/" + i + "/target", personalized.get(i).path("target"));
             }
         }
         texts.forEach((at, text) -> {
@@ -1949,6 +1962,33 @@ public final class ContentValidator {
                 }
             });
         });
+    }
+
+    /**
+     * O {@code target} da Fala sem placeholder de escolha (história 3.6): um erro por variante que
+     * usa {@code {avatar.<campo>}} ou {@code {likes.<item>}}.
+     */
+    private static void checkSpeechTargetWithoutChoices(
+            JsonNode activity, String pointer, String file, Report report) {
+        avatarTexts(activity.path("target"))
+                .forEach((variant, text) -> {
+                    Matcher matcher = PLACEHOLDER.matcher(text);
+                    while (matcher.find()) {
+                        String name = matcher.group(1);
+                        if (name.startsWith(AVATAR_PREFIX) || name.startsWith(LIKES_PREFIX)) {
+                            report.add(
+                                    file,
+                                    pointer + "/target" + variantPointer(variant),
+                                    activity.path("activityKey").asString(null),
+                                    ContentRule.CHOICE_PLACEHOLDER_IN_TARGET,
+                                    "O target da Fala é a frase de reserva de quem não tem a"
+                                            + " Variável: o placeholder {"
+                                            + name
+                                            + "} vai numa frase de personalized.");
+                            return;
+                        }
+                    }
+                });
     }
 
     /** Se o texto tem uma palavra fora dos placeholders; de um termo, conta só o texto. */
