@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fluveny.fluveny_backend.content.activity.Activity;
+import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceAnswer;
@@ -283,11 +284,17 @@ class GraderTest {
     }
 
     /**
-     * Histórias 1.14 e 1.19: os Cartões, a Expressão e o Grammar Time são expositivos; nenhuma
-     * resposta é aceita.
+     * Histórias 1.14, 1.19 e 3.2: os Cartões, a Expressão, o Grammar Time e o Avatar são
+     * expositivos; nenhuma resposta é aceita.
      */
     @ParameterizedTest
-    @ValueSource(strings = {CardsActivity.TYPE, ExpressionActivity.TYPE, GrammarActivity.TYPE})
+    @ValueSource(
+            strings = {
+                CardsActivity.TYPE,
+                ExpressionActivity.TYPE,
+                GrammarActivity.TYPE,
+                AvatarActivity.TYPE
+            })
     void expositoryTypesAreNeverGraded(String type) throws Exception {
         Activity activity;
         try (InputStream in =

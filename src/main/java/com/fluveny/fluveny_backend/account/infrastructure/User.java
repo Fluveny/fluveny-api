@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.account.infrastructure;
 
 import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.PronounSet;
+import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,6 +23,8 @@ import java.util.UUID;
  * @param deletionRequestedAt nulo até o pedido de exclusão (2.10)
  * @param country opcional: o {@code name} em inglês de um país de {@code countries.json}, informado
  *     no cadastro (história 2.6); dado pessoal
+ * @param avatar opcional: as escolhas do Avatar (história 3.2), o subdocumento {@code avatar}; nulo
+ *     sem nenhuma escolha
  */
 public record User(
         String id,
@@ -40,7 +43,48 @@ public record User(
         Instant emailVerifiedAt,
         String pendingEmail,
         Instant deletionRequestedAt,
-        String country) {
+        String country,
+        StudentAvatar avatar) {
+
+    /** Uma conta sem avatar (as de antes da história 3.2 e as do cadastro). */
+    public User(
+            String id,
+            String email,
+            String passwordHash,
+            LocalDate birthDate,
+            Role role,
+            AccountStatus status,
+            UUID metricsId,
+            String name,
+            PronounSet pronounSet,
+            String termsVersion,
+            String privacyVersion,
+            Instant termsAcceptedAt,
+            Instant createdAt,
+            Instant emailVerifiedAt,
+            String pendingEmail,
+            Instant deletionRequestedAt,
+            String country) {
+        this(
+                id,
+                email,
+                passwordHash,
+                birthDate,
+                role,
+                status,
+                metricsId,
+                name,
+                pronounSet,
+                termsVersion,
+                privacyVersion,
+                termsAcceptedAt,
+                createdAt,
+                emailVerifiedAt,
+                pendingEmail,
+                deletionRequestedAt,
+                country,
+                null);
+    }
 
     /** Uma conta sem país (as de antes da história 2.6 e as do carregador local). */
     public User(
@@ -80,7 +124,7 @@ public record User(
                 null);
     }
 
-    /** Sem e-mail, nome, país, data nem hash. */
+    /** Sem e-mail, nome, país, avatar, data nem hash. */
     @Override
     public String toString() {
         return "User[id=" + this.id + ", role=" + this.role + ", status=" + this.status + "]";

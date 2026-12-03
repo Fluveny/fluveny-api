@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.learning;
 
+import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.DialogueActivity;
@@ -41,11 +42,11 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_2_0 = "0.2.0";
 
     /**
-     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19). Os
-     * expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time) só são
-     * vistos; a Escolha, o Associar e as Lacunas não se concluem sem Tentativa; a Fala pode ser
-     * pulada ("Não posso falar agora"); a Resposta Livre só é vista (ENVIAR, sem mandar o texto), e
-     * o Extra Help dela é Tentativa. Tipo fora do mapa não aceita nenhuma.
+     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19 e 3.2). Os
+     * expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time, Avatar)
+     * só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem Tentativa; a Fala pode
+     * ser pulada ("Não posso falar agora"); a Resposta Livre só é vista (ENVIAR, sem mandar o
+     * texto), e o Extra Help dela é Tentativa. Tipo fora do mapa não aceita nenhuma.
      */
     private static final Map<String, Set<Outcome>> COMPLETIONS =
             Map.of(
@@ -66,6 +67,8 @@ public class LearningActivityTypes implements ActivityTypeSource {
                     FreeActivity.TYPE,
                     Set.of(Outcome.VIEWED),
                     GrammarActivity.TYPE,
+                    Set.of(Outcome.VIEWED),
+                    AvatarActivity.TYPE,
                     Set.of(Outcome.VIEWED));
 
     @Override
@@ -86,7 +89,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
                         APP_0_2_0),
                 new ActivityTypeSupport(
                         ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO),
-                        APP_0_2_0));
+                        APP_0_2_0),
+                // História 3.2: o Avatar, sem a tag do App que o renderiza.
+                new ActivityTypeSupport(AvatarActivity.TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

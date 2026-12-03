@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.account;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
  * @param emailConfirmationOverdue se o e-mail segue sem confirmar 7 dias depois do cadastro: o App
  *     mostra a faixa "Confirme seu e-mail para poder recuperar a senha." (história 2.8)
  * @param pendingEmail o e-mail novo da troca ainda não confirmada (história 2.9); nulo sem troca
+ * @param avatar as escolhas do Avatar (história 3.2); nulo (ausente no JSON) sem nenhuma escolha
  */
 @Schema(name = "StudentProfile")
 public record StudentProfile(
@@ -52,9 +54,19 @@ public record StudentProfile(
                         description =
                                 "O e-mail novo pedido na troca de e-mail, até o Aluno abrir o"
                                         + " link enviado a ele. Nulo sem troca pendente.")
-                String pendingEmail) {
+                String pendingEmail,
+        // Ausente sem escolha: um $ref nulável sai no OpenAPI 3.1 como "type": "null" junto do
+        // $ref, que o App não consegue tipar.
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+                @Schema(
+                        requiredMode = RequiredMode.NOT_REQUIRED,
+                        description =
+                                "As escolhas do Avatar (Variáveis {avatar.<campo>}), gravadas"
+                                        + " pelo PUT /students/me/avatar-choices. Ausente sem"
+                                        + " nenhuma escolha.")
+                StudentAvatar avatar) {
 
-    /** Sem o e-mail, o nome nem o país. */
+    /** Sem o e-mail, o nome, o país nem o avatar. */
     @Override
     public String toString() {
         return "StudentProfile[emailConfirmed="

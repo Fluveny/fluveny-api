@@ -1,6 +1,7 @@
 package com.fluveny.fluveny_backend.platform;
 
 import static com.fluveny.fluveny_backend.platform.ProblemFormatTest.expectProblem;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -41,9 +42,12 @@ class RouteAuthorizationTest {
                 .andExpect(jsonPath("$.data.minAppVersion").value("0.0.0"))
                 // Os Tipos do learning (1.11, 1.13 a 1.19), com a tag v0.1.0 do App (1.20), e
                 // as variantes V/F e Guess Who da Escolha, com a tag v0.2.0 (3.1).
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(11))
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(12))
                 .andExpect(jsonPath("$.data.activityTypes[9].type").value("choice:truefalse"))
                 .andExpect(jsonPath("$.data.activityTypes[10].type").value("choice:guesswho"))
+                // História 3.2: o Avatar, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[11].type").value("avatar"))
+                .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value(nullValue()))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("0.1.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("dialogue"))

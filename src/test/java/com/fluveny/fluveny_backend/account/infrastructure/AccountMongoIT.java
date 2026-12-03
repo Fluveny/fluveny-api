@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fluveny.fluveny_backend.LocalMongoContainer;
 import com.fluveny.fluveny_backend.account.NewStudent;
+import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.PronounSet;
 import com.fluveny.fluveny_backend.account.RegisterStudent;
 import com.fluveny.fluveny_backend.account.RegisteredStudent;
+import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.auth.Signup;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.time.Instant;
@@ -159,6 +161,42 @@ class AccountMongoIT {
         assertThat(this.users.findById(id)).get().extracting(User::pronounSet).isNull();
         assertThat(this.users.findById("nao-e-id")).isEmpty();
         assertThat(this.users.updateProfile("0".repeat(24), pronouns(PronounSet.HE))).isFalse();
+    }
+
+    /**
+     * O avatar (história 3.2): {@code $set avatar.<campo>} só dos campos com valor (merge por
+     * campo), lido de volta pelo {@code toUser}; sem escolha, o documento não tem {@code avatar}.
+     */
+    @Test
+    void theAvatarIsMergedFieldByFieldAndReadBack() {
+        String id = this.register.register(student("ana@example.com")).userId();
+        assertThat(documents().getFirst().containsKey("avatar")).isFalse();
+        assertThat(this.users.findById(id)).get().extracting(User::avatar).isNull();
+        assertThat(
+                        this.users.updateProfile(
+                                id,
+                                new ProfileChange(
+                                        null,
+                                        null,
+                                        null,
+                                        new StudentAvatar(
+                                                "light brown", "tall", "curly", "green"))))
+                .isTrue();
+        assertThat(
+                        this.users.updateProfile(
+                                id,
+                                new ProfileChange(
+                                        null,
+                                        null,
+                                        null,
+                                        new StudentAvatar(null, null, "short and black", null))))
+                .isTrue();
+        assertThat(this.users.findById(id))
+                .get()
+                .extracting(User::avatar)
+                .isEqualTo(new StudentAvatar("light brown", "tall", "short and black", "green"));
+        assertThat(documents().getFirst().get("avatar", Document.class))
+                .containsOnlyKeys("skinTone", "height", "hair", "eyes");
     }
 
     /** A marca da exclusão (2.10): só uma vez, e só em Aluno ativo. */

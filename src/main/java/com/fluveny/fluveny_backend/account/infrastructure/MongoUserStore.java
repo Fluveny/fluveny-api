@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.account.infrastructure;
 import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.PronounSet;
+import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,7 +24,9 @@ import org.springframework.stereotype.Repository;
  * AccountIndexes}). A {@link DuplicateKeyException} do e-mail repetido vira um {@code Optional}
  * vazio aqui mesmo: a mensagem do driver traz o e-mail e nunca vai para o log, o Sentry ou a
  * resposta. A data de nascimento fica como texto ISO ({@code yyyy-MM-dd}), sem fuso; o {@code
- * metricsId}, como texto. O {@code country} (história 2.6) só existe quando o Aluno informou.
+ * metricsId}, como texto. O {@code country} (história 2.6) só existe quando o Aluno informou; o
+ * subdocumento {@code avatar} (história 3.2), só depois da primeira escolha, gravado campo a campo
+ * ({@code $set avatar.<campo>}).
  */
 @Repository
 class MongoUserStore implements UserStore {
@@ -136,6 +139,13 @@ class MongoUserStore implements UserStore {
         }
         if (change.pronounSet() != null) {
             update.set("pronounSet", name(change.pronounSet().value()));
+        }
+        StudentAvatar avatar = change.avatar();
+        if (avatar != null) {
+            setAvatarField(update, "skinTone", avatar.skinTone());
+            setAvatarField(update, "height", avatar.height());
+            setAvatarField(update, "hair", avatar.hair());
+            setAvatarField(update, "eyes", avatar.eyes());
         }
         Query activeStudent =
                 Query.query(
@@ -329,7 +339,28 @@ class MongoUserStore implements UserStore {
                 instant(document.getDate("emailVerifiedAt")),
                 document.getString("pendingEmail"),
                 instant(document.getDate("deletionRequestedAt")),
-                document.getString("country"));
+                document.getString("country"),
+                avatar(document.get("avatar", Document.class)));
+    }
+
+    /** O campo do avatar com valor vai por cima; o nulo não muda (merge por campo). */
+    private static void setAvatarField(Update update, String field, String value) {
+        if (value != null) {
+            update.set("avatar." + field, value);
+        }
+    }
+
+    private static StudentAvatar avatar(Document document) {
+        if (document == null) {
+            return null;
+        }
+        StudentAvatar avatar =
+                new StudentAvatar(
+                        document.getString("skinTone"),
+                        document.getString("height"),
+                        document.getString("hair"),
+                        document.getString("eyes"));
+        return avatar.isEmpty() ? null : avatar;
     }
 
     private static String name(Enum<?> value) {

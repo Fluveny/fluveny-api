@@ -64,7 +64,7 @@ class MarkupCheckerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{nome}", "{avatar}", "{likes.}", "{ name }"})
+    @ValueSource(strings = {"{nome}", "{avatar}", "{likes.}", "{ name }", "{avatar.nose}"})
     void rejectsPlaceholdersOutsideTheGrammar(String text) {
         assertThat(CHECKER.check(text, EXPRESSIONS))
                 .extracting(MarkupChecker.Problem::rule)

@@ -1,5 +1,7 @@
 package com.fluveny.fluveny_backend.content.validation;
 
+import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
+import com.fluveny.fluveny_backend.content.activity.AvatarFeature;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.DialogueActivity;
@@ -96,16 +98,17 @@ public final class ContentValidator {
                     ContentValidator::checkFreeAnswer);
 
     /**
-     * Os Tipos expositivos (histórias 1.13, 1.14 e 1.19): sem Answer, sem regra de resposta aceita
-     * e sem Tentativa; a conclusão é por {@code completions}. Ficam fora da exigência de {@link
-     * #ACCEPTED_ANSWER_RULES}, e o {@code ActivityFidelityTest} dispensa o Answer deles.
+     * Os Tipos expositivos (histórias 1.13, 1.14, 1.19 e 3.2): sem Answer, sem regra de resposta
+     * aceita e sem Tentativa; a conclusão é por {@code completions}. Ficam fora da exigência de
+     * {@link #ACCEPTED_ANSWER_RULES}, e o {@code ActivityFidelityTest} dispensa o Answer deles.
      */
     public static final Set<String> EXPOSITORY_TYPES =
             Set.of(
                     DialogueActivity.TYPE,
                     CardsActivity.TYPE,
                     ExpressionActivity.TYPE,
-                    GrammarActivity.TYPE);
+                    GrammarActivity.TYPE,
+                    AvatarActivity.TYPE);
 
     /** Regras de um Tipo que o JSON Schema não expressa, além da resposta aceita. */
     private static final Map<String, ActivityRule> TYPE_RULES =
@@ -123,7 +126,9 @@ public final class ContentValidator {
                     FreeActivity.TYPE,
                     ContentValidator::checkFreeShape,
                     GrammarActivity.TYPE,
-                    ContentValidator::checkGrammarHighlight);
+                    ContentValidator::checkGrammarHighlight,
+                    AvatarActivity.TYPE,
+                    ContentValidator::checkAvatarShape);
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
@@ -141,6 +146,9 @@ public final class ContentValidator {
 
     /** Um placeholder, com o mesmo padrão do {@code ContentRenderer}. */
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}\\s]+)}");
+
+    /** O prefixo dos placeholders do avatar ({@code {avatar.<field>}}, história 3.2). */
+    private static final String AVATAR_PREFIX = "avatar.";
 
     /** Uma lacuna das Lacunas: três ou mais {@code _}. */
     private static final Pattern GAP = Pattern.compile("_{3,}");
@@ -994,6 +1002,219 @@ public final class ContentValidator {
                 }
             });
         }
+    }
+
+    /**
+     * Avatar (história 3.2): {@code field} único na Atividade e {@code value} único na feature
+     * ({@code DUPLICATE_KEY}); a {@code sentence} de cada feature traz o próprio {@code
+     * {avatar.<field>}} e nenhum outro (o App mostra a frase com a escolha da feature, antes das
+     * outras), e o {@code title}, os {@code label} e o {@code paragraph} só usam {@code
+     * {avatar.<field>}} das features da Atividade ({@code AVATAR_PLACEHOLDER_MISMATCH}), em cada
+     * variante de pronome. Placeholder fora da gramática é do {@link MarkupChecker}; lista ou texto
+     * fora do formato já é erro de schema.
+     */
+    private static void checkAvatarShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode features = activity.path("features");
+        if (!features.isArray()) {
+            return;
+        }
+        String activityKey = activity.path("activityKey").asString(null);
+        Map<String, List<Integer>> fields = new LinkedHashMap<>();
+        for (int i = 0; i < features.size(); i++) {
+            JsonNode field = features.get(i).path("field");
+            if (field.isString()) {
+                fields.computeIfAbsent(field.asString(), key -> new ArrayList<>()).add(i);
+            }
+        }
+        fields.forEach((field, positions) -> {
+            if (positions.size() > 1) {
+                for (int i : positions) {
+                    report.add(
+                            file,
+                            pointer + "/features/" + i + "/field",
+                            field,
+                            ContentRule.DUPLICATE_KEY,
+                            "O field "
+                                    + field
+                                    + " se repete em "
+                                    + positions.size()
+                                    + " features do Avatar; ele precisa ser único.");
+                }
+            }
+        });
+        for (int i = 0; i < features.size(); i++) {
+            JsonNode feature = features.get(i);
+            String at = pointer + "/features/" + i;
+            String field = feature.path("field").asString(null);
+            JsonNode options = feature.path("options");
+            Map<String, List<Integer>> values = new LinkedHashMap<>();
+            for (int j = 0; j < options.size(); j++) {
+                JsonNode value = options.get(j).path("value");
+                if (value.isString()) {
+                    values.computeIfAbsent(value.asString(), key -> new ArrayList<>()).add(j);
+                }
+            }
+            values.forEach((value, positions) -> {
+                if (positions.size() > 1) {
+                    for (int j : positions) {
+                        report.add(
+                                file,
+                                at + "/options/" + j + "/value",
+                                value,
+                                ContentRule.DUPLICATE_KEY,
+                                "O value "
+                                        + value
+                                        + " se repete em "
+                                        + positions.size()
+                                        + " opções da feature; ele precisa ser único.");
+                    }
+                }
+            });
+            avatarTexts(feature.path("sentence"))
+                    .forEach((variant, text) -> {
+                        Set<String> used = avatarFields(text);
+                        String where = variant.isEmpty() ? "." : ", na variante " + variant + ".";
+                        if (field != null && !used.contains(field)) {
+                            report.add(
+                                    file,
+                                    at + "/sentence" + variantPointer(variant),
+                                    field,
+                                    ContentRule.AVATAR_PLACEHOLDER_MISMATCH,
+                                    "A frase da feature "
+                                            + field
+                                            + " precisa trazer {"
+                                            + AVATAR_PREFIX
+                                            + field
+                                            + "}"
+                                            + where);
+                        }
+                        for (String other : used) {
+                            if (field != null && !other.equals(field)) {
+                                report.add(
+                                        file,
+                                        at + "/sentence" + variantPointer(variant),
+                                        field,
+                                        ContentRule.AVATAR_PLACEHOLDER_MISMATCH,
+                                        "A frase da feature "
+                                                + field
+                                                + " só pode usar {"
+                                                + AVATAR_PREFIX
+                                                + field
+                                                + "}; {"
+                                                + AVATAR_PREFIX
+                                                + other
+                                                + "} é de outra feature"
+                                                + where);
+                            }
+                        }
+                    });
+            reportForeignAvatarFields(
+                    feature.path("label"), fields.keySet(), file, at + "/label", field, report);
+        }
+        reportForeignAvatarFields(
+                activity.path("title"),
+                fields.keySet(),
+                file,
+                pointer + "/title",
+                activityKey,
+                report);
+        reportForeignAvatarFields(
+                activity.path("paragraph").path("title"),
+                fields.keySet(),
+                file,
+                pointer + "/paragraph/title",
+                activityKey,
+                report);
+        reportForeignAvatarFields(
+                activity.path("paragraph").path("text"),
+                fields.keySet(),
+                file,
+                pointer + "/paragraph/text",
+                activityKey,
+                report);
+    }
+
+    /** Os {@code {avatar.<field>}} de campos que a Atividade não tem, em cada variante do texto. */
+    private static void reportForeignAvatarFields(
+            JsonNode text,
+            Set<String> fields,
+            String file,
+            String pointer,
+            String key,
+            Report report) {
+        avatarTexts(text)
+                .forEach((variant, value) ->
+                        reportForeignAvatarFields(
+                                avatarFields(value),
+                                fields,
+                                file,
+                                pointer + variantPointer(variant),
+                                key,
+                                variant.isEmpty() ? "." : ", na variante " + variant + ".",
+                                report));
+    }
+
+    /** Os {@code {avatar.<field>}} de campos que a Atividade não tem. */
+    private static void reportForeignAvatarFields(
+            Set<String> used,
+            Set<String> fields,
+            String file,
+            String pointer,
+            String key,
+            String where,
+            Report report) {
+        for (String field : used) {
+            if (!fields.contains(field)) {
+                report.add(
+                        file,
+                        pointer,
+                        key,
+                        ContentRule.AVATAR_PLACEHOLDER_MISMATCH,
+                        "O placeholder {"
+                                + AVATAR_PREFIX
+                                + field
+                                + "} é de um campo que este Avatar não tem"
+                                + where);
+            }
+        }
+    }
+
+    /** As variantes de um texto ({@code ""} para a string simples), na ordem do conteúdo. */
+    private static Map<String, String> avatarTexts(JsonNode text) {
+        Map<String, String> texts = new LinkedHashMap<>();
+        if (text.isString()) {
+            texts.put("", text.asString());
+        } else if (text.isObject()) {
+            for (var variant : text.properties()) {
+                if (variant.getValue().isString()) {
+                    texts.put(variant.getKey(), variant.getValue().asString());
+                }
+            }
+        }
+        return texts;
+    }
+
+    /** O sufixo do ponteiro de uma variante ({@code ""} para a string simples). */
+    private static String variantPointer(String variant) {
+        return variant.isEmpty() ? "" : "/" + JsonPointers.escape(variant);
+    }
+
+    /**
+     * Os campos dos placeholders {@code {avatar.<field>}} do texto, na ordem. Campo fora da
+     * gramática é do {@link MarkupChecker} ({@code UNKNOWN_PLACEHOLDER}) e fica de fora.
+     */
+    private static Set<String> avatarFields(String text) {
+        Set<String> fields = new LinkedHashSet<>();
+        Matcher matcher = PLACEHOLDER.matcher(text);
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (name.startsWith(AVATAR_PREFIX)
+                    && AvatarFeature.FIELDS.contains(name.substring(AVATAR_PREFIX.length()))) {
+                fields.add(name.substring(AVATAR_PREFIX.length()));
+            }
+        }
+        return fields;
     }
 
     /** Resposta aceita da Fala (história 1.15): a frase-alvo existe. */
