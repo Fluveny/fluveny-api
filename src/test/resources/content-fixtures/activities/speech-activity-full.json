@@ -26,6 +26,7 @@
     },
     { "whenLikes": "coffee", "target": "Coffee, please." }
   ],
+  "scene": "cafe",
   "listener": "receptionist",
   "expressions": ["[[Nice to meet you|nice-to-meet-you]], {name}!", "I'm from {country}."],
   "xp": 10

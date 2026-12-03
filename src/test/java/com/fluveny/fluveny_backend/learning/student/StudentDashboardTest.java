@@ -19,6 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -311,27 +313,148 @@ class StudentDashboardTest extends StudentLearningTestSupport {
         assertThat(events(EventType.STAGE_COMPLETED)).hasSize(2);
     }
 
-    /** Uma Atividade nova num Estágio concluído fica opcional: ele segue concluído. */
-    @Test
-    void aNewActivityInACompletedStageKeepsItCompleted() throws Exception {
-        storedStageOne(SPEECH);
-        send(COMPLETIONS, skipSpeech()).andExpect(status().isOk());
+    /**
+     * A versão nova com {@code s1-hi-again} (uma Atividade a mais no fim do Estágio 1) depois de o
+     * Aluno concluir o Estágio 1; devolve a versão.
+     */
+    private String publishWithNewActivityInStageOne() throws Exception {
         ObjectNode bundle = validBundle();
         ArrayNode activities = (ArrayNode) bundle.at("/stages/0/activities");
         ObjectNode extra = (ObjectNode) activities.get(1).deepCopy();
         extra.put("activityKey", "s1-hi-again");
         activities.add(extra);
-        publish(bundle);
+        return publish(bundle);
+    }
+
+    /**
+     * Uma Atividade nova num Estágio concluído fica opcional (história 3.8, AD-9): ele segue
+     * concluído, com {@code optionalNext} nela, e o Estágio 2 segue liberado.
+     */
+    @Test
+    void aNewActivityInACompletedStageKeepsItCompleted() throws Exception {
+        storedStageOne(SPEECH);
+        send(COMPLETIONS, skipSpeech()).andExpect(status().isOk());
+        publishWithNewActivityInStageOne();
 
         dashboard()
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.units[0].stages[0].state").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.units[0].stagesCompleted").value(1))
+                .andExpect(
+                        jsonPath("$.data.units[0].stages[0].optionalNext.stageKey").value(STAGE_1))
+                .andExpect(
+                        jsonPath("$.data.units[0].stages[0].optionalNext.activityKey")
+                                .value("s1-hi-again"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext.position").value(11))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext.total").value(11))
+                .andExpect(jsonPath("$.data.units[0].stages[1].state").value("CURRENT"))
+                .andExpect(jsonPath("$.data.units[0].stages[1].optionalNext").doesNotExist())
                 .andExpect(jsonPath("$.data.units[0].next.stageKey").value(STAGE_2));
         send(ATTEMPTS, attempt("s2-flags", "s2-flags-brazil", "brazil")).andExpect(status().isOk());
         assertThat(events(EventType.STAGE_COMPLETED))
                 .extracting(Event::stageKey)
                 .containsExactly(STAGE_1, STAGE_2);
+    }
+
+    /**
+     * Depois do registro da Atividade opcional, o {@code optionalNext} some; a conclusão do Estágio
+     * 1 continua a mesma, sem evento novo.
+     */
+    @Test
+    void recordingTheOptionalActivityClearsOptionalNext() throws Exception {
+        storedStageOne(SPEECH);
+        send(COMPLETIONS, skipSpeech()).andExpect(status().isOk());
+        String firstVersion = this.versionId;
+        this.versionId = publishWithNewActivityInStageOne();
+
+        send(COMPLETIONS, completion("s1-hi-again", "VIEWED")).andExpect(status().isOk());
+
+        dashboard()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.units[0].stages[0].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].stages[1].state").value("CURRENT"));
+        assertThat(completions()).containsOnlyKeys(STAGE_1);
+        assertThat(completions().get(STAGE_1).versionId()).isEqualTo(firstVersion);
+        assertThat(events(EventType.STAGE_COMPLETED)).hasSize(1);
+    }
+
+    /**
+     * A versão nova com uma cópia da Atividade {@code index} do Estágio 1 no fim dele, com a chave
+     * {@code s1-<tipo>-again} (e os itens renomeados, porque o {@code itemKey} é único na Unidade);
+     * devolve a chave.
+     */
+    private String publishWithCopyInStageOne(int index) throws Exception {
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.at("/stages/0/activities");
+        ObjectNode extra = (ObjectNode) activities.get(index).deepCopy();
+        String key = "s1-" + extra.get("type").asString() + "-again";
+        extra.put("activityKey", key);
+        for (JsonNode item : extra.path("items")) {
+            ((ObjectNode) item).put("itemKey", item.get("itemKey").asString() + "-again");
+        }
+        activities.add(extra);
+        this.versionId = publish(bundle);
+        return key;
+    }
+
+    /**
+     * Qualquer registro da Atividade opcional conta (história 3.8): conclusão VIEWED, pulo SKIPPED,
+     * Acerto e Erro. Depois dele o {@code optionalNext} some, e a conclusão do Estágio 1 continua a
+     * primeira.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"VIEWED", "SKIPPED", "RIGHT", "WRONG"})
+    void everyRecordOfTheOptionalActivityClearsOptionalNext(String record) throws Exception {
+        storedStageOne(SPEECH);
+        send(COMPLETIONS, skipSpeech()).andExpect(status().isOk());
+        String firstVersion = this.versionId;
+        int index =
+                switch (record) {
+                    case "VIEWED" -> 1;
+                    case "SKIPPED" -> 4;
+                    default -> 0;
+                };
+        String key = publishWithCopyInStageOne(index);
+        dashboard()
+                .andExpect(
+                        jsonPath("$.data.units[0].stages[0].optionalNext.activityKey").value(key));
+
+        boolean completion = record.equals("VIEWED") || record.equals("SKIPPED");
+        ObjectNode body =
+                completion
+                        ? completion(key, record)
+                        : attempt(
+                                key,
+                                "s1-greetings-hello-again",
+                                record.equals("RIGHT") ? "nice-to-meet-you-too" : "goodbye",
+                                "s1-greetings-pronoun-again",
+                                "yes");
+        send(completion ? COMPLETIONS : ATTEMPTS, body).andExpect(status().isOk());
+
+        dashboard()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.units[0].stages[0].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].stages[1].state").value("CURRENT"));
+        assertThat(completions()).containsOnlyKeys(STAGE_1);
+        assertThat(completions().get(STAGE_1).versionId()).isEqualTo(firstVersion);
+        assertThat(events(EventType.STAGE_COMPLETED)).hasSize(1);
+    }
+
+    /**
+     * {@code optionalNext} só existe no Estágio {@code COMPLETED}: nunca no CURRENT nem no LOCKED.
+     */
+    @Test
+    void currentAndLockedStagesHaveNoOptionalNext() throws Exception {
+        send(ATTEMPTS, halfRight()).andExpect(status().isOk());
+        dashboard()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.units[0].stages[0].state").value("CURRENT"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].stages[1].state").value("LOCKED"))
+                .andExpect(jsonPath("$.data.units[0].stages[1].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].next.activityKey").value(DIALOGUE));
     }
 
     @Test
@@ -343,6 +466,8 @@ class StudentDashboardTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.units[0].stagesCompleted").value(2))
                 .andExpect(jsonPath("$.data.units[0].stages[0].state").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.units[0].stages[1].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].stages[1].optionalNext").doesNotExist())
                 .andExpect(jsonPath("$.data.units[0].next").doesNotExist());
         assertThat(completions()).containsOnlyKeys(STAGE_1, STAGE_2);
     }

@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.content.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.fluveny.fluveny_backend.content.SwipeFixtures;
 import java.io.InputStream;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +69,7 @@ class GapsChoiceRulesTest {
     @BeforeEach
     void addTheProfileAndTheFreeAnswer() throws Exception {
         this.bundle = ContentValidatorBundleTest.bundle("valid");
+        SwipeFixtures.addSwipe(this.bundle);
         ArrayNode activities = (ArrayNode) this.bundle.get("stages").get(1).get("activities");
         this.gaps = (ObjectNode) MAPPER.readTree(PROFILE);
         activities.add(this.gaps);

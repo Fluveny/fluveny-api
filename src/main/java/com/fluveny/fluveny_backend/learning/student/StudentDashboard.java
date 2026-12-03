@@ -83,12 +83,28 @@ public record StudentDashboard(
         }
     }
 
-    /** Um Estágio da versão publicada, com o estado para o Aluno. */
+    /**
+     * Um Estágio da versão publicada, com o estado para o Aluno.
+     *
+     * @param optionalNext história 3.8 (AD-9, FR-29): num Estágio {@code COMPLETED}, a primeira
+     *     Atividade da versão publicada sem registro do Aluno, que ele pode fazer sem reabrir a
+     *     conclusão; ausente nos outros estados e quando todas têm registro
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "StudentDashboardStage")
     public record Stage(
             @Schema(requiredMode = RequiredMode.REQUIRED) String stageKey,
             @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
-            @Schema(requiredMode = RequiredMode.REQUIRED) StageState state) {}
+            @Schema(requiredMode = RequiredMode.REQUIRED) StageState state,
+            @Schema(
+                            requiredMode = RequiredMode.NOT_REQUIRED,
+                            description =
+                                    "Num Estágio COMPLETED, a primeira Atividade da versão"
+                                            + " publicada sem registro do Aluno (nova depois da"
+                                            + " conclusão), opcional: a conclusão não muda."
+                                            + " Ausente nos outros estados e sem Atividade"
+                                            + " nova.")
+                    Next optionalNext) {}
 
     /**
      * O estado de um Estágio: concluído, o atual (o primeiro não concluído) ou bloqueado (os
@@ -102,7 +118,8 @@ public record StudentDashboard(
     }
 
     /**
-     * Onde retomar: a primeira Atividade sem registro do Estágio atual.
+     * Onde retomar: a primeira Atividade sem registro do Estágio atual (ou, no {@code
+     * optionalNext}, do Estágio concluído).
      *
      * @param position a posição da Atividade no Estágio, a partir de 1
      * @param total as Atividades do Estágio na versão publicada

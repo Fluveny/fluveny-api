@@ -11,6 +11,7 @@ import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.account.StudentLikes;
 import com.fluveny.fluveny_backend.account.StudentLikes.Preference;
+import com.fluveny.fluveny_backend.content.SwipeFixtures;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.metrics.EventType;
 import com.fluveny.fluveny_backend.metrics.infrastructure.Event;
@@ -398,6 +399,7 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
      */
     private void publishProfile() throws Exception {
         ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
         ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
         assertThat(gaps.get("activityKey").asString()).isEqualTo(GAPS);
         gaps.put("profile", true);
@@ -454,6 +456,76 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.resultPct").value(100))
                 .andExpect(jsonPath("$.data.expected.items[0].value").value("straight"))
                 .andExpect(jsonPath("$.data.expected.items[1].value").value("tea"));
+    }
+
+    /**
+     * História 3.8: a Escolha {@code s1-greetings} com o primeiro item corrigido pelo gosto: quem
+     * gosta de {@code coffee} acerta com {@code goodbye}; a reserva segue {@code
+     * nice-to-meet-you-too}.
+     */
+    private void publishPersonalizedChoice() throws Exception {
+        ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
+        ObjectNode choice = (ObjectNode) bundle.at("/stages/0/activities/0");
+        assertThat(choice.get("activityKey").asString()).isEqualTo("s1-greetings");
+        ((ObjectNode) choice.get("items").get(0))
+                .putArray("personalized")
+                .addObject()
+                .put("whenLikes", "coffee")
+                .put("correctOptionKey", "goodbye");
+        this.versionId = publish(bundle);
+    }
+
+    /**
+     * História 3.8: o Aluno que marcou I LIKE em {@code coffee} acerta com a opção do gosto, e o
+     * Feedback do Acerto traz no {@code expected} a opção certa para ele.
+     */
+    @Test
+    void aChoiceByLikeIsGradedWithTheStudentLikes() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                ProfileChange.likes(new StudentLikes(Map.of("coffee", Preference.LIKE))));
+        publishPersonalizedChoice();
+        send(
+                        ATTEMPTS,
+                        attempt(
+                                "s1-greetings",
+                                "s1-greetings-hello",
+                                "goodbye",
+                                "s1-greetings-pronoun",
+                                "yes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(100))
+                .andExpect(jsonPath("$.data.items[0].correct").value(true))
+                .andExpect(jsonPath("$.data.expected.items[0].optionKey").value("goodbye"));
+    }
+
+    /**
+     * História 3.8: quem não gosta (ou não tem o gosto) acerta pela reserva, e a opção do gosto é
+     * Erro; o "Ver resposta" mostra a reserva.
+     */
+    @Test
+    void aChoiceByLikeFallsBackForDislikeOrNoLike() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                ProfileChange.likes(new StudentLikes(Map.of("coffee", Preference.DISLIKE))));
+        publishPersonalizedChoice();
+        ObjectNode byLike =
+                attempt(
+                        "s1-greetings",
+                        "s1-greetings-hello",
+                        "goodbye",
+                        "s1-greetings-pronoun",
+                        "yes");
+        send(ATTEMPTS, byLike)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(50))
+                .andExpect(jsonPath("$.data.items[0].correct").value(false));
+        send(REVEAL, byLike)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.expected.items[0].optionKey")
+                                .value("nice-to-meet-you-too"));
     }
 
     private ObjectNode gapsAttempt(String hair, String like) {

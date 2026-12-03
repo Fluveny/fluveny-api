@@ -120,7 +120,8 @@ class LearningActivityTypesTest {
                         tuple("choice:truefalse", "0.2.0"),
                         tuple("choice:guesswho", "0.2.0"),
                         tuple("speech:personalized", null),
-                        tuple("gaps:profile", null));
+                        tuple("gaps:profile", null),
+                        tuple("choice:personalized", null));
         assertThat(ChoiceActivity.variantSupportType("qa")).isNull();
         assertThat(ChoiceActivity.variantSupportType("vocab")).isNull();
         assertThat(ChoiceActivity.variantSupportType(null)).isNull();
@@ -141,13 +142,24 @@ class LearningActivityTypesTest {
 
     /**
      * História 3.7: a Lacuna com {@code profile} ou {@code personalized} (e o Extra Help da
-     * Resposta Livre com {@code personalized}) tem a entrada {@code gaps:profile}, no fim e sem a
-     * tag do App que a renderiza.
+     * Resposta Livre com {@code personalized}) tem a entrada {@code gaps:profile}, sem a tag do App
+     * que a renderiza.
      */
     @Test
-    void theProfileGapsComeLastWithoutAppVersion() {
-        assertThat(new LearningActivityTypes().activityTypes().getLast())
-                .isEqualTo(new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null));
+    void theProfileGapsHaveTheirEntryWithoutAppVersion() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .contains(new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null));
         assertThat(GapsActivity.PROFILE_SUPPORT_TYPE).isEqualTo("gaps:profile");
+    }
+
+    /**
+     * História 3.8: a Escolha com item {@code personalized} (corrigida pelo gosto do Swipe) tem a
+     * entrada {@code choice:personalized}, no fim e sem a tag do App.
+     */
+    @Test
+    void thePersonalizedChoiceComesLastWithoutAppVersion() {
+        assertThat(new LearningActivityTypes().activityTypes().getLast())
+                .isEqualTo(new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null));
+        assertThat(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE).isEqualTo("choice:personalized");
     }
 }

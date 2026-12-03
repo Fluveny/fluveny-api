@@ -8,6 +8,7 @@
     { "whenLikes": "tea", "target": "Tea, please." },
     { "target": "My hair is {avatar.hair}." }
   ],
+  "scene": "cafe",
   "listener": "barista",
   "expressions": ["[[Nice to meet you|nice-to-meet-you]]"],
   "xp": 10

@@ -2,6 +2,7 @@
   "activityKey": "s1-hi-alex",
   "type": "dialogue",
   "title": "Meet Alex",
+  "scene": "office",
   "lines": [
     {
       "lineKey": "hello",

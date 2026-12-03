@@ -56,6 +56,13 @@ public record ChoiceActivity(
     public static final String VARIANT_GUESS_WHO = "guesswho";
 
     /**
+     * A entrada de {@code GET /api/v1/meta} que a publicação confere além de {@code choice} quando
+     * um item tem {@code personalized} (história 3.8): o App que não a conhece não quebra, porque a
+     * correção vem da API, mas a Escolha pelo gosto só faz sentido no App que mostra o Swipe.
+     */
+    public static final String PERSONALIZED_SUPPORT_TYPE = TYPE + ":personalized";
+
+    /**
      * A entrada de {@code GET /api/v1/meta} que a publicação confere além de {@code choice} para o
      * {@code variant} (decisão de 30/11 da história 3.1): {@code choice:truefalse} e {@code
      * choice:guesswho}. {@code vocab}, {@code qa} e a falta de {@code variant} dependem só de

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/choice.schema.json",
   "title": "Escolha",
-  "description": "Tipo Escolha (FR-18): cada item tem uma pergunta e de 2 a 4 opções (A–D), com escolha única. O variant diz como o App mostra a Atividade (Vocab Mode, Q&A, Verdadeiro ou Falso, Guess Who); ausente vale vocab. O V/F usa um item por afirmação. As regras por variante ficam no ContentValidator. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "description": "Tipo Escolha (FR-18): cada item tem uma pergunta e de 2 a 4 opções (A–D), com escolha única. O variant diz como o App mostra a Atividade (Vocab Mode, Q&A, Verdadeiro ou Falso, Guess Who); ausente vale vocab. O V/F usa um item por afirmação. As regras por variante ficam no ContentValidator. Os campos x-fluveny-secret saem da visão do aluno (AD-6). Na história 3.8, o item pode corrigir pelo gosto do aluno (personalized), e a publicação confere a entrada choice:personalized do /meta.",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "items", "xp"],
@@ -46,6 +46,31 @@
         "justification": {
           "$ref": "../text.schema.json",
           "x-fluveny-secret": true
+        },
+        "personalized": {
+          "description": "História 3.8: a opção certa pelo gosto do aluno no Swipe. Vale a primeira entrada cujo {likes.<whenLikes>} do aluno é like; sem nenhuma (não gosta, sem valor, Visitante), vale o correctOptionKey, a reserva. Só no variant vocab ou qa (CHOICE_VARIANT_MISMATCH); o correctOptionKey de cada entrada está entre as opções do item (MISSING_ACCEPTED_ANSWER).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/personalized" },
+          "x-fluveny-secret": true
+        }
+      }
+    },
+    "personalized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["whenLikes", "correctOptionKey"],
+      "properties": {
+        "whenLikes": {
+          "description": "O itemKey do Swipe: a entrada vale quando o aluno marcou I LIKE nele ({likes.<whenLikes>} é like).",
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$",
+          "maxLength": 40
+        },
+        "correctOptionKey": {
+          "description": "A opção certa para quem gosta do item.",
+          "$ref": "../key.schema.json"
         }
       }
     },
