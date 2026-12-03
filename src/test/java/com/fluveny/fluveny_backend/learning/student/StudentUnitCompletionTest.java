@@ -90,10 +90,38 @@ class StudentUnitCompletionTest extends StudentLearningTestSupport {
 
     /** A Unit 2 com os mesmos Estágios da fixture, sem catálogo; devolve a versão. */
     private String publishUnitTwoWithStages() throws Exception {
+        return publishUnitWithStages("unit-2", 2);
+    }
+
+    /** Uma Unidade com os mesmos Estágios da fixture, sem catálogo; devolve a versão. */
+    private String publishUnitWithStages(String unitKey, int order) throws Exception {
         ObjectNode bundle = validBundle();
-        ((ObjectNode) bundle.get("unit")).put("unitKey", "unit-2").put("order", 2).remove("badges");
+        ((ObjectNode) bundle.get("unit"))
+                .put("unitKey", unitKey)
+                .put("order", order)
+                .remove("badges");
         ((ObjectNode) bundle.get("media")).remove("badge-campus-explorer");
-        return this.publisher.publish("unit-2", bundle, true, TypeCheck.SKIP).versionId();
+        return this.publisher.publish(unitKey, bundle, true, TypeCheck.SKIP).versionId();
+    }
+
+    /** Um registro {@code VIEWED} direto em {@code activity_results}, noutra Unidade. */
+    private void storedIn(String unitKey, String version, String activityKey, String stageKey) {
+        this.learning.results.put(
+                InMemoryLearning.key(this.userId, unitKey, activityKey),
+                new ActivityResult(
+                        this.userId,
+                        unitKey,
+                        activityKey,
+                        stageKey,
+                        version,
+                        "dialogue",
+                        java.util.UUID.randomUUID(),
+                        com.fluveny.fluveny_backend.learning.grading.Outcome.VIEWED,
+                        null,
+                        0,
+                        100,
+                        false,
+                        NOW));
     }
 
     @Test
@@ -424,5 +452,86 @@ class StudentUnitCompletionTest extends StudentLearningTestSupport {
         assertThat(unitCompletion()).isNotNull();
         assertThat(badges()).hasSize(1);
         dashboard().andExpect(jsonPath("$.data.units[0].completed").value(true));
+    }
+
+    /** Uma Unidade anterior que nunca concluiria (sem catálogo) não trava a seguinte. */
+    @Test
+    void aPreviousUnitThatCannotCompleteDoesNotLock() throws Exception {
+        this.versionId = publishWithoutCatalog();
+        String unitTwo = publishUnitTwoWithStages();
+        send(ATTEMPTS, allRight().put("versionId", unitTwo)).andExpect(status().isOk());
+        dashboard()
+                .andExpect(jsonPath("$.data.units[0].completed").value(false))
+                .andExpect(jsonPath("$.data.units[1].locked").value(false))
+                .andExpect(jsonPath("$.data.units[1].stages[0].state").value("CURRENT"));
+    }
+
+    /**
+     * A trava entre Unidades vale para qualquer Estágio não concluído, não só o primeiro: com o
+     * Estágio 1 da Unit 2 concluído e a Unit 1 não, o Estágio 2 da Unit 2 dá 409.
+     */
+    @Test
+    void everyUnfinishedStageOfALockedUnitIsLocked() throws Exception {
+        String unitTwo = publishUnitTwoWithStages();
+        STAGE_1_ACTIVITIES.forEach(key -> storedIn("unit-2", unitTwo, key, STAGE_1));
+        this.learning
+                .progress
+                .computeIfAbsent(
+                        this.userId + "|unit-2",
+                        key -> new java.util.concurrent.ConcurrentHashMap<>())
+                .put(STAGE_1, new UnitProgress.StageCompletion(unitTwo, NOW));
+        ObjectNode flagsTwo = flags("brazil").put("versionId", unitTwo);
+        expectProblem(send(ATTEMPTS, flagsTwo), 409, "STAGE_LOCKED");
+        dashboard()
+                .andExpect(jsonPath("$.data.units[1].locked").value(true))
+                .andExpect(jsonPath("$.data.units[1].stages[0].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.units[1].stages[1].state").value("LOCKED"));
+
+        completeStageOne();
+        send(ATTEMPTS, flags("brazil")).andExpect(status().isOk());
+        send(ATTEMPTS, flags("brazil").put("versionId", unitTwo)).andExpect(status().isOk());
+    }
+
+    /**
+     * Um {@code badgeKey} trocado numa versão nova não concede um segundo Badge da Unidade; o
+     * resumo segue com o Badge ganho.
+     */
+    @Test
+    void aRenamedBadgeKeyDoesNotGrantASecondBadge() throws Exception {
+        completeStageOne();
+        send(ATTEMPTS, flags("brazil")).andExpect(status().isOk());
+        ObjectNode bundle = validBundle();
+        ((ObjectNode) bundle.at("/unit/badges/0")).put("badgeKey", "campus-explorer-v2");
+        publish(bundle);
+
+        dashboard()
+                .andExpect(jsonPath("$.data.badgeCount").value(1))
+                .andExpect(jsonPath("$.data.units[0].completed").value(true));
+        read(UNIT_SUMMARY)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.badge.badgeKey").value("campus-explorer"));
+        assertThat(badges())
+                .singleElement()
+                .extracting(EarnedBadge::badgeKey)
+                .isEqualTo("campus-explorer");
+    }
+
+    /** Unit 1 (Estágios), Unit 2 "em breve", Unit 3 (Estágios): a Unit 3 segue a Unit 1. */
+    @Test
+    void aComingSoonUnitInTheMiddleDoesNotBreakTheLock() throws Exception {
+        publishComingSoonUnitTwo();
+        String unitThree = publishUnitWithStages("unit-3", 3);
+        expectProblem(send(ATTEMPTS, allRight().put("versionId", unitThree)), 409, "STAGE_LOCKED");
+        dashboard()
+                .andExpect(jsonPath("$.data.units[2].unitKey").value("unit-3"))
+                .andExpect(jsonPath("$.data.units[1].locked").value(true))
+                .andExpect(jsonPath("$.data.units[2].locked").value(true));
+
+        completeStageOne();
+        send(ATTEMPTS, flags("brazil")).andExpect(status().isOk());
+        send(ATTEMPTS, allRight().put("versionId", unitThree)).andExpect(status().isOk());
+        dashboard()
+                .andExpect(jsonPath("$.data.units[1].locked").value(false))
+                .andExpect(jsonPath("$.data.units[2].locked").value(false));
     }
 }

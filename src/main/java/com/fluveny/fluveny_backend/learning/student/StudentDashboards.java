@@ -53,7 +53,7 @@ class StudentDashboards {
         Map<String, UnitProgress> stored = this.sequence.storedByUnit(userId);
         Supplier<UUID> metricsId = this.sequence.metricsIdOf(userId);
         List<StudentDashboard.Unit> units = new ArrayList<>();
-        // A trava entre Unidades (3.9): nulo enquanto não houve Unidade com Estágios antes.
+        // A trava entre Unidades (3.9): nulo enquanto não houve Unidade que pode concluir antes.
         Boolean previousCompleted = null;
         for (UnitStructure unit : this.structures.units()) {
             UnitProgress progress =
@@ -61,7 +61,8 @@ class StudentDashboards {
                             userId, unit, all, stored.get(unit.unitKey()), metricsId);
             boolean locked = previousCompleted != null && !previousCompleted;
             units.add(toUnit(unit, all, progress, locked));
-            if (!unit.comingSoon()) {
+            // A mesma regra da trava no servidor: só a Unidade que pode concluir trava a seguinte.
+            if (StageSequence.canComplete(unit)) {
                 previousCompleted = progress.completion() != null;
             }
         }

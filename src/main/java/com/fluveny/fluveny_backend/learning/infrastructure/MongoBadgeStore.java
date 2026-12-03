@@ -13,13 +13,14 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * {@code badges}: um documento por {@code (userId, badgeKey)}, com índice único ({@link
  * LearningIndexes}) e sem TTL (história 3.9). A gravação é um {@code upsert} só com {@code
- * $setOnInsert}: com o Badge lá, nada muda e nada lança (o que vale também dentro da transação da
- * conclusão da Unidade); dois {@code upsert}s ao mesmo tempo, fora de transação, esbarram na chave
- * única, e o perdedor fica sem gravar.
+ * $setOnInsert}: com o Badge já gravado e visível, nada muda e nada lança. Dois {@code upsert}s ao
+ * mesmo tempo esbarram na chave única: fora de transação, o perdedor fica sem gravar; dentro de
+ * uma, o erro sobe (a transação já foi abortada no servidor) e quem a abriu refaz ou desfaz.
  */
 @Repository
 class MongoBadgeStore implements BadgeStore {
@@ -52,6 +53,10 @@ class MongoBadgeStore implements BadgeStore {
         try {
             return this.mongo.upsert(query, update, COLLECTION).getUpsertedId() != null;
         } catch (DuplicateKeyException ex) {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                // Na transação, o erro já abortou a transação no servidor: sobe para desfazer.
+                throw ex;
+            }
             // O outro upsert criou o Badge entre a busca e o insert.
             return false;
         }

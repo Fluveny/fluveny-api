@@ -623,4 +623,29 @@ class VisitorMigrationTest extends StudentLearningTestSupport {
         assertThat(first + second).isEqualTo(10);
         assertThat(this.learning.consumed).hasSize(10);
     }
+
+    /**
+     * História 3.9: numa Unidade de um Estágio com catálogo, a migração conclui a Unidade e grava o
+     * Badge na transação do cadastro, sem publicar o {@code UNIT_COMPLETED}.
+     */
+    @Test
+    void theMigrationCompletesAOneStageUnitWithoutUnitCompleted() throws Exception {
+        ObjectNode bundle = validBundle();
+        ((ArrayNode) bundle.at("/unit/stages")).remove(1);
+        ((ArrayNode) bundle.get("stages")).remove(1);
+        ((ObjectNode) bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
+        this.versionId = publish(bundle);
+        signedUp(stageOneReceipts());
+
+        User user = newUser();
+        assertThat(this.learning.unitCompletions.get(user.id() + "|unit-1")).isNotNull();
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .singleElement()
+                .satisfies(badge -> {
+                    assertThat(badge.badgeKey()).isEqualTo("campus-explorer");
+                    assertThat(badge.skippedCount()).isEqualTo(1);
+                });
+        assertThat(eventsOf(user)).extracting(Event::type).doesNotContain(EventType.UNIT_COMPLETED);
+    }
 }

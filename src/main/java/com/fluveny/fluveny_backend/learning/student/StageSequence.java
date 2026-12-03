@@ -122,8 +122,9 @@ class StageSequence {
         if (unitStored != null && unitStored.stages().containsKey(stageKey)) {
             return;
         }
+        // A trava entre Unidades vale para qualquer Estágio não concluído da Unidade (3.9).
+        requirePreviousUnitCompleted(userId, unit, stored);
         if (index == 0) {
-            requirePreviousUnitCompleted(userId, unit, stored);
             return;
         }
         String previous = unit.stages().get(index - 1).stageKey();
@@ -147,7 +148,9 @@ class StageSequence {
                 "Conclua o Estágio anterior para desbloquear este.");
     }
 
-    /** A trava entre Unidades (história 3.9): o primeiro Estágio espera a Unidade anterior. */
+    /**
+     * A trava entre Unidades (história 3.9): os Estágios não concluídos esperam a Unidade anterior.
+     */
     private void requirePreviousUnitCompleted(
             String userId, UnitStructure unit, Map<String, UnitProgress> stored) {
         Optional<UnitStructure> previous = previousUnit(this.structures.units(), unit);
@@ -175,8 +178,10 @@ class StageSequence {
     }
 
     /**
-     * A Unidade publicada anterior a {@code unit} (por {@code order}) que tem Estágios, a que trava
-     * {@code unit} enquanto não for concluída; vazio se não há (história 3.9).
+     * A Unidade publicada anterior a {@code unit} (por {@code order}) que pode concluir ({@link
+     * #canComplete}), a que trava {@code unit} enquanto não for concluída; vazio se não há
+     * (história 3.9). Unidade que nunca concluiria (sem Badge {@code UNIT_COMPLETED} no catálogo ou
+     * sem Estágio com Atividades, como a "em breve") não trava a seguinte.
      *
      * @param units as Unidades publicadas, por {@code order}
      */
@@ -186,11 +191,20 @@ class StageSequence {
             if (candidate.unitKey().equals(unit.unitKey())) {
                 return Optional.ofNullable(previous);
             }
-            if (!candidate.comingSoon()) {
+            if (canComplete(candidate)) {
                 previous = candidate;
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Se a versão publicada da Unidade pode concluir: tem um Estágio com Atividades e o Badge
+     * {@code UNIT_COMPLETED} no catálogo (história 3.9).
+     */
+    static boolean canComplete(UnitStructure unit) {
+        return unit.unitCompletedBadge().isPresent()
+                && unit.stages().stream().anyMatch(stage -> !stage.activityKeys().isEmpty());
     }
 
     /**
@@ -348,7 +362,9 @@ class StageSequence {
 
     /**
      * Reaplica o Badge {@code UNIT_COMPLETED} do catálogo da versão publicada numa Unidade já
-     * concluída: nada muda se o Aluno já o tem. Uma falha vai para o log e o Sentry.
+     * concluída, só se o Aluno não tem nenhum Badge da Unidade (lê antes; sem escrita no caso
+     * comum, e um {@code badgeKey} trocado numa versão nova não concede um segundo). Uma falha vai
+     * para o log e o Sentry.
      */
     private void reapplyBadge(
             String userId, UnitStructure unit, UnitProgress.UnitCompletion completion) {
@@ -357,6 +373,12 @@ class StageSequence {
             return;
         }
         try {
+            boolean earned =
+                    this.badges.findByUser(userId).stream()
+                            .anyMatch(stored -> stored.unitKey().equals(unit.unitKey()));
+            if (earned) {
+                return;
+            }
             this.badges.insertIfAbsent(earned(userId, unit, badge.get(), completion, now()));
         } catch (RuntimeException ex) {
             log.error("Falha ao reaplicar o Badge da Unidade", ex);

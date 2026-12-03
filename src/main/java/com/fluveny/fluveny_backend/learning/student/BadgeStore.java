@@ -9,8 +9,9 @@ import java.util.List;
 public interface BadgeStore {
 
     /**
-     * Grava o Badge se o Aluno ainda não o tem; seguro sob corrida e dentro de uma transação (não
-     * esbarra em chave duplicada quando o Badge já existe).
+     * Grava o Badge se o Aluno ainda não o tem. Com o Badge já gravado, devolve {@code false} sem
+     * lançar. Na corrida com outra gravação: fora de transação, o perdedor devolve {@code false};
+     * dentro de uma, a chave duplicada lança (ela aborta a transação no servidor).
      *
      * @return {@code true} se esta chamada gravou; {@code false} se o Badge já existia (nada muda)
      */
