@@ -76,6 +76,16 @@ class ApplicationIT {
         assertThat(unique.containsKey("expireAfterSeconds")).isFalse();
     }
 
+    /** O índice único de {@code survey_responses}, sem TTL, também da partida (história 3.10). */
+    @Test
+    void createsTheSurveyResponsesIndexOnStartup() {
+        List<Document> indexes = new ArrayList<>();
+        this.mongo.getCollection("survey_responses").listIndexes().into(indexes);
+        Document unique = byName(indexes, "userId_unique");
+        assertThat(unique.getBoolean("unique")).isTrue();
+        assertThat(unique.containsKey("expireAfterSeconds")).isFalse();
+    }
+
     /** O índice único parcial de {@code events} vem do {@code MetricsIndexes.OnStartup} (1.20). */
     @Test
     void createsTheEventsIndexOnStartup() {
