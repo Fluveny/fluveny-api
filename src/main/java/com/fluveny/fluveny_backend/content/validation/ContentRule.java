@@ -29,11 +29,12 @@ public enum ContentRule {
     DUPLICATE_KEY,
 
     /**
-     * Atividade avaliada sem resposta aceita (na Escolha, {@code correctOptionKey} fora das opções;
-     * no Associar, {@code correctResponseKey} fora de {@code responses} ou repetido entre itens;
-     * nas Lacunas do {@code bank} e no Extra Help da Resposta Livre, item sem resposta aceita no
-     * banco ou banco sem palavras para todos os itens ao mesmo tempo, e resposta personalizada sem
-     * escolha fora do banco, história 3.7; na Resposta Livre, sem {@code modelAnswer}).
+     * Atividade avaliada sem resposta aceita (na Escolha, {@code correctOptionKey} fora das opções,
+     * inclusive o de uma entrada de {@code personalized}, história 3.8; no Associar, {@code
+     * correctResponseKey} fora de {@code responses} ou repetido entre itens; nas Lacunas do {@code
+     * bank} e no Extra Help da Resposta Livre, item sem resposta aceita no banco ou banco sem
+     * palavras para todos os itens ao mesmo tempo, e resposta personalizada sem escolha fora do
+     * banco, história 3.7; na Resposta Livre, sem {@code modelAnswer}).
      */
     MISSING_ACCEPTED_ANSWER,
 
@@ -127,7 +128,8 @@ public enum ContentRule {
      * Escolha fora da forma do seu {@code variant} (história 3.1): no {@code truefalse}, item sem
      * exatamente as opções {@code true} e {@code false}, nessa ordem; no {@code guesswho}, opção
      * sem {@code mediaKey}; no {@code vocab} (ou sem {@code variant}) e no {@code qa}, opção sem
-     * {@code text}.
+     * {@code text}; e item com {@code personalized} fora do {@code vocab} e do {@code qa} (história
+     * 3.8, ponteiro em {@code /items/<i>/personalized}).
      */
     CHOICE_VARIANT_MISMATCH,
 

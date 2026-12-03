@@ -15,9 +15,10 @@ import org.springframework.stereotype.Service;
 
 /**
  * A leitura do painel do Aluno (história 2.5): XP total, Badges, Estágios n de total, Resultado
- * médio, o estado de cada Estágio e o ponto de retomada, calculados a cada leitura sobre a versão
- * publicada de cada Unidade (AD-9). Reconcilia as conclusões de Estágio antes de montar ({@link
- * StageSequence}). Registro de Atividade fora da versão publicada só conta no XP (FR-29).
+ * médio, o estado de cada Estágio, o ponto de retomada e a Atividade opcional de um Estágio
+ * concluído (história 3.8), calculados a cada leitura sobre a versão publicada de cada Unidade
+ * (AD-9). Reconcilia as conclusões de Estágio antes de montar ({@link StageSequence}). Registro de
+ * Atividade fora da versão publicada só conta no XP (FR-29).
  */
 @Service
 class StudentDashboards {
@@ -77,9 +78,12 @@ class StudentDashboards {
         int completed = 0;
         for (UnitStructure.Stage stage : unit.stages()) {
             StudentDashboard.StageState state;
+            StudentDashboard.Next optionalNext = null;
             if (completions.containsKey(stage.stageKey())) {
                 state = StudentDashboard.StageState.COMPLETED;
                 completed++;
+                // História 3.8: Atividade nova num Estágio concluído é opcional; a conclusão fica.
+                optionalNext = next(stage, recorded);
             } else if (!currentFound) {
                 state = StudentDashboard.StageState.CURRENT;
                 currentFound = true;
@@ -87,7 +91,9 @@ class StudentDashboards {
             } else {
                 state = StudentDashboard.StageState.LOCKED;
             }
-            stages.add(new StudentDashboard.Stage(stage.stageKey(), stage.title(), state));
+            stages.add(
+                    new StudentDashboard.Stage(
+                            stage.stageKey(), stage.title(), state, optionalNext));
         }
         boolean started =
                 all.stream()

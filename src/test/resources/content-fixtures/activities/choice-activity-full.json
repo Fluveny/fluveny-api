@@ -19,7 +19,8 @@
         }
       ],
       "correctOptionKey": "nice-to-meet-you-too",
-      "justification": "Respondemos com **too** para devolver o cumprimento."
+      "justification": "Respondemos com **too** para devolver o cumprimento.",
+      "personalized": [{ "whenLikes": "coffee", "correctOptionKey": "goodbye" }]
     },
     {
       "itemKey": "s1-greetings-pronoun",

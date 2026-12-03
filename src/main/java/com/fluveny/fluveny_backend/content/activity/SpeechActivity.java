@@ -47,6 +47,10 @@ public record SpeechActivity(
                         pattern = LISTENER_PATTERN,
                         maxLength = MAX_LISTENER_LENGTH)
                 String listener,
+        @Schema(
+                        description = Scene.DESCRIPTION,
+                        allowableValues = {Scene.ROOM, Scene.OFFICE, Scene.CAFE, Scene.BOARD})
+                String scene,
         @ArraySchema(
                         minItems = 1,
                         maxItems = 6,

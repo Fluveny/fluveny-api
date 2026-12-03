@@ -57,10 +57,11 @@ public final class Grader {
     /**
      * Corrige a resposta contra a Atividade completa.
      *
-     * @param studentVars as Variáveis do Aluno; a Escolha e o Associar não usam, as Lacunas, o
-     *     Extra Help e o Build a Sentence só usam o pronome para escolher a variante do {@code
-     *     expected}, e a Fala usa também o avatar e os gostos (história 3.6) para escolher a frase
-     *     e montar as formas aceitas
+     * @param studentVars as Variáveis do Aluno; o Associar não usa, a Escolha usa os gostos
+     *     (história 3.8) para a opção certa do item com {@code personalized}, as Lacunas, o Extra
+     *     Help e o Build a Sentence só usam o pronome para escolher a variante do {@code expected},
+     *     e a Fala usa também o avatar e os gostos (história 3.6) para escolher a frase e montar as
+     *     formas aceitas
      * @throws ApiException {@code 400 INVALID_ANSWER} se a resposta é de outro Tipo, não cobre
      *     todos os itens, repete item ou usa chave que não existe, se o Associar liga duas falas à
      *     mesma resposta, se a transcrição da Fala está em branco ou passa de 500 caracteres, se o
@@ -76,7 +77,7 @@ public final class Grader {
             throw invalid("A resposta não é do Tipo da Atividade.");
         }
         return switch (activity) {
-            case ChoiceActivity choice -> choice(choice, (ChoiceAnswer) answer);
+            case ChoiceActivity choice -> choice(choice, (ChoiceAnswer) answer, studentVars);
             // Expositivo (história 1.13): não tem Answer nem correção, só conclusão.
             case DialogueActivity dialogue ->
                     throw invalid("O Diálogo não tem resposta: conclua pela rota de conclusão.");
@@ -111,7 +112,13 @@ public final class Grader {
         };
     }
 
-    private static GradeResult choice(ChoiceActivity activity, ChoiceAnswer answer) {
+    /**
+     * Escolha (histórias 1.11 e 3.8, FR-18): um Item por item, com a justificativa. A opção certa
+     * de cada item é a do gosto do Aluno, quando o item tem {@code personalized} ({@link
+     * ChoiceAnswers}), ou o {@code correctOptionKey}; o {@code expected} traz a mesma.
+     */
+    private static GradeResult choice(
+            ChoiceActivity activity, ChoiceAnswer answer, StudentVars studentVars) {
         Map<String, ChoiceItem> items = new HashMap<>();
         activity.items().forEach(item -> items.put(item.itemKey(), item));
         Map<String, String> chosen = new HashMap<>();
@@ -141,12 +148,13 @@ public final class Grader {
         List<ChoiceAnswerItem> expected = new ArrayList<>();
         int correct = 0;
         for (ChoiceItem item : activity.items()) {
-            boolean right = item.correctOptionKey().equals(chosen.get(item.itemKey()));
+            String correctOptionKey = ChoiceAnswers.correctOptionKey(item, studentVars);
+            boolean right = correctOptionKey.equals(chosen.get(item.itemKey()));
             if (right) {
                 correct++;
             }
             results.add(new GradeResult.Item(item.itemKey(), right, item.justification()));
-            expected.add(new ChoiceAnswerItem(item.itemKey(), item.correctOptionKey()));
+            expected.add(new ChoiceAnswerItem(item.itemKey(), correctOptionKey));
         }
         int pct = percent(correct, activity.items().size());
         return new GradeResult(

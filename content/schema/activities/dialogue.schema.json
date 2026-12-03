@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/dialogue.schema.json",
   "title": "Diálogo",
-  "description": "Tipo Diálogo (FR-13), expositivo: falas em sequência, e uma fala pode fazer a pergunta do nome ou do país do aluno (ask). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. Cada valor de ask aparece no máximo uma vez por Atividade (ContentValidator).",
+  "description": "Tipo Diálogo (FR-13), expositivo: falas em sequência, e uma fala pode fazer a pergunta do nome ou do país do aluno (ask). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. O scene (história 3.8) escolhe o cenário desenhado atrás da conversa; ausente vale room. Cada valor de ask aparece no máximo uma vez por Atividade (ContentValidator).",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "lines"],
@@ -10,6 +10,10 @@
     "activityKey": { "$ref": "../key.schema.json" },
     "type": { "const": "dialogue" },
     "title": { "$ref": "../text.schema.json" },
+    "scene": {
+      "description": "História 3.8: o cenário desenhado atrás da conversa (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto.",
+      "enum": ["room", "office", "cafe", "board"]
+    },
     "lines": {
       "type": "array",
       "minItems": 1,

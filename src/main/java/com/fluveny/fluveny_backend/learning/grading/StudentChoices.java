@@ -9,9 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A regra das entradas {@code personalized} (histórias 3.6 e 3.7, AD-8), comum à Fala ({@link
- * SpeechTargets}) e às lacunas ({@link GapAnswers}): função pura, sem estado. A mesma regra roda no
- * App.
+ * A regra das entradas {@code personalized} (histórias 3.6, 3.7 e 3.8, AD-8), comum à Fala ({@link
+ * SpeechTargets}), às lacunas ({@link GapAnswers}) e à Escolha ({@link ChoiceAnswers}): função
+ * pura, sem estado. A mesma regra roda no App.
  */
 final class StudentChoices {
 
@@ -37,7 +37,7 @@ final class StudentChoices {
      */
     static boolean applies(ContentText text, String whenLikes, StudentVars studentVars) {
         Map<String, String> values = studentVars.values();
-        if (whenLikes != null && !LIKE.equals(values.get(LIKES_PREFIX + whenLikes))) {
+        if (whenLikes != null && !likes(whenLikes, studentVars)) {
             return false;
         }
         String rendered = ContentRenderer.render(text, Map.of(), studentVars.pronounSet());
@@ -50,6 +50,14 @@ final class StudentChoices {
             }
         }
         return true;
+    }
+
+    /**
+     * Se o Aluno marcou I LIKE no item do Swipe ({@code likes.<itemKey>} é {@code like}). Sem valor
+     * ({@code dislike}, Swipe pulado, Visitante), não.
+     */
+    static boolean likes(String itemKey, StudentVars studentVars) {
+        return LIKE.equals(studentVars.values().get(LIKES_PREFIX + itemKey));
     }
 
     /** O texto, ou cada variante de pronome dele: o Visitante não manda pronome. */

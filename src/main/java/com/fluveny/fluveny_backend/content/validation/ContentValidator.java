@@ -786,7 +786,8 @@ public final class ContentValidator {
     }
 
     /**
-     * Resposta aceita da Escolha: {@code correctOptionKey} existe e está entre as opções do item.
+     * Resposta aceita da Escolha: {@code correctOptionKey} existe e está entre as opções do item, e
+     * o {@code correctOptionKey} de cada entrada de {@code personalized} (história 3.8) também.
      */
     private static void checkChoiceAnswer(
             JsonNode activity, String pointer, String file, Report report) {
@@ -809,11 +810,7 @@ public final class ContentValidator {
                         "O item não tem correctOptionKey (a resposta aceita).");
                 continue;
             }
-            boolean found = false;
-            for (JsonNode option : item.path("options")) {
-                found |= correct.asString().equals(option.path("optionKey").asString(null));
-            }
-            if (!found) {
+            if (!hasOption(item, correct.asString())) {
                 report.add(
                         file,
                         at,
@@ -824,14 +821,44 @@ public final class ContentValidator {
                                 + " não está entre as opções do item.");
             }
         }
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode item = items.get(i);
+            JsonNode personalized = item.path("personalized");
+            for (int j = 0; j < personalized.size(); j++) {
+                JsonNode entryKey = personalized.get(j).path("correctOptionKey");
+                // Sem correctOptionKey na entrada já é erro de schema.
+                if (entryKey.isString() && !hasOption(item, entryKey.asString())) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/personalized/" + j + "/correctOptionKey",
+                            item.path("itemKey").asString(null),
+                            ContentRule.MISSING_ACCEPTED_ANSWER,
+                            "O correctOptionKey "
+                                    + entryKey.asString()
+                                    + " da resposta personalizada não está entre as opções do"
+                                    + " item.");
+                }
+            }
+        }
+    }
+
+    /** Se o item da Escolha tem a opção {@code optionKey}. */
+    private static boolean hasOption(JsonNode item, String optionKey) {
+        for (JsonNode option : item.path("options")) {
+            if (optionKey.equals(option.path("optionKey").asString(null))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * Forma da Escolha por {@code variant} (história 3.1; ausente vale {@code vocab}): no {@code
      * truefalse}, cada item tem exatamente as opções {@code true} e {@code false}, nessa ordem; no
      * {@code guesswho}, toda opção tem {@code mediaKey}; no {@code vocab} e no {@code qa}, toda
-     * opção tem {@code text}. Em qualquer variante, opção com {@code mediaKey} tem {@code alt}.
-     * {@code variant} fora do {@code enum} já é erro de schema.
+     * opção tem {@code text}. Em qualquer variante, opção com {@code mediaKey} tem {@code alt}. O
+     * {@code personalized} do item (história 3.8) só vale no {@code vocab} e no {@code qa}. {@code
+     * variant} fora do {@code enum} já é erro de schema.
      */
     private static void checkChoiceVariant(
             JsonNode activity, String pointer, String file, Report report) {
@@ -844,6 +871,16 @@ public final class ContentValidator {
         }
         for (int i = 0; i < items.size(); i++) {
             JsonNode item = items.get(i);
+            if (item.has("personalized")
+                    && !ChoiceActivity.VARIANT_VOCAB.equals(variant)
+                    && !ChoiceActivity.VARIANT_QA.equals(variant)) {
+                report.add(
+                        file,
+                        pointer + "/items/" + i + "/personalized",
+                        item.path("itemKey").asString(null),
+                        ContentRule.CHOICE_VARIANT_MISMATCH,
+                        "A resposta pelo gosto (personalized) só vale no variant vocab ou qa.");
+            }
             JsonNode options = item.path("options");
             if (!options.isArray()) {
                 continue;

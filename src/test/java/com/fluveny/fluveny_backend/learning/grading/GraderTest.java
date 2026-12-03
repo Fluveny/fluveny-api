@@ -201,7 +201,8 @@ class GraderTest {
                                     new ChoiceOption("a", ContentText.plain("A"), null, null),
                                     new ChoiceOption("b", ContentText.plain("B"), null, null)),
                             "a",
-                            ContentText.plain("J")));
+                            ContentText.plain("J"),
+                            null));
             given.add(new ChoiceAnswerItem("item-" + i, (i == 0) ? "b" : "a"));
         }
         ChoiceActivity large =
