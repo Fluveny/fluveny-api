@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluveny.github.io/content-schema/v1/activities/build.schema.json",
+  "title": "Build a Sentence",
+  "description": "Tipo Build a Sentence (FR-20, UX-DR85, UX-DR122, história 3.5): o aluno toca os blocos do banco para montar a frase, na ordem; tocar um bloco da frase o devolve. Um Item, com a activityKey como itemKey. Cada forma aceita, em cada variante de pronome, precisa ser montável com blocos distintos, usando exatamente blocks menos leftOver blocos, e todo bloco precisa ter palavra (SENTENCE_NOT_ASSEMBLABLE). blockKey único na Atividade (DUPLICATE_KEY) e leftOver menor que o número de blocos. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activityKey", "type", "title", "blocks", "leftOver", "accepted", "xp"],
+  "properties": {
+    "activityKey": { "$ref": "../key.schema.json" },
+    "type": { "const": "build" },
+    "title": { "$ref": "../text.schema.json" },
+    "prompt": { "$ref": "../text.schema.json" },
+    "blocks": {
+      "description": "Os blocos do banco, na ordem do conteúdo, com os que sobram; o App embaralha.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 12,
+      "items": { "$ref": "#/$defs/block" }
+    },
+    "leftOver": {
+      "description": "Quantos blocos sobram na resposta certa (o App avisa \"Heads up: two words are left over.\"). Menor que o número de blocos.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "accepted": {
+      "description": "As formas aceitas da frase, em texto; a primeira vai no expected. A publicação exige que cada forma se monte com os blocos palavra por palavra (caixa, pontuação e apóstrofos curvos ignorados, placeholders como palavra, contrações NÃO expandidas). O corretor é mais brando: usa a normalização das Lacunas, que também expande contrações.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": { "$ref": "../text.schema.json" },
+      "x-fluveny-secret": true
+    },
+    "justification": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-secret": true
+    },
+    "xp": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockKey", "text"],
+      "properties": {
+        "blockKey": { "$ref": "../key.schema.json" },
+        "text": { "$ref": "../text.schema.json" }
+      }
+    },
+    "answer": {
+      "description": "Answer do Build a Sentence (AD-6): os blockKey da frase montada, na ordem. No expected, uma montagem da primeira forma aceita, na variante do pronome do aluno.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "blocks"],
+      "properties": {
+        "type": { "const": "build" },
+        "blocks": {
+          "description": "De 1 até o número de blocos. Bloco desconhecido ou repetido e lista vazia são 400 INVALID_ANSWER.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "../key.schema.json" }
+        }
+      }
+    }
+  }
+}

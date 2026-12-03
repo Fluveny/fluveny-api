@@ -1,0 +1,18 @@
+{
+  "activityKey": "s3-build-cake",
+  "type": "build",
+  "title": "Build a Sentence",
+  "prompt": "Put the words in order, {name}.",
+  "blocks": [
+    { "blockKey": "i", "text": "I" },
+    { "blockKey": "dont", "text": "don't" },
+    { "blockKey": "like", "text": "like" },
+    { "blockKey": "cake", "text": "cake" },
+    { "blockKey": "likes", "text": "likes" },
+    { "blockKey": "cookies", "text": "cookies" }
+  ],
+  "leftOver": 2,
+  "accepted": ["I don't like cake."],
+  "justification": "We use **don't** before the verb.",
+  "xp": 10
+}

@@ -1,0 +1,12 @@
+{
+  "activityKey": "s3-build",
+  "type": "build",
+  "title": "Build",
+  "blocks": [
+    { "blockKey": "hello", "text": "Hello" },
+    { "blockKey": "alex", "text": "Alex" }
+  ],
+  "leftOver": 0,
+  "accepted": ["Hello, Alex!"],
+  "xp": 5
+}

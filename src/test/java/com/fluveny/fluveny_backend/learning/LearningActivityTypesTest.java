@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
+import com.fluveny.fluveny_backend.content.activity.BuildActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
@@ -76,15 +77,29 @@ class LearningActivityTypesTest {
                 .isFalse();
     }
 
-    /** História 3.4: o Swipe entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    /** História 3.4: o Swipe entra sem a tag do App e conclui só com VIEWED. */
     @Test
-    void theSwipeComesLastWithoutAppVersionAndIsOnlyViewed() {
-        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
-        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(SwipeActivity.TYPE, null));
+    void theSwipeComesWithoutAppVersionAndIsOnlyViewed() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .contains(new ActivityTypeSupport(SwipeActivity.TYPE, null));
         assertThat(LearningActivityTypes.allowsCompletion(SwipeActivity.TYPE, Outcome.VIEWED))
                 .isTrue();
         assertThat(LearningActivityTypes.allowsCompletion(SwipeActivity.TYPE, Outcome.SKIPPED))
                 .isFalse();
+    }
+
+    /**
+     * História 3.5: o Build a Sentence entra no fim, sem a tag do App, e não se conclui sem
+     * Tentativa ({@code 409 COMPLETION_NOT_ALLOWED}).
+     */
+    @Test
+    void theBuildComesLastWithoutAppVersionAndHasNoCompletion() {
+        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(BuildActivity.TYPE, null));
+        for (Outcome outcome : Outcome.values()) {
+            assertThat(LearningActivityTypes.allowsCompletion(BuildActivity.TYPE, outcome))
+                    .isFalse();
+        }
     }
 
     /**
