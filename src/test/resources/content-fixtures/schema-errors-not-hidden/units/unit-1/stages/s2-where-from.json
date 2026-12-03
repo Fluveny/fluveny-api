@@ -13,12 +13,15 @@
           "options": [
             {
               "optionKey": "brazil",
-              "mediaKey": "flag-brazil"
+              "mediaKey": "flag-brazil",
+              "text": "Brazil",
+              "alt": "The flag of Brazil."
             },
             {
               "optionKey": "japan",
               "mediaKey": "flag-japan",
-              "text": "Japan"
+              "text": "Japan",
+              "alt": "The flag of Japan."
             }
           ],
           "correctOptionKey": "Argentina!",

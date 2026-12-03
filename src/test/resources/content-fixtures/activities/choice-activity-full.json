@@ -1,6 +1,7 @@
 {
   "activityKey": "s1-greetings",
   "type": "choice",
+  "variant": "guesswho",
   "title": "Greetings",
   "prompt": "Escolha a resposta certa, {name}.",
   "items": [
@@ -58,12 +59,14 @@
       "options": [
         {
           "optionKey": "brazil",
-          "mediaKey": "flag-brazil"
+          "mediaKey": "flag-brazil",
+          "alt": "A green flag with a yellow diamond and a blue circle."
         },
         {
           "optionKey": "japan",
           "mediaKey": "flag-japan",
-          "text": "Japan"
+          "text": "Japan",
+          "alt": "A white flag with a red circle in the middle."
         }
       ],
       "correctOptionKey": "brazil",

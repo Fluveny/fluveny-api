@@ -39,8 +39,11 @@ class RouteAuthorizationTest {
                 .perform(get("/api/v1/meta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.minAppVersion").value("0.0.0"))
-                // Os Tipos do learning (1.11, 1.13 a 1.19), com a tag v0.1.0 do App (1.20).
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(9))
+                // Os Tipos do learning (1.11, 1.13 a 1.19), com a tag v0.1.0 do App (1.20), e
+                // as variantes V/F e Guess Who da Escolha, sem tag ainda (3.1).
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(11))
+                .andExpect(jsonPath("$.data.activityTypes[9].type").value("choice:truefalse"))
+                .andExpect(jsonPath("$.data.activityTypes[10].type").value("choice:guesswho"))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("0.1.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("dialogue"))

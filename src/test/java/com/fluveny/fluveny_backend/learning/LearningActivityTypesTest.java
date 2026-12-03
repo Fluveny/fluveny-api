@@ -1,8 +1,11 @@
 package com.fluveny.fluveny_backend.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -11,19 +14,39 @@ import org.junit.jupiter.api.Test;
  */
 class LearningActivityTypesTest {
 
+    /** As entradas {@code choice:<variant>} (história 3.1) não são Tipos: ficam de fora. */
+    private static List<ActivityTypeSupport> types() {
+        return new LearningActivityTypes()
+                .activityTypes().stream().filter(support -> !support.type().contains(":")).toList();
+    }
+
     @Test
     void everyRegisteredTypeHasACompletionRule() {
         assertThat(LearningActivityTypes.completionTypes())
                 .containsExactlyInAnyOrderElementsOf(
-                        new LearningActivityTypes()
-                                .activityTypes().stream().map(ActivityTypeSupport::type).toList());
+                        types().stream().map(ActivityTypeSupport::type).toList());
     }
 
     @Test
     void everyTypeIsRenderedSinceTheAppTagV010() {
-        assertThat(new LearningActivityTypes().activityTypes())
+        assertThat(types())
                 .hasSize(9)
                 .extracting(ActivityTypeSupport::sinceAppVersion)
                 .containsOnly("0.1.0");
+    }
+
+    /**
+     * História 3.1: V/F e Guess Who têm entrada própria, sem {@code sinceAppVersion} até a tag do
+     * App que os renderiza; Q&A e Vocab Mode dependem só de {@code choice}.
+     */
+    @Test
+    void trueFalseAndGuessWhoHaveTheirOwnEntryWithoutAppVersionYet() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .filteredOn(support -> support.type().contains(":"))
+                .extracting(ActivityTypeSupport::type, ActivityTypeSupport::sinceAppVersion)
+                .containsExactly(tuple("choice:truefalse", null), tuple("choice:guesswho", null));
+        assertThat(ChoiceActivity.variantSupportType("qa")).isNull();
+        assertThat(ChoiceActivity.variantSupportType("vocab")).isNull();
+        assertThat(ChoiceActivity.variantSupportType(null)).isNull();
     }
 }
