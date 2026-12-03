@@ -21,6 +21,11 @@ public record GapsActivityStudentView(
         @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
         ContentText prompt,
         @Schema(
+                        description =
+                                "A ficha do perfil acadêmico final (história 3.7): só muda a"
+                                        + " apresentação no App. Ausente vale false.")
+                Boolean profile,
+        @Schema(
                         requiredMode = RequiredMode.REQUIRED,
                         allowableValues = {GapsActivity.MODE_BANK, GapsActivity.MODE_TYPED})
                 String mode,

@@ -127,14 +127,18 @@ class StudentRoutesOpenApiTest {
      * o {@code correctOptionKey}). O {@code VisitorAttemptsTest} prova que nenhum dos dois sai no
      * Erro. História 1.18: o {@code CompletionResult.modelAnswer} é a resposta-modelo da Resposta
      * Livre, que sai depois do ENVIAR (conclusão {@code VIEWED}); o {@code VisitorAttemptsTest}
-     * prova que ela só sai na conclusão de um {@code free}.
+     * prova que ela só sai na conclusão de um {@code free}. História 3.7: o {@code personalized}
+     * secreto é o do item das Lacunas; o da Fala (3.6) é outro campo, com o mesmo nome e sem
+     * segredo (a frase escolhida é exibida).
      */
     private static final Map<String, Set<String>> DISCLOSED =
             Map.of(
                     "ItemResult",
                     Set.of("justification"),
                     "CompletionResult",
-                    Set.of("modelAnswer"));
+                    Set.of("modelAnswer"),
+                    "SpeechActivityStudentView",
+                    Set.of("personalized"));
 
     @Test
     void theAttemptResultDisclosesOnlyTheExpectedAnswerAndTheJustification() throws Exception {

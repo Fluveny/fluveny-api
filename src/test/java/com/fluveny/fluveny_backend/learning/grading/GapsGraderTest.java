@@ -167,13 +167,15 @@ class GapsGraderTest {
                         GapsActivity.TYPE,
                         ContentText.plain("Gaps"),
                         null,
+                        null,
                         GapsActivity.MODE_TYPED,
                         List.of(ContentText.plain("I ___ from ___.")),
                         List.of(
-                                new GapsItem("g-am", List.of(ContentText.plain("am")), null),
+                                new GapsItem("g-am", List.of(ContentText.plain("am")), null, null),
                                 new GapsItem(
                                         "g-country",
                                         List.of(ContentText.plain("{country}")),
+                                        null,
                                         null)),
                         null,
                         7);

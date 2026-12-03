@@ -26,7 +26,6 @@ import com.fluveny.fluveny_backend.content.activity.MatchActivity;
 import com.fluveny.fluveny_backend.content.activity.MatchAnswer;
 import com.fluveny.fluveny_backend.content.activity.MatchAnswerItem;
 import com.fluveny.fluveny_backend.content.activity.MatchItem;
-import com.fluveny.fluveny_backend.content.activity.PronounVariants;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechAnswer;
@@ -258,7 +257,8 @@ public final class Grader {
      * faltar). A lacuna está certa quando o valor é igual a uma resposta aceita, ou a uma variante
      * de pronome dela, depois da normalização da Fala; os tokens ({@code {name}}) ficam e contam
      * como palavras ({@link SpeechMatcher#wordsKeepingPlaceholders}). O {@code expected} é a
-     * primeira resposta aceita de cada item, crua, na variante do pronome do aluno.
+     * primeira resposta aceita de cada item, crua, na variante do pronome do aluno. Na história
+     * 3.7, as respostas aceitas de um item com {@code personalized} seguem {@link GapAnswers}.
      */
     private static GradeResult gaps(
             GapsActivity activity, GapsAnswer answer, StudentVars studentVars) {
@@ -325,8 +325,7 @@ public final class Grader {
         int correct = 0;
         for (GapsItem item : activityItems) {
             List<String> value = SpeechMatcher.wordsKeepingPlaceholders(given.get(item.itemKey()));
-            List<String> forms = new ArrayList<>();
-            item.accepted().forEach(accepted -> addForms(forms, accepted));
+            List<String> forms = GapAnswers.forms(item, studentVars);
             boolean right =
                     !value.isEmpty()
                             && forms.stream()
@@ -341,7 +340,9 @@ public final class Grader {
                     new GapsAnswerItem(
                             item.itemKey(),
                             ContentRenderer.render(
-                                    item.accepted().get(0), Map.of(), studentVars.pronounSet())));
+                                    GapAnswers.expected(item, studentVars),
+                                    Map.of(),
+                                    studentVars.pronounSet())));
         }
         int pct = percent(correct, activityItems.size());
         return new GradeResult(
@@ -485,21 +486,6 @@ public final class Grader {
         }
         failed.add(state);
         return false;
-    }
-
-    /** O texto, ou cada variante de pronome dele: o Visitante não manda pronome. */
-    private static void addForms(List<String> forms, ContentText text) {
-        if (text == null) {
-            return;
-        }
-        if (text.plainText() != null) {
-            forms.add(text.plainText());
-            return;
-        }
-        PronounVariants variants = text.pronounVariants();
-        forms.add(variants.he());
-        forms.add(variants.she());
-        forms.add(variants.they());
     }
 
     private static int percent(int correct, int total) {

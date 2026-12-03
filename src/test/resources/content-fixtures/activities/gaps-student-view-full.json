@@ -3,6 +3,7 @@
   "type": "gaps",
   "title": "Complete the Gaps",
   "prompt": "Complete com as palavras do banco, {name}.",
+  "profile": true,
   "mode": "bank",
   "lines": [
     "Hi! ___ Alex.",
