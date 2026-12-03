@@ -142,7 +142,8 @@ class RouteDeclarationScanTest {
                                 + "{\"type\":\"reading\",\"sinceAppVersion\":null},"
                                 + "{\"type\":\"swipe\",\"sinceAppVersion\":null},"
                                 + "{\"type\":\"build\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"speech:personalized\",\"sinceAppVersion\":null}]}}");
+                                + "{\"type\":\"speech:personalized\",\"sinceAppVersion\":null},"
+                                + "{\"type\":\"gaps:profile\",\"sinceAppVersion\":null}]}}");
 
         HttpResponse<String> missing = get("/api/v1/qualquer");
         assertThat(missing.statusCode()).isEqualTo(404);

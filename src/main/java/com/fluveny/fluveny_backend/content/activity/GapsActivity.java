@@ -11,7 +11,8 @@ import java.util.Objects;
  * Lacunas completas ({@code activities/gaps.schema.json}, FR-19): o aluno completa as lacunas
  * ({@code ___}) das linhas, com o banco de palavras ({@code bank}) ou digitando ({@code typed}).
  * Tem as respostas aceitas e a justificativa de cada item. O banco existe só no {@code bank}, com
- * os distratores.
+ * os distratores. Na história 3.7, {@code profile} faz dela a ficha do perfil acadêmico final, e os
+ * itens podem ter respostas montadas com as escolhas do aluno ({@link GapsItem#personalized()}).
  */
 @JsonTypeName(GapsActivity.TYPE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -21,6 +22,11 @@ public record GapsActivity(
         @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = TYPE) String type,
         @Schema(requiredMode = RequiredMode.REQUIRED) ContentText title,
         ContentText prompt,
+        @Schema(
+                        description =
+                                "A ficha do perfil acadêmico final (história 3.7): só muda a"
+                                        + " apresentação no App. Ausente vale false.")
+                Boolean profile,
         @Schema(
                         requiredMode = RequiredMode.REQUIRED,
                         allowableValues = {MODE_BANK, MODE_TYPED})
@@ -64,4 +70,13 @@ public record GapsActivity(
 
     /** O aluno digita cada lacuna. */
     public static final String MODE_TYPED = "typed";
+
+    /**
+     * A entrada de {@code GET /api/v1/meta} que a publicação confere além de {@code gaps} quando a
+     * Lacuna tem {@code profile: true} ou algum item com {@code personalized}, e além de {@code
+     * free} quando o Extra Help da Resposta Livre tem item com {@code personalized} (história 3.7),
+     * no molde de {@code speech:personalized} da 3.6: o App 0.1.0 não renderiza a ficha e o mock
+     * dele não corrige as respostas personalizadas.
+     */
+    public static final String PROFILE_SUPPORT_TYPE = TYPE + ":profile";
 }

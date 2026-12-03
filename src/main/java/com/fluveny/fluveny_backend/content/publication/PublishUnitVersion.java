@@ -1,6 +1,8 @@
 package com.fluveny.fluveny_backend.content.publication;
 
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
+import com.fluveny.fluveny_backend.content.activity.FreeActivity;
+import com.fluveny.fluveny_backend.content.activity.GapsActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.validation.ContentError;
 import com.fluveny.fluveny_backend.content.validation.ContentValidator;
@@ -170,7 +172,10 @@ public class PublishUnitVersion {
      * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
      * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
      * (história 3.1); a Fala com {@code personalized}, {@code listener} ou {@code expressions},
-     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo.
+     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo; a Lacuna
+     * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
+     * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
+     * com um erro por campo.
      */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = new HashMap<>();
@@ -219,6 +224,18 @@ public class PublishUnitVersion {
                         }
                     }
                 }
+                for (String field : profileFields(type, activity)) {
+                    String version = since.get(GapsActivity.PROFILE_SUPPORT_TYPE);
+                    if (version == null || !atMost(version, min)) {
+                        problems.add(
+                                new ContentProblem(
+                                        file,
+                                        at + field,
+                                        key,
+                                        "UNSUPPORTED_ACTIVITY_TYPE",
+                                        profileMessage(field, version, min)));
+                    }
+                }
             }
         }
         if (!problems.isEmpty()) {
@@ -257,8 +274,66 @@ public class PublishUnitVersion {
     }
 
     /**
+     * Os ponteiros (relativos à Atividade) dos campos da história 3.7 que dependem de {@link
+     * GapsActivity#PROFILE_SUPPORT_TYPE}: {@code /profile} com {@code true} e cada {@code
+     * /items/<i>/personalized} das Lacunas, e cada {@code /extraHelp/items/<i>/personalized} da
+     * Resposta Livre.
+     */
+    private static List<String> profileFields(String type, JsonNode activity) {
+        List<String> fields = new ArrayList<>();
+        JsonNode items;
+        String prefix;
+        if (GapsActivity.TYPE.equals(type)) {
+            if (activity.path("profile").asBoolean(false)) {
+                fields.add("/profile");
+            }
+            items = activity.path("items");
+            prefix = "/items/";
+        } else if (FreeActivity.TYPE.equals(type)) {
+            items = activity.path("extraHelp").path("items");
+            prefix = "/extraHelp/items/";
+        } else {
+            return fields;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).has("personalized")) {
+                fields.add(prefix + i + "/personalized");
+            }
+        }
+        return fields;
+    }
+
+    /**
+     * O detalhe da recusa de um campo da história 3.7 ({@link #profileFields}), pelo campo real: o
+     * {@code profile} das Lacunas ou o {@code personalized} de um item das Lacunas ou do Extra Help
+     * da Resposta Livre.
+     */
+    private static String profileMessage(String field, String version, String min) {
+        String subject;
+        if (field.equals("/profile")) {
+            subject = "O campo profile das Lacunas";
+        } else if (field.startsWith("/extraHelp/")) {
+            subject = "O campo personalized dos itens do Extra Help da Resposta Livre";
+        } else {
+            subject = "O campo personalized dos itens das Lacunas";
+        }
+        return (version == null)
+                ? subject
+                        + " ainda não tem sinceAppVersion ("
+                        + GapsActivity.PROFILE_SUPPORT_TYPE
+                        + "): nenhuma versão do App o renderiza."
+                : subject
+                        + " só é renderizado a partir do App "
+                        + version
+                        + ", acima do mínimo "
+                        + min
+                        + ".";
+    }
+
+    /**
      * O detalhe da recusa: o Tipo, ou a variante da Escolha na entrada {@code choice:<variant>}
-     * (história 3.1) ou da Fala em {@code speech:personalized} (história 3.6), que não é Tipo.
+     * (história 3.1) ou da Fala em {@code speech:personalized} (história 3.6), que não é Tipo. Os
+     * campos de {@code gaps:profile} (história 3.7) têm {@link #profileMessage}.
      */
     private static String message(String type, String version, String min) {
         int colon = type.indexOf(':');

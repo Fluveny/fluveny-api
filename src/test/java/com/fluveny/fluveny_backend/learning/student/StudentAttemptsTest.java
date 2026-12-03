@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
+import com.fluveny.fluveny_backend.account.StudentLikes;
+import com.fluveny.fluveny_backend.account.StudentLikes.Preference;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.metrics.EventType;
 import com.fluveny.fluveny_backend.metrics.infrastructure.Event;
@@ -16,6 +18,7 @@ import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -34,6 +38,8 @@ import tools.jackson.databind.node.ObjectNode;
  * teste, sem Mongo.
  */
 class StudentAttemptsTest extends StudentLearningTestSupport {
+
+    private static final String GAPS = "s1-gaps-bank";
 
     private ActivityResult stored(String activityKey) {
         return this.learning.results.get(InMemoryLearning.key(this.userId, "unit-1", activityKey));
@@ -347,6 +353,121 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.resultPct").value(100))
                 .andExpect(
                         jsonPath("$.data.expected.transcript").value("My hair is {avatar.hair}."));
+    }
+
+    /**
+     * História 3.7: a ficha do perfil confere contra o avatar e os gostos da conta. "straight" erra
+     * o cabelo (a reserva não vale para quem tem {@code curly}) e "cake" acerta (qualquer gosto);
+     * com "curly", 100%, e o {@code expected} traz a entrada personalizada crua.
+     */
+    @Test
+    void theProfileGapsUseTheAvatarAndTheLikesOfTheAccount() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                new ProfileChange(null, null, null, new StudentAvatar(null, null, "curly", null)));
+        this.users.updateProfile(
+                this.userId,
+                ProfileChange.likes(
+                        new StudentLikes(
+                                Map.of(
+                                        "coffee", Preference.LIKE,
+                                        "tea", Preference.DISLIKE,
+                                        "cake", Preference.LIKE))));
+        publishProfile();
+
+        send(ATTEMPTS, gapsAttempt("straight", "cake"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(50))
+                .andExpect(jsonPath("$.data.items[0].correct").value(false))
+                .andExpect(jsonPath("$.data.items[1].correct").value(true));
+        send(ATTEMPTS, gapsAttempt("curly", "tea"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(50))
+                .andExpect(jsonPath("$.data.items[1].correct").value(false));
+        send(ATTEMPTS, gapsAttempt("curly", "cake"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(100))
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("{avatar.hair}"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("coffee"));
+    }
+
+    /**
+     * A ficha do perfil no lugar da Lacuna {@code s1-gaps-bank}: cabelo (reserva {@code straight},
+     * personalizada {@code {avatar.hair}}) e "I like" (reserva {@code tea}, personalizadas {@code
+     * coffee} e {@code cake}).
+     */
+    private void publishProfile() throws Exception {
+        ObjectNode bundle = validBundle();
+        ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
+        assertThat(gaps.get("activityKey").asString()).isEqualTo(GAPS);
+        gaps.put("profile", true);
+        gaps.putArray("lines").add("My hair is ___.").add("I like ___.");
+        ArrayNode items = gaps.putArray("items");
+        ObjectNode hair = items.addObject().put("itemKey", "hair");
+        hair.putArray("accepted").add("straight");
+        hair.putArray("personalized").addObject().put("accepted", "{avatar.hair}");
+        ObjectNode like = items.addObject().put("itemKey", "like");
+        like.putArray("accepted").add("tea");
+        ArrayNode likes = like.putArray("personalized");
+        likes.addObject().put("whenLikes", "coffee").put("accepted", "coffee");
+        likes.addObject().put("whenLikes", "cake").put("accepted", "cake");
+        ArrayNode bank = gaps.putArray("bank");
+        for (String word : List.of("curly", "straight", "coffee", "tea", "cake")) {
+            bank.addObject().put("wordKey", word).put("text", word);
+        }
+        this.versionId = publish(bundle);
+    }
+
+    /**
+     * História 3.7: o "Ver resposta" da ficha devolve no {@code expected} a entrada aplicável ao
+     * Aluno, crua.
+     */
+    @Test
+    void theRevealOfTheProfileGapsGivesTheApplicableEntry() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                new ProfileChange(null, null, null, new StudentAvatar(null, null, "curly", null)));
+        this.users.updateProfile(
+                this.userId,
+                ProfileChange.likes(new StudentLikes(Map.of("cake", Preference.LIKE))));
+        publishProfile();
+        ObjectNode wrong = gapsAttempt("straight", "tea");
+        send(ATTEMPTS, wrong)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(0))
+                .andExpect(jsonPath("$.data.expected").doesNotExist());
+        send(REVEAL, wrong)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("{avatar.hair}"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("cake"));
+    }
+
+    /**
+     * História 3.7: o Aluno sem avatar nem gostos (pulou o Avatar e o Swipe) acerta pela reserva, e
+     * o {@code expected} é o primeiro {@code accepted}.
+     */
+    @Test
+    void aStudentWithoutAvatarIsRightByTheFallback() throws Exception {
+        publishProfile();
+        send(ATTEMPTS, gapsAttempt("straight", "tea"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(100))
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("straight"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("tea"));
+    }
+
+    private ObjectNode gapsAttempt(String hair, String like) {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("attemptId", UUID.randomUUID().toString());
+        body.put("versionId", this.versionId);
+        body.put("activityKey", GAPS);
+        body.put("type", "gaps");
+        ObjectNode answer = body.putObject("answer").put("type", "gaps");
+        ArrayNode values = answer.putArray("items");
+        values.addObject().put("itemKey", "hair").put("value", hair);
+        values.addObject().put("itemKey", "like").put("value", like);
+        body.put("studyTimeMs", 3000);
+        return body;
     }
 
     private ObjectNode speechAttempt(String transcript) {

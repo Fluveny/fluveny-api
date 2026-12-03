@@ -1303,6 +1303,10 @@
             "enum" : [ "bank", "typed" ],
             "type" : "string"
           },
+          "profile" : {
+            "description" : "A ficha do perfil acadêmico final (história 3.7): só muda a apresentação no App. Ausente vale false.",
+            "type" : "boolean"
+          },
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
           },
@@ -1350,6 +1354,10 @@
           "mode" : {
             "enum" : [ "bank", "typed" ],
             "type" : "string"
+          },
+          "profile" : {
+            "description" : "A ficha do perfil acadêmico final (história 3.7): só muda a apresentação no App. Ausente vale false.",
+            "type" : "boolean"
           },
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
@@ -1413,6 +1421,15 @@
           },
           "justification" : {
             "$ref" : "#/components/schemas/ContentText"
+          },
+          "personalized" : {
+            "description" : "As respostas montadas com as escolhas do aluno; com alguma aplicável, o accepted não vale.",
+            "items" : {
+              "$ref" : "#/components/schemas/GapsPersonalized"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
           }
         },
         "required" : [ "accepted", "itemKey" ],
@@ -1425,6 +1442,22 @@
           }
         },
         "required" : [ "itemKey" ],
+        "type" : "object"
+      },
+      "GapsPersonalized" : {
+        "properties" : {
+          "accepted" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "A resposta aceita, montada com as escolhas."
+          },
+          "whenLikes" : {
+            "description" : "Só se aplica quando o aluno marcou I LIKE neste item do Swipe.",
+            "maxLength" : 40,
+            "pattern" : "^[a-z][a-zA-Z0-9]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "accepted" ],
         "type" : "object"
       },
       "GapsWord" : {

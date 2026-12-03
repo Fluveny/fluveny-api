@@ -19,7 +19,11 @@
       },
       {
         "itemKey": "s1-about-you-from",
-        "accepted": ["from"]
+        "accepted": ["from"],
+        "personalized": [
+          { "accepted": "from", "whenLikes": "coffee" },
+          { "accepted": "{avatar.hair}" }
+        ]
       }
     ],
     "bank": [

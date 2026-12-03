@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/gaps.schema.json",
   "title": "Lacunas",
-  "description": "Tipo Lacunas (FR-19, UX-DR83, UX-DR84): o aluno completa as lacunas das linhas, com o banco de palavras (mode bank) ou digitando (mode typed). Cada ___ (três ou mais _) nas linhas é uma lacuna, e os itens seguem a ordem delas. O número de lacunas é igual ao de itens em cada variante de pronome; o bank existe só no mode bank, tem ao menos uma resposta aceita de cada item e palavras para todos os itens ao mesmo tempo (ContentValidator). Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "description": "Tipo Lacunas (FR-19, UX-DR83, UX-DR84): o aluno completa as lacunas das linhas, com o banco de palavras (mode bank) ou digitando (mode typed). Cada ___ (três ou mais _) nas linhas é uma lacuna, e os itens seguem a ordem delas. O número de lacunas é igual ao de itens em cada variante de pronome; o bank existe só no mode bank, tem ao menos uma resposta aceita de cada item e palavras para todos os itens ao mesmo tempo (ContentValidator). Os campos x-fluveny-secret saem da visão do aluno (AD-6). História 3.7: o item pode ter respostas montadas com as escolhas do aluno (personalized, secreto), e a Atividade com profile é a ficha do perfil acadêmico final.",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "mode", "lines", "items", "xp"],
@@ -11,6 +11,10 @@
     "type": { "const": "gaps" },
     "title": { "$ref": "../text.schema.json" },
     "prompt": { "$ref": "../text.schema.json" },
+    "profile": {
+      "description": "A ficha do perfil acadêmico final (história 3.7, UX-DR91): o App mostra a tag FINAL CHALLENGE, as linhas e o banco num cartão, o botão SAVE PROFILE e o Acerto Profile created!. Só muda a apresentação. Ausente vale false.",
+      "type": "boolean"
+    },
     "mode": {
       "description": "bank: o aluno toca nas palavras do banco; typed: o aluno digita cada lacuna.",
       "enum": ["bank", "typed"]
@@ -49,16 +53,41 @@
       "properties": {
         "itemKey": { "$ref": "../key.schema.json" },
         "accepted": {
-          "description": "As respostas aceitas da lacuna; a primeira vai no expected. Podem ter {name} e {country}.",
+          "description": "As respostas aceitas da lacuna; a primeira vai no expected. Podem ter {name} e {country}, mas não {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET): com personalized, são a reserva de quem não tem a Variável.",
           "type": "array",
           "minItems": 1,
           "maxItems": 5,
           "items": { "$ref": "../text.schema.json" },
           "x-fluveny-secret": true
         },
+        "personalized": {
+          "description": "As respostas montadas com as escolhas do aluno (história 3.7): {avatar.<campo>} e {likes.<item>}, com whenLikes opcional. Uma entrada se aplica ao aluno quando todo placeholder de escolha da variante do pronome dele tem valor e, com whenLikes, quando ele marcou I LIKE nesse item do Swipe. Com alguma entrada aplicável, valem só elas; sem nenhuma, vale o accepted (a reserva de quem não tem a Variável). Sem whenLikes, a entrada usa ao menos um placeholder de escolha.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/personalizedAnswer" },
+          "x-fluveny-secret": true
+        },
         "justification": {
           "$ref": "../text.schema.json",
           "x-fluveny-secret": true
+        }
+      }
+    },
+    "personalizedAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted"],
+      "properties": {
+        "accepted": {
+          "description": "A resposta aceita, que pode usar {avatar.<campo>} e {likes.<item>}.",
+          "$ref": "../text.schema.json"
+        },
+        "whenLikes": {
+          "description": "Só se aplica quando o aluno marcou I LIKE neste item do Swipe (itemKey do Swipe).",
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$",
+          "maxLength": 40
         }
       }
     },
@@ -72,7 +101,7 @@
       }
     },
     "answer": {
-      "description": "Answer das Lacunas (AD-6): o valor de cada lacuna. No bank, o texto da palavra; no typed, o que o aluno digitou. Nos dois, com as Variáveis do Aluno trocadas pelos tokens ({name}) pelo App (AD-10). No expected, a primeira resposta aceita de cada item, crua.",
+      "description": "Answer das Lacunas (AD-6): o valor de cada lacuna. No bank, o texto da palavra; no typed, o que o aluno digitou. Nos dois, com as Variáveis do Aluno trocadas pelos tokens ({name}) pelo App (AD-10). No expected, a primeira resposta aceita de cada item, crua: a primeira entrada de personalized que se aplica ao aluno ou, se nenhuma, o primeiro accepted.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "items"],

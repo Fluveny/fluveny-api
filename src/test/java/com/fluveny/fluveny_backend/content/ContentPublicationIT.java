@@ -595,6 +595,65 @@ class ContentPublicationIT {
         publish(UNIT, validBundle()).andExpect(status().isCreated());
     }
 
+    /**
+     * História 3.7: a Lacuna com {@code profile: true} ou item com {@code personalized}, e a
+     * Resposta Livre com item do Extra Help com {@code personalized}, dependem de {@code
+     * gaps:profile} em {@code /api/v1/meta}, sem {@code sinceAppVersion} até a tag do App, então a
+     * publicação as recusa com um erro por campo; sem eles, publica.
+     */
+    @Test
+    void aProfileGapsWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
+        assertThat(gaps.get("type").asString()).isEqualTo("gaps");
+        gaps.put("profile", true);
+        ((ObjectNode) gaps.at("/items/1"))
+                .putArray("personalized")
+                .addObject()
+                .put("accepted", "{avatar.hair}");
+        ObjectNode free = (ObjectNode) bundle.at("/stages/0/activities/8");
+        assertThat(free.get("type").asString()).isEqualTo("free");
+        ((ObjectNode) free.at("/extraHelp/items/0"))
+                .putArray("personalized")
+                .addObject()
+                .put("accepted", "I'm")
+                .put("whenLikes", "coffee");
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(3))
+                .andExpect(jsonPath("$.errors[0].pointer").value("/activities/6/profile"))
+                .andExpect(
+                        jsonPath("$.errors[1].pointer").value("/activities/6/items/1/personalized"))
+                .andExpect(
+                        jsonPath("$.errors[2].pointer")
+                                .value("/activities/8/extraHelp/items/0/personalized"))
+                .andExpect(jsonPath("$.errors[0].key").value(gaps.get("activityKey").asString()))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "O campo profile das Lacunas ainda não tem"
+                                                + " sinceAppVersion (gaps:profile): nenhuma versão"
+                                                + " do App o renderiza."))
+                .andExpect(
+                        jsonPath("$.errors[1].message")
+                                .value(
+                                        "O campo personalized dos itens das Lacunas ainda não"
+                                                + " tem sinceAppVersion (gaps:profile): nenhuma"
+                                                + " versão do App o renderiza."))
+                .andExpect(
+                        jsonPath("$.errors[2].message")
+                                .value(
+                                        "O campo personalized dos itens do Extra Help da"
+                                                + " Resposta Livre ainda não tem sinceAppVersion"
+                                                + " (gaps:profile): nenhuma versão do App o"
+                                                + " renderiza."));
+        assertThat(versions()).isZero();
+        ObjectNode withoutProfile = validBundle();
+        ((ObjectNode) withoutProfile.at("/stages/0/activities/6")).put("profile", false);
+        publish(UNIT, withoutProfile).andExpect(status().isCreated());
+    }
+
     private static JsonNode buildFixture() throws Exception {
         try (var in =
                 ContentPublicationIT.class.getResourceAsStream(
