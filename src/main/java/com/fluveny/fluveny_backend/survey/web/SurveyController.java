@@ -60,7 +60,8 @@ class SurveyController {
                             + " mesma transação: uma falha responde 500 sem gravar nada, e o App"
                             + " pode repetir. Uma resposta por Aluno: a segunda (inclusive"
                             + " simultânea) dá 409 SURVEY_ALREADY_ANSWERED, sem gravar nem"
-                            + " publicar. Nota fora de 1 a 5 ou ausente, comentário longo demais"
+                            + " publicar: a resposta já está gravada, e o App trata como sucesso"
+                            + " (por exemplo, ao repetir depois de perder o 201). Nota fora de 1 a 5 ou ausente, comentário longo demais"
                             + " ou campo desconhecido: 400 VALIDATION_FAILED. Não confere a"
                             + " conclusão da Unidade."
                             + SESSION

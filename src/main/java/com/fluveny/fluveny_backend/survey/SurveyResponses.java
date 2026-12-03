@@ -62,7 +62,8 @@ public class SurveyResponses {
      *
      * @param metricsId o identificador de {@code events} da sessão
      * @throws ApiException {@code 409 SURVEY_ALREADY_ANSWERED} se o Aluno já respondeu (inclusive
-     *     numa requisição simultânea), sem gravar nem publicar nada
+     *     numa requisição simultânea, mesmo que ela vença por {@code WriteConflict} depois das
+     *     retentativas), sem gravar nem publicar nada
      */
     public SurveyStatus answer(String userId, UUID metricsId, SurveyAnswer answer) {
         Objects.requireNonNull(userId, "userId");
@@ -75,28 +76,41 @@ public class SurveyResponses {
                         answer.overall(),
                         comment(answer.comment()),
                         answeredAt);
-        boolean wrote =
-                TransientTransactions.run(
-                        "Resposta da pesquisa",
-                        () ->
-                                Boolean.TRUE.equals(
-                                        this.transaction.execute(status -> {
-                                            if (!this.store.insert(response)) {
-                                                // Já respondida: desfaz, sem evento.
-                                                status.setRollbackOnly();
-                                                return false;
-                                            }
-                                            this.metrics.surveyAnswered(
-                                                    metricsId,
-                                                    response.confidence(),
-                                                    response.overall());
-                                            return true;
-                                        })));
+        boolean wrote;
+        try {
+            wrote =
+                    TransientTransactions.run(
+                            "Resposta da pesquisa",
+                            () ->
+                                    Boolean.TRUE.equals(
+                                            this.transaction.execute(status -> {
+                                                if (!this.store.insert(response)) {
+                                                    // Já respondida: desfaz, sem evento.
+                                                    status.setRollbackOnly();
+                                                    return false;
+                                                }
+                                                this.metrics.surveyAnswered(
+                                                        metricsId,
+                                                        response.confidence(),
+                                                        response.overall());
+                                                return true;
+                                            })));
+        } catch (RuntimeException ex) {
+            if (this.store.find(userId).isPresent()) {
+                // A corrida perdida por WriteConflict, depois das retentativas: a outra gravou.
+                throw alreadyAnswered();
+            }
+            throw ex;
+        }
         if (!wrote) {
-            throw new ApiException(
-                    HttpStatus.CONFLICT, ALREADY_ANSWERED, "A pesquisa já foi respondida.");
+            throw alreadyAnswered();
         }
         return new SurveyStatus(true, answeredAt);
+    }
+
+    private static ApiException alreadyAnswered() {
+        return new ApiException(
+                HttpStatus.CONFLICT, ALREADY_ANSWERED, "A pesquisa já foi respondida.");
     }
 
     /** Sem espaços nas pontas; vazio vira ausente. */

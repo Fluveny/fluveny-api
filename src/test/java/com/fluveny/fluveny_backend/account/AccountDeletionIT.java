@@ -498,7 +498,8 @@ class AccountDeletionIT {
         assertThat(this.surveyResponses.find(userId)).isPresent();
         assertThat(all("mail_outbox")).hasSize((int) mails);
         assertThat(all("one_time_tokens")).hasSize((int) tokens);
-        // Os tratadores de auth, mail e learning rodaram antes (HANDLER_ORDER) e foram desfeitos.
+        // Os tratadores de auth, mail, learning e survey rodaram antes (HANDLER_ORDER) e foram
+        // desfeitos.
         assertThat(all("sessions")).hasSize(1);
         assertThat(all("login_throttle")).containsExactlyInAnyOrderElementsOf(throttle);
 

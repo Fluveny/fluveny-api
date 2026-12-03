@@ -45,12 +45,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * As rotas da pesquisa de satisfação (história 3.10), sem Mongo: {@code users}, {@code sessions} e
  * {@code events} em memória ({@link InMemoryAccounts}) e {@code survey_responses} também, com a
- * mesma unicidade por {@code userId} do índice. A atomicidade com o evento e o índice real ficam no
- * {@code SurveyMongoIT}.
+ * mesma unicidade por {@code userId} do índice e a gravação desfeita no rollback. A atomicidade com
+ * o evento e o índice real ficam no {@code SurveyMongoIT}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -95,8 +97,24 @@ class SurveyRoutesTest {
             return new SurveyResponseStore() {
                 @Override
                 public boolean insert(SurveyResponse response) {
-                    return InMemorySurvey.this.responses.putIfAbsent(response.userId(), response)
-                            == null;
+                    if (InMemorySurvey.this.responses.putIfAbsent(response.userId(), response)
+                            != null) {
+                        return false;
+                    }
+                    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                        // Como a transação do Mongo: o rollback desfaz a gravação.
+                        TransactionSynchronizationManager.registerSynchronization(
+                                new TransactionSynchronization() {
+                                    @Override
+                                    public void afterCompletion(int status) {
+                                        if (status == STATUS_ROLLED_BACK) {
+                                            InMemorySurvey.this.responses.remove(
+                                                    response.userId(), response);
+                                        }
+                                    }
+                                });
+                    }
+                    return true;
                 }
 
                 @Override
@@ -344,6 +362,46 @@ class SurveyRoutesTest {
     }
 
     @Test
+    void aTeamSessionIsRefusedOnBothRoutes() throws Exception {
+        String staff =
+                this.users
+                        .insert(
+                                new User(
+                                        null,
+                                        "equipe." + UUID.randomUUID() + "@example.com",
+                                        "$2a$10$naoUsadoNestesTestes",
+                                        LocalDate.of(1990, 1, 1),
+                                        Role.CONTENT_CREATOR,
+                                        AccountStatus.ACTIVE,
+                                        null,
+                                        null,
+                                        null,
+                                        "0.1",
+                                        "0.2",
+                                        Instant.parse("2026-12-03T12:00:00Z"),
+                                        Instant.parse("2026-12-03T12:00:00Z"),
+                                        null,
+                                        null,
+                                        null))
+                        .orElseThrow();
+        String staffToken = this.sessions.create(staff, Role.CONTENT_CREATOR).token();
+
+        this.mvc
+                .perform(get(SURVEY).header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken))
+                .andExpect(status().isForbidden());
+        this.mvc
+                .perform(
+                        post(SURVEY)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID))
+                .andExpect(status().isForbidden());
+
+        assertThat(this.survey.responses).isEmpty();
+        assertThat(surveyEvents()).isEmpty();
+    }
+
+    @Test
     void withoutSessionBothRoutesAre401() throws Exception {
         this.mvc.perform(get(SURVEY)).andExpect(status().isUnauthorized());
         this.mvc
@@ -387,5 +445,9 @@ class SurveyRoutesTest {
                                         org.hamcrest.Matchers.not(
                                                 org.hamcrest.Matchers.containsString("events"))));
         assertThat(surveyEvents()).isEmpty();
+        assertThat(this.survey.responses).isEmpty();
+
+        this.accounts.failEvents = false;
+        answer(VALID).andExpect(status().isCreated());
     }
 }

@@ -104,6 +104,14 @@ class LocalDataLoaderIT {
                 .map(index -> index.getString("name"))
                 .into(sessionIndexes);
         assertThat(sessionIndexes).contains("tokenHash_unique", "expiresAt_ttl");
+        // O de survey recria o de survey_responses (história 3.10).
+        List<String> surveyIndexes = new ArrayList<>();
+        this.mongoTemplate
+                .getCollection("survey_responses")
+                .listIndexes()
+                .map(index -> index.getString("name"))
+                .into(surveyIndexes);
+        assertThat(surveyIndexes).contains("userId_unique");
         // E os quatro Alunos de teste voltam (o desativado entrou na 2.3; o atrasado, na 2.8).
         assertThat(this.mongoTemplate.getCollection("users").countDocuments()).isEqualTo(4);
     }
