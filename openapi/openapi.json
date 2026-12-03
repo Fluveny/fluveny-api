@@ -5,6 +5,7 @@
         "discriminator" : {
           "mapping" : {
             "avatar" : "#/components/schemas/AvatarActivity",
+            "build" : "#/components/schemas/BuildActivity",
             "cards" : "#/components/schemas/CardsActivity",
             "choice" : "#/components/schemas/ChoiceActivity",
             "dialogue" : "#/components/schemas/DialogueActivity",
@@ -43,6 +44,8 @@
           "$ref" : "#/components/schemas/ReadingActivity"
         }, {
           "$ref" : "#/components/schemas/SwipeActivity"
+        }, {
+          "$ref" : "#/components/schemas/BuildActivity"
         } ],
         "properties" : {
           "type" : {
@@ -55,6 +58,7 @@
         "discriminator" : {
           "mapping" : {
             "avatar" : "#/components/schemas/AvatarActivityStudentView",
+            "build" : "#/components/schemas/BuildActivityStudentView",
             "cards" : "#/components/schemas/CardsActivityStudentView",
             "choice" : "#/components/schemas/ChoiceActivityStudentView",
             "dialogue" : "#/components/schemas/DialogueActivityStudentView",
@@ -93,6 +97,8 @@
           "$ref" : "#/components/schemas/ReadingActivityStudentView"
         }, {
           "$ref" : "#/components/schemas/SwipeActivityStudentView"
+        }, {
+          "$ref" : "#/components/schemas/BuildActivityStudentView"
         } ],
         "properties" : {
           "type" : {
@@ -116,6 +122,7 @@
       "Answer" : {
         "discriminator" : {
           "mapping" : {
+            "build" : "#/components/schemas/BuildAnswer",
             "choice" : "#/components/schemas/ChoiceAnswer",
             "free" : "#/components/schemas/FreeAnswer",
             "gaps" : "#/components/schemas/GapsAnswer",
@@ -134,6 +141,8 @@
           "$ref" : "#/components/schemas/GapsAnswer"
         }, {
           "$ref" : "#/components/schemas/FreeAnswer"
+        }, {
+          "$ref" : "#/components/schemas/BuildAnswer"
         } ],
         "properties" : {
           "type" : {
@@ -525,6 +534,117 @@
           }
         },
         "required" : [ "text", "title" ],
+        "type" : "object"
+      },
+      "BuildActivity" : {
+        "properties" : {
+          "accepted" : {
+            "description" : "As formas aceitas da frase; a primeira vai no expected.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "type" : "array"
+          },
+          "activityKey" : {
+            "type" : "string"
+          },
+          "blocks" : {
+            "description" : "Os blocos do banco, na ordem do conteúdo, com os que sobram: o App embaralha.",
+            "items" : {
+              "$ref" : "#/components/schemas/BuildBlock"
+            },
+            "type" : "array"
+          },
+          "justification" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "leftOver" : {
+            "description" : "Quantos blocos sobram na resposta certa.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "prompt" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "build" ],
+            "type" : "string"
+          },
+          "xp" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "accepted", "activityKey", "blocks", "leftOver", "title", "type", "xp" ],
+        "type" : "object"
+      },
+      "BuildActivityStudentView" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "blocks" : {
+            "description" : "Os blocos do banco, na ordem do conteúdo, com os que sobram: o App embaralha.",
+            "items" : {
+              "$ref" : "#/components/schemas/BuildBlock"
+            },
+            "type" : "array"
+          },
+          "leftOver" : {
+            "description" : "Quantos blocos sobram na resposta certa (o App avisa \"Heads up: two words are left over.\").",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "prompt" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "build" ],
+            "type" : "string"
+          },
+          "xp" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activityKey", "blocks", "leftOver", "title", "type", "xp" ],
+        "type" : "object"
+      },
+      "BuildAnswer" : {
+        "properties" : {
+          "blocks" : {
+            "description" : "Os blockKey da frase, na ordem. Bloco desconhecido ou repetido e lista vazia são 400 INVALID_ANSWER.",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 12,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [ "build" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "blocks", "type" ],
+        "type" : "object"
+      },
+      "BuildBlock" : {
+        "properties" : {
+          "blockKey" : {
+            "type" : "string"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "blockKey", "text" ],
         "type" : "object"
       },
       "CardBlock" : {
@@ -3224,7 +3344,7 @@
     },
     "/api/v1/students/me/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps e build, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentCompletion",
         "requestBody" : {
           "content" : {
@@ -3605,7 +3725,7 @@
     },
     "/api/v1/visitor/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED.",
+        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela (inclusive nos avaliados choice, match, gaps e build), 409 COMPLETION_NOT_ALLOWED.",
         "operationId" : "completeVisitorActivity",
         "requestBody" : {
           "content" : {

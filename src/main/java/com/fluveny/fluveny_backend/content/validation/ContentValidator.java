@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.content.validation;
 
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.AvatarFeature;
+import com.fluveny.fluveny_backend.content.activity.BuildActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.DialogueActivity;
@@ -63,9 +64,10 @@ public final class ContentValidator {
 
     /**
      * Chaves únicas dentro da própria lista (a da opção, a das Expressões Úteis, a da fala, a do
-     * bloco de cartões, a da resposta do Associar, a da palavra do banco das Lacunas, as das três
-     * abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code itemKey}, inclusive o
-     * do cartão, já é único na Unidade inteira, menos o do Swipe (veja {@link #UNIT_SCOPED_KEYS}).
+     * bloco de cartões e do Build a Sentence, a da resposta do Associar, a da palavra do banco das
+     * Lacunas, as das três abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code
+     * itemKey}, inclusive o do cartão, já é único na Unidade inteira, menos o do Swipe (veja {@link
+     * #UNIT_SCOPED_KEYS}).
      */
     private static final Set<String> LIST_SCOPED_KEYS =
             Set.of(
@@ -104,7 +106,9 @@ public final class ContentValidator {
                     GapsActivity.TYPE,
                     ContentValidator::checkGapsAnswer,
                     FreeActivity.TYPE,
-                    ContentValidator::checkFreeAnswer);
+                    ContentValidator::checkFreeAnswer,
+                    BuildActivity.TYPE,
+                    ContentValidator::checkBuildAnswer);
 
     /**
      * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2, 3.3 e 3.4): sem Answer, sem regra de
@@ -124,27 +128,18 @@ public final class ContentValidator {
 
     /** Regras de um Tipo que o JSON Schema não expressa, além da resposta aceita. */
     private static final Map<String, ActivityRule> TYPE_RULES =
-            Map.of(
-                    ChoiceActivity.TYPE,
-                    ContentValidator::checkChoiceVariant,
-                    DialogueActivity.TYPE,
-                    ContentValidator::checkDialogueAsks,
-                    ExpressionActivity.TYPE,
-                    ContentValidator::checkExpressionTerm,
-                    SpeechActivity.TYPE,
-                    ContentValidator::checkSpeechWords,
-                    GapsActivity.TYPE,
-                    ContentValidator::checkGapsShape,
-                    FreeActivity.TYPE,
-                    ContentValidator::checkFreeShape,
-                    GrammarActivity.TYPE,
-                    ContentValidator::checkGrammarHighlight,
-                    AvatarActivity.TYPE,
-                    ContentValidator::checkAvatarShape,
-                    ReadingActivity.TYPE,
-                    ContentValidator::checkReadingShape,
-                    SwipeActivity.TYPE,
-                    ContentValidator::checkSwipeShape);
+            Map.ofEntries(
+                    Map.entry(ChoiceActivity.TYPE, ContentValidator::checkChoiceVariant),
+                    Map.entry(DialogueActivity.TYPE, ContentValidator::checkDialogueAsks),
+                    Map.entry(ExpressionActivity.TYPE, ContentValidator::checkExpressionTerm),
+                    Map.entry(SpeechActivity.TYPE, ContentValidator::checkSpeechWords),
+                    Map.entry(GapsActivity.TYPE, ContentValidator::checkGapsShape),
+                    Map.entry(FreeActivity.TYPE, ContentValidator::checkFreeShape),
+                    Map.entry(GrammarActivity.TYPE, ContentValidator::checkGrammarHighlight),
+                    Map.entry(AvatarActivity.TYPE, ContentValidator::checkAvatarShape),
+                    Map.entry(ReadingActivity.TYPE, ContentValidator::checkReadingShape),
+                    Map.entry(SwipeActivity.TYPE, ContentValidator::checkSwipeShape),
+                    Map.entry(BuildActivity.TYPE, ContentValidator::checkBuildShape));
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
@@ -1040,6 +1035,220 @@ public final class ContentValidator {
                 }
             }
         });
+    }
+
+    /**
+     * Forma do Build a Sentence (história 3.5): {@code leftOver} menor que o número de blocos
+     * ({@code SENTENCE_NOT_ASSEMBLABLE} em {@code /leftOver}). O {@code blockKey} único na
+     * Atividade ({@code DUPLICATE_KEY}) é das chaves únicas na lista ({@link #LIST_SCOPED_KEYS}).
+     * Lista ou número fora do formato já é erro de schema.
+     */
+    private static void checkBuildShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode blocks = activity.path("blocks");
+        JsonNode leftOver = activity.path("leftOver");
+        if (blocks.isArray() && leftOver.isInt() && leftOver.asInt() >= blocks.size()) {
+            report.add(
+                    file,
+                    pointer + "/leftOver",
+                    activity.path("activityKey").asString(null),
+                    ContentRule.SENTENCE_NOT_ASSEMBLABLE,
+                    "O leftOver "
+                            + leftOver.asInt()
+                            + " precisa ser menor que o número de blocos ("
+                            + blocks.size()
+                            + ").");
+        }
+    }
+
+    /** O máximo de blocos do Build a Sentence ({@code maxItems} do schema). */
+    private static final int MAX_BUILD_BLOCKS = 12;
+
+    /**
+     * Resposta aceita do Build a Sentence (história 3.5): cada forma aceita, em cada variante de
+     * pronome, se monta com uma sequência de blocos distintos (na mesma variante) cujas palavras
+     * formam a frase, usando exatamente {@code blocks − leftOver} blocos. Sem montagem, {@code
+     * SENTENCE_NOT_ASSEMBLABLE} na forma; montada com outro número de blocos, em {@code /leftOver};
+     * bloco sem palavra (só pontuação), no {@code text} dele. A comparação aqui é mais estrita que
+     * a do corretor (caixa, pontuação e apóstrofos curvos, sem expandir contrações): o que monta
+     * aqui, o corretor aceita. Lista fora do formato já é erro de schema.
+     */
+    private static void checkBuildAnswer(
+            JsonNode activity, String pointer, String file, Report report) {
+        String activityKey = activity.path("activityKey").asString(null);
+        JsonNode accepted = activity.path("accepted");
+        if (!accepted.isArray() || accepted.isEmpty()) {
+            report.add(
+                    file,
+                    pointer + "/accepted",
+                    activityKey,
+                    ContentRule.MISSING_ACCEPTED_ANSWER,
+                    "O Build a Sentence não tem accepted (as formas aceitas).");
+            return;
+        }
+        JsonNode blocks = activity.path("blocks");
+        if (!blocks.isArray() || blocks.isEmpty() || blocks.size() > MAX_BUILD_BLOCKS) {
+            return;
+        }
+        JsonNode leftOver = activity.path("leftOver");
+        int used =
+                (leftOver.isInt() && leftOver.asInt() >= 0 && leftOver.asInt() < blocks.size())
+                        ? blocks.size() - leftOver.asInt()
+                        : -1;
+        boolean variants = false;
+        for (JsonNode block : blocks) {
+            variants |= block.path("text").isObject();
+        }
+        // Bloco sem palavra (só pontuação) nunca entra na montagem: o leftOver ficaria errado.
+        for (int b = 0; b < blocks.size(); b++) {
+            List<String> empty = new ArrayList<>();
+            for (String pronoun : PRONOUNS) {
+                String text = variant(blocks.get(b).path("text"), pronoun);
+                if (text != null && buildWords(text).isEmpty()) {
+                    empty.add(pronoun);
+                }
+            }
+            if (!empty.isEmpty()) {
+                report.add(
+                        file,
+                        pointer + "/blocks/" + b + "/text",
+                        activityKey,
+                        ContentRule.SENTENCE_NOT_ASSEMBLABLE,
+                        "O bloco não tem palavra"
+                                + inVariants(variants, empty)
+                                + "; ele nunca entraria na frase.");
+            }
+        }
+        for (JsonNode form : accepted) {
+            variants |= form.isObject();
+        }
+        Set<String> otherCounts = new LinkedHashSet<>();
+        for (int i = 0; i < accepted.size(); i++) {
+            List<String> notAssemblable = new ArrayList<>();
+            for (String pronoun : PRONOUNS) {
+                String form = variant(accepted.get(i), pronoun);
+                if (form == null) {
+                    continue;
+                }
+                List<List<String>> blockWords = new ArrayList<>();
+                for (JsonNode block : blocks) {
+                    String text = variant(block.path("text"), pronoun);
+                    blockWords.add((text == null) ? List.of() : buildWords(text));
+                }
+                Set<Integer> counts = assemblies(buildWords(form), blockWords);
+                if (counts.isEmpty()) {
+                    notAssemblable.add(pronoun);
+                } else if (used >= 0 && !counts.contains(used)) {
+                    otherCounts.add(
+                            "a forma "
+                                    + (i + 1)
+                                    + " monta com "
+                                    + new TreeSet<>(counts)
+                                    + " blocos"
+                                    + inVariants(variants, List.of(pronoun)));
+                }
+            }
+            if (!notAssemblable.isEmpty()) {
+                report.add(
+                        file,
+                        pointer + "/accepted/" + i,
+                        activityKey,
+                        ContentRule.SENTENCE_NOT_ASSEMBLABLE,
+                        "A forma aceita não se monta com os blocos"
+                                + inVariants(variants, notAssemblable)
+                                + ".");
+            }
+        }
+        if (!otherCounts.isEmpty()) {
+            report.add(
+                    file,
+                    pointer + "/leftOver",
+                    activityKey,
+                    ContentRule.SENTENCE_NOT_ASSEMBLABLE,
+                    "O leftOver "
+                            + leftOver.asInt()
+                            + " deixa "
+                            + used
+                            + " blocos na resposta, mas "
+                            + String.join("; ", otherCounts)
+                            + ".");
+        }
+    }
+
+    /**
+     * Os números de blocos distintos com que as palavras da frase se montam, na ordem (busca com
+     * memória sobre a posição na frase e os blocos usados; são até 12 blocos). Bloco sem palavra
+     * nunca entra. Frase sem palavra não se monta.
+     */
+    private static Set<Integer> assemblies(List<String> target, List<List<String>> blocks) {
+        Set<Integer> counts = new TreeSet<>();
+        if (!target.isEmpty()) {
+            assemble(target, blocks, 0, 0, new HashSet<>(), counts);
+        }
+        return counts;
+    }
+
+    private static void assemble(
+            List<String> target,
+            List<List<String>> blocks,
+            int position,
+            int usedMask,
+            Set<Long> seen,
+            Set<Integer> counts) {
+        if (position == target.size()) {
+            counts.add(Integer.bitCount(usedMask));
+            return;
+        }
+        if (!seen.add(((long) position << 32) | usedMask)) {
+            return;
+        }
+        for (int b = 0; b < blocks.size(); b++) {
+            List<String> words = blocks.get(b);
+            if ((usedMask & (1 << b)) == 0
+                    && !words.isEmpty()
+                    && position + words.size() <= target.size()
+                    && target.subList(position, position + words.size()).equals(words)) {
+                assemble(
+                        target, blocks, position + words.size(), usedMask | (1 << b), seen, counts);
+            }
+        }
+    }
+
+    /** Apóstrofos tipográficos e acentos usados como apóstrofo, como no corretor. */
+    private static final Pattern CURLY_APOSTROPHES = Pattern.compile("[‘’ʼ`´]");
+
+    /** Tudo o que não é letra, número ou apóstrofo separa palavras. */
+    private static final Pattern NOT_BUILD_WORD = Pattern.compile("[^\\p{L}\\p{N}']+");
+
+    /**
+     * As palavras do Build a Sentence na comparação do validador: a marcação vira o texto, os
+     * placeholders ficam como uma palavra cada ({@code {name}}), sem caixa, apóstrofos curvos viram
+     * retos e o resto da pontuação separa palavras. Sem expandir contrações: é mais estrita que a
+     * normalização das Lacunas do corretor, que leva cada uma destas palavras a uma só forma.
+     */
+    static List<String> buildWords(String text) {
+        String plain =
+                TERM.matcher(text)
+                        .replaceAll(match -> Matcher.quoteReplacement(" " + match.group(1) + " "));
+        List<String> words = new ArrayList<>();
+        Matcher placeholder = PLACEHOLDER.matcher(plain);
+        int start = 0;
+        while (placeholder.find()) {
+            addBuildWords(plain.substring(start, placeholder.start()), words);
+            words.add("{" + placeholder.group(1).toLowerCase(Locale.ROOT) + "}");
+            start = placeholder.end();
+        }
+        addBuildWords(plain.substring(start), words);
+        return words;
+    }
+
+    private static void addBuildWords(String segment, List<String> words) {
+        String plain = CURLY_APOSTROPHES.matcher(segment.toLowerCase(Locale.ROOT)).replaceAll("'");
+        for (String token : NOT_BUILD_WORD.matcher(plain).replaceAll(" ").trim().split(" +")) {
+            if (!token.isEmpty()) {
+                words.add(token);
+            }
+        }
     }
 
     /**

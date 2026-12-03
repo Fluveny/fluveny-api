@@ -20,7 +20,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
             SpeechAnswer.class,
             MatchAnswer.class,
             GapsAnswer.class,
-            FreeAnswer.class
+            FreeAnswer.class,
+            BuildAnswer.class
         },
         discriminatorProperty = "type",
         discriminatorMapping = {
@@ -28,10 +29,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
             @DiscriminatorMapping(value = SpeechActivity.TYPE, schema = SpeechAnswer.class),
             @DiscriminatorMapping(value = MatchActivity.TYPE, schema = MatchAnswer.class),
             @DiscriminatorMapping(value = GapsActivity.TYPE, schema = GapsAnswer.class),
-            @DiscriminatorMapping(value = FreeActivity.TYPE, schema = FreeAnswer.class)
+            @DiscriminatorMapping(value = FreeActivity.TYPE, schema = FreeAnswer.class),
+            @DiscriminatorMapping(value = BuildActivity.TYPE, schema = BuildAnswer.class)
         })
 public sealed interface Answer
-        permits ChoiceAnswer, SpeechAnswer, MatchAnswer, GapsAnswer, FreeAnswer {
+        permits ChoiceAnswer, SpeechAnswer, MatchAnswer, GapsAnswer, FreeAnswer, BuildAnswer {
 
     String type();
 }
