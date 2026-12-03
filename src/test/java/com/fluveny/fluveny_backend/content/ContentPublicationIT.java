@@ -654,6 +654,43 @@ class ContentPublicationIT {
         publish(UNIT, withoutProfile).andExpect(status().isCreated());
     }
 
+    /**
+     * História 3.8: a Escolha com item {@code personalized} (corrigida pelo gosto) depende de
+     * {@code choice:personalized} em {@code /api/v1/meta}, sem {@code sinceAppVersion} até a tag do
+     * App, então a publicação a recusa com um erro por item; o {@code scene} do Diálogo não tem
+     * portão e publica.
+     */
+    @Test
+    void aPersonalizedChoiceWithoutAppVersionIs422AndASceneIsNot() throws Exception {
+        ObjectNode bundle = validBundle();
+        ObjectNode choice = (ObjectNode) bundle.at("/stages/0/activities/0");
+        assertThat(choice.get("type").asString()).isEqualTo("choice");
+        ((ObjectNode) choice.at("/items/1"))
+                .putArray("personalized")
+                .addObject()
+                .put("whenLikes", "coffee")
+                .put("correctOptionKey", "no");
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(
+                        jsonPath("$.errors[0].pointer").value("/activities/0/items/1/personalized"))
+                .andExpect(jsonPath("$.errors[0].key").value(choice.get("activityKey").asString()))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "A variante personalized da Escolha ainda não tem"
+                                                + " sinceAppVersion: nenhuma versão do App a"
+                                                + " renderiza."));
+        assertThat(versions()).isZero();
+        ObjectNode withScene = validBundle();
+        ObjectNode dialogue = (ObjectNode) withScene.at("/stages/0/activities/1");
+        assertThat(dialogue.get("type").asString()).isEqualTo("dialogue");
+        dialogue.put("scene", "office");
+        publish(UNIT, withScene).andExpect(status().isCreated());
+    }
+
     private static JsonNode buildFixture() throws Exception {
         try (var in =
                 ContentPublicationIT.class.getResourceAsStream(
