@@ -26,9 +26,41 @@
     "usefulExpressions": {
       "type": "array",
       "items": { "$ref": "#/$defs/usefulExpression" }
+    },
+    "badges": {
+      "description": "Catálogo de Badges da Unidade (AD-9, história 3.9), um por versão publicada: learning reavalia o da versão publicada. badgeKey único na Unidade e no máximo um Badge UNIT_COMPLETED. Sem um Badge UNIT_COMPLETED, a Unidade não conclui.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/badge" }
     }
   },
   "$defs": {
+    "badge": {
+      "description": "Um Badge do catálogo: chave estável, nome e critério em inglês (o Aluno vê), a arte pelo mediaKey (imagem que vem no App) e a regra que o concede.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["badgeKey", "name", "mediaKey", "criteria", "rule"],
+      "properties": {
+        "badgeKey": { "$ref": "key.schema.json" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "mediaKey": { "$ref": "key.schema.json" },
+        "criteria": {
+          "description": "O critério, como o Aluno lê (\"Finish every stage of Unit 1.\").",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "rule": { "$ref": "#/$defs/badgeRule" }
+      }
+    },
+    "badgeRule": {
+      "description": "A regra de concessão, de lista fechada (AD-9). Por enquanto só UNIT_COMPLETED (todos os Estágios da Unidade concluídos); os outros tipos da spine entram com o código que os avalia (história 3.15).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["UNIT_COMPLETED"] }
+      }
+    },
     "usefulExpression": {
       "description": "Expressão Útil (FR-14): termo, significado e exemplos. O [[texto|expressionKey]] dos textos aponta para ela.",
       "type": "object",

@@ -226,6 +226,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseStudentBadges" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StudentBadges"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseStudentDashboard" : {
         "properties" : {
           "data" : {
@@ -266,6 +278,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/StudentStageSummary"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStudentUnitSummary" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StudentUnitSummary"
           },
           "message" : {
             "type" : "string"
@@ -2430,6 +2454,43 @@
         },
         "type" : "object"
       },
+      "StudentBadge" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "earnedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "earnedAt", "mediaKey", "name", "unitKey" ],
+        "type" : "object"
+      },
+      "StudentBadges" : {
+        "properties" : {
+          "badges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StudentBadge"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "badges" ],
+        "type" : "object"
+      },
       "StudentCompletion" : {
         "additionalProperties" : false,
         "properties" : {
@@ -2544,6 +2605,14 @@
           "comingSoon" : {
             "type" : "boolean"
           },
+          "completed" : {
+            "description" : "Se o Aluno concluiu a Unidade: todos os Estágios da versão publicada concluídos, com o Badge da conclusão. Gravada uma vez; uma versão nova não reabre.",
+            "type" : "boolean"
+          },
+          "locked" : {
+            "description" : "Se a Unidade está travada: a Unidade anterior (por order) com Estágios ainda não foi concluída. Travada, os Estágios não concluídos ficam LOCKED, sem next, e a escrita neles dá 409 STAGE_LOCKED.",
+            "type" : "boolean"
+          },
           "next" : {
             "$ref" : "#/components/schemas/StudentDashboardNext",
             "description" : "A primeira Atividade sem registro do Estágio CURRENT. Ausente quando não há Estágio CURRENT."
@@ -2581,7 +2650,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "comingSoon", "order", "stages", "stagesCompleted", "stagesTotal", "started", "title", "unitKey", "versionId" ],
+        "required" : [ "comingSoon", "completed", "locked", "order", "stages", "stagesCompleted", "stagesTotal", "started", "title", "unitKey", "versionId" ],
         "type" : "object"
       },
       "StudentEvent" : {
@@ -2704,6 +2773,49 @@
           }
         },
         "required" : [ "skippedCount", "stageKey", "studyTimeMs", "unitKey", "xpAwarded" ],
+        "type" : "object"
+      },
+      "StudentUnitSummary" : {
+        "properties" : {
+          "averageResultPct" : {
+            "description" : "A média arredondada das Atividades corrigidas da versão publicada. Ausente sem nenhuma.",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "badge" : {
+            "$ref" : "#/components/schemas/StudentBadge",
+            "description" : "O Badge da conclusão da Unidade. Ausente se a gravação dele falhou; a próxima leitura tenta de novo."
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "skippedCount" : {
+            "description" : "As Atividades puladas da Unidade, contadas na conclusão (as mesmas do Badge).",
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "studyTimeMs" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "versionId" : {
+            "type" : "string"
+          },
+          "xpAwarded" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "completedAt", "skippedCount", "studyTimeMs", "unitKey", "versionId", "xpAwarded" ],
         "type" : "object"
       },
       "SwipeActivity" : {
@@ -3406,7 +3518,7 @@
     },
     "/api/v1/students/me/attempts" : {
       "post" : {
-        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -3435,7 +3547,7 @@
     },
     "/api/v1/students/me/attempts/reveal" : {
       "post" : {
-        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "revealStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -3484,9 +3596,28 @@
         "tags" : [ "students" ]
       }
     },
+    "/api/v1/students/me/badges" : {
+      "get" : {
+        "description" : "Os Badges do Aluno da sessão, pela ordem da concessão (história 3.9): badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. Nenhum Badge é revogado. Sem Badge, lista vazia. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMyBadges",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStudentBadges"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
     "/api/v1/students/me/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps e build, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps e build, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentCompletion",
         "requestBody" : {
           "content" : {
@@ -3515,7 +3646,7 @@
     },
     "/api/v1/students/me/dashboard" : {
       "get" : {
-        "description" : "O painel do Aluno da sessão, calculado a cada leitura sobre a versão publicada de cada Unidade: XP total (o mesmo do /progress), Badges, Estágios concluídos de total, Resultado médio, o estado de cada Estágio (COMPLETED, CURRENT, LOCKED) e onde retomar (next). Atividade removida do conteúdo só conta no XP. name ausente se o Aluno não informou. A leitura reconcilia as conclusões: um Estágio coberto e ainda não gravado (por exemplo, porque uma versão nova removeu a Atividade pendente) é gravado nela, com completedAt na hora da leitura, e publica o STAGE_COMPLETED. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "description" : "O painel do Aluno da sessão, calculado a cada leitura sobre a versão publicada de cada Unidade: XP total (o mesmo do /progress), Badges, Estágios concluídos de total, Resultado médio, o estado de cada Estágio (COMPLETED, CURRENT, LOCKED), onde retomar (next) e, por Unidade, se está concluída (completed) e travada (locked, a Unidade anterior com Estágios não concluída). Atividade removida do conteúdo só conta no XP. name ausente se o Aluno não informou. A leitura reconcilia as conclusões: um Estágio coberto e ainda não gravado (por exemplo, porque uma versão nova removeu a Atividade pendente) é gravado nela, com completedAt na hora da leitura, e publica o STAGE_COMPLETED; a Unidade coberta, com o Badge, publica o UNIT_COMPLETED. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
         "operationId" : "getMyDashboard",
         "responses" : {
           "200" : {
@@ -3720,6 +3851,33 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseStudentStageSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/students/me/units/{unitKey}/summary" : {
+      "get" : {
+        "description" : "O resumo da Unidade concluída (a tela de conclusão, história 3.9): versionId e completedAt da conclusão, a soma do XP, o Resultado médio das Atividades corrigidas (ausente sem nenhuma), as puladas contadas na conclusão, a soma do tempo de estudo, em milissegundos, e o Badge da conclusão (ausente se ainda não foi gravado). XP, média e tempo somam os registros das Atividades da versão publicada, gravados em qualquer versão. A leitura reconcilia as conclusões da Unidade como o /dashboard. A Unidade conclui quando todos os Estágios da versão publicada estão concluídos e o catálogo dela tem o Badge de conclusão; a Unidade em breve nunca conclui. Unidade não concluída: 409 UNIT_NOT_COMPLETED. Unidade fora do publicado: 404 NOT_FOUND. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMyUnitSummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStudentUnitSummary"
                 }
               }
             },

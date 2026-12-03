@@ -25,11 +25,17 @@ import org.springframework.stereotype.Repository;
  * casa sem a conclusão; sem ele, o {@code upsert} cria. Dois {@code upsert}s ao mesmo tempo
  * esbarram na chave única, e o perdedor tenta de novo sobre o documento que o outro criou (pode ser
  * de outro Estágio).
+ *
+ * <p>A conclusão da Unidade (história 3.9) fica em {@code completion: {versionId, completedAt,
+ * skippedCount}}, gravada uma vez por update condicional à ausência dela, sem {@code upsert}.
  */
 @Repository
 class MongoUnitProgressStore implements UnitProgressStore {
 
     static final String COLLECTION = "unit_progress";
+
+    /** O campo da conclusão da Unidade (história 3.9). */
+    private static final String COMPLETION = "completion";
 
     private final MongoTemplate mongo;
 
@@ -63,6 +69,29 @@ class MongoUnitProgressStore implements UnitProgressStore {
     }
 
     @Override
+    public boolean completeUnit(
+            String userId,
+            String unitKey,
+            String versionId,
+            Instant completedAt,
+            int skippedCount) {
+        Query pending =
+                Query.query(
+                        Criteria.where("userId")
+                                .is(userId)
+                                .and("unitKey")
+                                .is(unitKey)
+                                .and(COMPLETION)
+                                .exists(false));
+        Update update =
+                new Update()
+                        .set(COMPLETION + ".versionId", versionId)
+                        .set(COMPLETION + ".completedAt", Date.from(completedAt))
+                        .set(COMPLETION + ".skippedCount", skippedCount);
+        return this.mongo.updateFirst(pending, update, COLLECTION).getModifiedCount() > 0;
+    }
+
+    @Override
     public List<UnitProgress> findByUser(String userId) {
         List<UnitProgress> found = new ArrayList<>();
         this.mongo
@@ -90,7 +119,17 @@ class MongoUnitProgressStore implements UnitProgressStore {
                                 (completedAt == null) ? null : completedAt.toInstant()));
             });
         }
+        Document unit = document.get(COMPLETION, Document.class);
+        UnitProgress.UnitCompletion completion = null;
+        if (unit != null) {
+            Date completedAt = unit.getDate("completedAt");
+            completion =
+                    new UnitProgress.UnitCompletion(
+                            unit.getString("versionId"),
+                            (completedAt == null) ? null : completedAt.toInstant(),
+                            unit.getInteger("skippedCount", 0));
+        }
         return new UnitProgress(
-                document.getString("userId"), document.getString("unitKey"), stages);
+                document.getString("userId"), document.getString("unitKey"), stages, completion);
     }
 }

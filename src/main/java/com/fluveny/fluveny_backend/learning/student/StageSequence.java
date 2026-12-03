@@ -3,12 +3,15 @@ package com.fluveny.fluveny_backend.learning.student;
 import com.fluveny.fluveny_backend.account.StudentIdentities;
 import com.fluveny.fluveny_backend.content.PublishedStructures;
 import com.fluveny.fluveny_backend.content.UnitStructure;
+import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.metrics.MetricsPublisher;
+import com.fluveny.fluveny_backend.platform.events.TransientTransactions;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import io.sentry.Sentry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,18 +24,28 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * A sequência de Estágios do Aluno (história 2.5, AD-7, AD-9, FR-9): a reconciliação das conclusões
- * em {@code unit_progress} e a trava {@code STAGE_LOCKED}, sempre sobre a versão publicada de cada
- * Unidade.
+ * A sequência de Estágios e Unidades do Aluno (histórias 2.5 e 3.9, AD-7, AD-9, FR-9): a
+ * reconciliação das conclusões em {@code unit_progress}, o Badge em {@code badges} e a trava {@code
+ * STAGE_LOCKED}, sempre sobre a versão publicada de cada Unidade.
  *
  * <p>Um Estágio conclui quando os registros do Aluno ({@code activity_results}, de qualquer versão
  * e {@code outcome}) cobrem todas as {@code activityKey}s dele na versão publicada. A conclusão é
- * conferida depois de cada primeira gravação, na leitura do painel e na trava; assim um Estágio
- * coberto porque uma versão nova removeu a Atividade pendente é gravado sem nova Tentativa. Só quem
- * gravou a conclusão publica o {@code STAGE_COMPLETED}; uma falha ao publicar vai para o log e o
- * Sentry e não desfaz a gravação.
+ * conferida depois de cada primeira gravação, na leitura do painel e dos resumos e na trava; assim
+ * um Estágio coberto porque uma versão nova removeu a Atividade pendente é gravado sem nova
+ * Tentativa. Só quem gravou a conclusão publica o {@code STAGE_COMPLETED}; uma falha ao publicar
+ * vai para o log e o Sentry e não desfaz a gravação.
+ *
+ * <p>A Unidade conclui (história 3.9) quando todos os Estágios com Atividades da versão publicada
+ * estão concluídos e o catálogo dessa versão tem um Badge {@code UNIT_COMPLETED}; a Unidade "em
+ * breve" nunca conclui. A conclusão (com as puladas) e o Badge são gravados juntos, numa transação
+ * Mongo, uma vez e para sempre: uma versão nova não reabre nada. Só quem gravou publica o {@code
+ * UNIT_COMPLETED}. Toda reconciliação de uma Unidade já concluída reaplica o Badge do catálogo
+ * (insert que ignora duplicata), para que um Badge que faltou seja concedido no próximo acesso.
  */
 @Component
 class StageSequence {
@@ -47,33 +60,42 @@ class StageSequence {
 
     private final UnitProgressStore progress;
 
+    private final BadgeStore badges;
+
     private final StudentIdentities identities;
 
     private final MetricsPublisher metrics;
 
     private final Clock clock;
 
+    private final TransactionTemplate transaction;
+
     StageSequence(
             PublishedStructures structures,
             ActivityResultStore results,
             UnitProgressStore progress,
+            BadgeStore badges,
             StudentIdentities identities,
             MetricsPublisher metrics,
-            Clock clock) {
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.structures = structures;
         this.results = results;
         this.progress = progress;
+        this.badges = badges;
         this.identities = identities;
         this.metrics = metrics;
         this.clock = clock;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /**
-     * Recusa a escrita num Estágio bloqueado. Liberado: o primeiro da versão publicada, o seguinte
-     * a um concluído ou um já concluído (a liberação nunca volta atrás). O Estágio é o da Atividade
-     * na versão publicada, mesmo que o Aluno escreva numa versão antiga; só a Atividade fora da
-     * versão publicada usa o {@code stageKey} da versão pedida. Estágio fora da versão publicada
-     * (ou Unidade sem versão publicada) não trava.
+     * Recusa a escrita num Estágio bloqueado. Liberado: o primeiro da versão publicada se a Unidade
+     * anterior (por {@code order}) com Estágios está concluída ou não existe (história 3.9), o
+     * seguinte a um concluído ou um já concluído (a liberação nunca volta atrás). O Estágio é o da
+     * Atividade na versão publicada, mesmo que o Aluno escreva numa versão antiga; só a Atividade
+     * fora da versão publicada usa o {@code stageKey} da versão pedida. Estágio fora da versão
+     * publicada (ou Unidade sem versão publicada) não trava.
      *
      * @param requestedStageKey o Estágio da Atividade na versão pedida
      * @throws ApiException {@code 409 STAGE_LOCKED}
@@ -92,28 +114,83 @@ class StageSequence {
                         .findFirst()
                         .orElse(requestedStageKey);
         int index = indexOf(unit, stageKey);
-        if (index <= 0) {
+        if (index < 0) {
+            return;
+        }
+        Map<String, UnitProgress> stored = storedByUnit(userId);
+        UnitProgress unitStored = stored.get(unitKey);
+        if (unitStored != null && unitStored.stages().containsKey(stageKey)) {
+            return;
+        }
+        if (index == 0) {
+            requirePreviousUnitCompleted(userId, unit, stored);
             return;
         }
         String previous = unit.stages().get(index - 1).stageKey();
-        Map<String, UnitProgress.StageCompletion> stored = stored(userId, unitKey);
-        if (stored.containsKey(stageKey) || stored.containsKey(previous)) {
+        if (unitStored != null && unitStored.stages().containsKey(previous)) {
             return;
         }
-        Map<String, UnitProgress.StageCompletion> completions =
+        UnitProgress reconciled =
                 reconcile(
                         userId,
                         unit,
-                        recordedKeys(this.results.findByUser(userId), unitKey),
-                        stored,
+                        this.results.findByUser(userId),
+                        unitStored,
                         metricsIdOf(userId));
-        if (completions.containsKey(stageKey) || completions.containsKey(previous)) {
+        if (reconciled.stages().containsKey(stageKey)
+                || reconciled.stages().containsKey(previous)) {
             return;
         }
         throw new ApiException(
                 HttpStatus.CONFLICT,
                 STAGE_LOCKED,
                 "Conclua o Estágio anterior para desbloquear este.");
+    }
+
+    /** A trava entre Unidades (história 3.9): o primeiro Estágio espera a Unidade anterior. */
+    private void requirePreviousUnitCompleted(
+            String userId, UnitStructure unit, Map<String, UnitProgress> stored) {
+        Optional<UnitStructure> previous = previousUnit(this.structures.units(), unit);
+        if (previous.isEmpty()) {
+            return;
+        }
+        UnitProgress previousStored = stored.get(previous.get().unitKey());
+        if (previousStored != null && previousStored.completion() != null) {
+            return;
+        }
+        UnitProgress reconciled =
+                reconcile(
+                        userId,
+                        previous.get(),
+                        this.results.findByUser(userId),
+                        previousStored,
+                        metricsIdOf(userId));
+        if (reconciled.completion() != null) {
+            return;
+        }
+        throw new ApiException(
+                HttpStatus.CONFLICT,
+                STAGE_LOCKED,
+                "Conclua a Unidade anterior para desbloquear esta.");
+    }
+
+    /**
+     * A Unidade publicada anterior a {@code unit} (por {@code order}) que tem Estágios, a que trava
+     * {@code unit} enquanto não for concluída; vazio se não há (história 3.9).
+     *
+     * @param units as Unidades publicadas, por {@code order}
+     */
+    static Optional<UnitStructure> previousUnit(List<UnitStructure> units, UnitStructure unit) {
+        UnitStructure previous = null;
+        for (UnitStructure candidate : units) {
+            if (candidate.unitKey().equals(unit.unitKey())) {
+                return Optional.ofNullable(previous);
+            }
+            if (!candidate.comingSoon()) {
+                previous = candidate;
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -130,8 +207,8 @@ class StageSequence {
             reconcile(
                     userId,
                     unit.get(),
-                    recordedKeys(this.results.findByUser(userId), unitKey),
-                    stored(userId, unitKey),
+                    this.results.findByUser(userId),
+                    storedByUnit(userId).get(unitKey),
                     () -> metricsId);
         } catch (RuntimeException ex) {
             log.error("Falha ao conferir a conclusão do Estágio", ex);
@@ -140,28 +217,30 @@ class StageSequence {
     }
 
     /**
-     * Grava as conclusões que faltam na versão publicada da Unidade e devolve todas, as gravadas
-     * antes e as novas.
+     * Grava as conclusões que faltam na versão publicada da Unidade, as de Estágio e a da Unidade
+     * com o Badge, e devolve todas, as gravadas antes e as novas.
      *
-     * @param recordedKeys as {@code activityKey}s com registro do Aluno na Unidade
-     * @param stored as conclusões já gravadas da Unidade
+     * @param all os registros do Aluno (de todas as Unidades)
+     * @param stored as conclusões já gravadas da Unidade; nulo sem nenhuma
      * @param metricsId lido só se alguma conclusão for gravada; nulo grava sem publicar o {@code
-     *     STAGE_COMPLETED} (a migração do Visitante)
+     *     STAGE_COMPLETED} nem o {@code UNIT_COMPLETED} (a migração do Visitante)
      */
-    Map<String, UnitProgress.StageCompletion> reconcile(
+    UnitProgress reconcile(
             String userId,
             UnitStructure unit,
-            Set<String> recordedKeys,
-            Map<String, UnitProgress.StageCompletion> stored,
+            List<ActivityResult> all,
+            UnitProgress stored,
             Supplier<UUID> metricsId) {
-        Map<String, UnitProgress.StageCompletion> completions = new LinkedHashMap<>(stored);
+        Set<String> recordedKeys = recordedKeys(all, unit.unitKey());
+        Map<String, UnitProgress.StageCompletion> completions =
+                new LinkedHashMap<>((stored == null) ? Map.of() : stored.stages());
         for (UnitStructure.Stage stage : unit.stages()) {
             if (completions.containsKey(stage.stageKey())
                     || stage.activityKeys().isEmpty()
                     || !recordedKeys.containsAll(stage.activityKeys())) {
                 continue;
             }
-            Instant now = this.clock.instant().truncatedTo(ChronoUnit.MILLIS);
+            Instant now = now();
             if (this.progress.completeStage(
                             userId, unit.unitKey(), stage.stageKey(), unit.versionId(), now)
                     && metricsId != null) {
@@ -170,35 +249,186 @@ class StageSequence {
             completions.put(
                     stage.stageKey(), new UnitProgress.StageCompletion(unit.versionId(), now));
         }
-        return completions;
+        UnitProgress.UnitCompletion completion = (stored == null) ? null : stored.completion();
+        if (completion != null) {
+            reapplyBadge(userId, unit, completion);
+        } else if (covers(unit, completions)) {
+            completion = completeUnit(userId, unit, all, metricsId);
+        }
+        return new UnitProgress(userId, unit.unitKey(), completions, completion);
+    }
+
+    /**
+     * Se os Estágios concluídos cobrem a Unidade: todos os Estágios com Atividades da versão
+     * publicada, e ao menos um. A Unidade "em breve" nunca é coberta.
+     */
+    private static boolean covers(
+            UnitStructure unit, Map<String, UnitProgress.StageCompletion> completions) {
+        boolean any = false;
+        for (UnitStructure.Stage stage : unit.stages()) {
+            if (stage.activityKeys().isEmpty()) {
+                continue;
+            }
+            if (!completions.containsKey(stage.stageKey())) {
+                return false;
+            }
+            any = true;
+        }
+        return any;
+    }
+
+    /**
+     * Grava a conclusão da Unidade e o Badge {@code UNIT_COMPLETED} do catálogo, juntos numa
+     * transação, e publica o {@code UNIT_COMPLETED} se esta chamada gravou. Sem o Badge no
+     * catálogo, nada (a versão de antes da Unit 1 completa não conclui a Unidade). Dentro de uma
+     * transação que já existe (a migração do Visitante, no cadastro), junta-se a ela e uma falha
+     * sobe; fora, refaz nos erros transitórios (a corrida de duas conclusões) e uma falha vai para
+     * o log e o Sentry, e a próxima reconciliação tenta de novo.
+     *
+     * @return a conclusão gravada, por esta chamada ou por outra; nula se não há
+     */
+    private UnitProgress.UnitCompletion completeUnit(
+            String userId, UnitStructure unit, List<ActivityResult> all, Supplier<UUID> metricsId) {
+        Optional<UnitStructure.Badge> badge = unit.unitCompletedBadge();
+        if (badge.isEmpty()) {
+            return null;
+        }
+        UnitProgress.UnitCompletion completion =
+                new UnitProgress.UnitCompletion(unit.versionId(), now(), skippedCount(all, unit));
+        EarnedBadge earned =
+                earned(userId, unit, badge.get(), completion, completion.completedAt());
+        boolean wrote;
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            wrote = writeCompletion(userId, unit, completion, earned);
+        } else {
+            try {
+                wrote =
+                        TransientTransactions.run(
+                                "Conclusão da Unidade",
+                                () ->
+                                        Boolean.TRUE.equals(
+                                                this.transaction.execute(status ->
+                                                        writeCompletion(
+                                                                userId,
+                                                                unit,
+                                                                completion,
+                                                                earned))));
+            } catch (RuntimeException ex) {
+                log.error("Falha ao gravar a conclusão da Unidade", ex);
+                Sentry.captureException(ex);
+                return storedCompletion(userId, unit.unitKey());
+            }
+        }
+        if (!wrote) {
+            // Outra requisição gravou antes (com o Badge, na transação dela): vale a dela.
+            return storedCompletion(userId, unit.unitKey());
+        }
+        if (metricsId != null) {
+            publishUnitCompleted(metricsId);
+        }
+        return completion;
+    }
+
+    private boolean writeCompletion(
+            String userId,
+            UnitStructure unit,
+            UnitProgress.UnitCompletion completion,
+            EarnedBadge earned) {
+        if (!this.progress.completeUnit(
+                userId,
+                unit.unitKey(),
+                completion.versionId(),
+                completion.completedAt(),
+                completion.skippedCount())) {
+            return false;
+        }
+        this.badges.insertIfAbsent(earned);
+        return true;
+    }
+
+    /**
+     * Reaplica o Badge {@code UNIT_COMPLETED} do catálogo da versão publicada numa Unidade já
+     * concluída: nada muda se o Aluno já o tem. Uma falha vai para o log e o Sentry.
+     */
+    private void reapplyBadge(
+            String userId, UnitStructure unit, UnitProgress.UnitCompletion completion) {
+        Optional<UnitStructure.Badge> badge = unit.unitCompletedBadge();
+        if (badge.isEmpty()) {
+            return;
+        }
+        try {
+            this.badges.insertIfAbsent(earned(userId, unit, badge.get(), completion, now()));
+        } catch (RuntimeException ex) {
+            log.error("Falha ao reaplicar o Badge da Unidade", ex);
+            Sentry.captureException(ex);
+        }
+    }
+
+    private static EarnedBadge earned(
+            String userId,
+            UnitStructure unit,
+            UnitStructure.Badge badge,
+            UnitProgress.UnitCompletion completion,
+            Instant earnedAt) {
+        return new EarnedBadge(
+                userId,
+                badge.badgeKey(),
+                unit.unitKey(),
+                completion.versionId(),
+                badge.name(),
+                badge.mediaKey(),
+                badge.criteria(),
+                earnedAt,
+                completion.skippedCount());
+    }
+
+    private UnitProgress.UnitCompletion storedCompletion(String userId, String unitKey) {
+        UnitProgress stored = storedByUnit(userId).get(unitKey);
+        return (stored == null) ? null : stored.completion();
+    }
+
+    /** As Atividades {@code SKIPPED} do Aluno na Unidade, contadas só as da versão publicada. */
+    static int skippedCount(List<ActivityResult> all, UnitStructure unit) {
+        Set<String> published = publishedKeys(unit);
+        int skipped = 0;
+        for (ActivityResult result : all) {
+            if (result.unitKey().equals(unit.unitKey())
+                    && result.outcome() == Outcome.SKIPPED
+                    && published.contains(result.activityKey())) {
+                skipped++;
+            }
+        }
+        return skipped;
+    }
+
+    /** As {@code activityKey}s de todos os Estágios da versão publicada. */
+    static Set<String> publishedKeys(UnitStructure unit) {
+        Set<String> published = new HashSet<>();
+        unit.stages().forEach(stage -> published.addAll(stage.activityKeys()));
+        return published;
     }
 
     /**
      * Na migração do Visitante (história 2.6), dentro da transação do cadastro: grava as conclusões
      * que os registros migrados cobrem na versão publicada, sem publicar o {@code STAGE_COMPLETED}
-     * (o Estágio já foi contado pelo {@code deviceId}, e o {@code occurredAt} seria falso). Uma
-     * falha lança e desfaz a transação.
+     * nem o {@code UNIT_COMPLETED} (o Estágio já foi contado pelo {@code deviceId}, e o {@code
+     * occurredAt} seria falso). Uma falha lança e desfaz a transação.
      */
     void recordMigratedCompletions(String userId, Set<String> unitKeys) {
         List<ActivityResult> recorded = this.results.findByUser(userId);
-        Map<String, Map<String, UnitProgress.StageCompletion>> stored = storedByUnit(userId);
+        Map<String, UnitProgress> stored = storedByUnit(userId);
         for (String unitKey : unitKeys) {
             Optional<UnitStructure> unit = this.structures.unit(unitKey);
             if (unit.isPresent()) {
-                reconcile(
-                        userId,
-                        unit.get(),
-                        recordedKeys(recorded, unitKey),
-                        stored.getOrDefault(unitKey, Map.of()),
-                        null);
+                reconcile(userId, unit.get(), recorded, stored.get(unitKey), null);
             }
         }
     }
 
     /** As conclusões gravadas do Aluno, por {@code unitKey}. */
-    Map<String, Map<String, UnitProgress.StageCompletion>> storedByUnit(String userId) {
+    Map<String, UnitProgress> storedByUnit(String userId) {
         return this.progress.findByUser(userId).stream()
-                .collect(Collectors.toMap(UnitProgress::unitKey, UnitProgress::stages));
+                .collect(Collectors.toMap(UnitProgress::unitKey, unit -> unit));
     }
 
     /** O {@code metricsId} da conta, lido uma vez e só quando pedido. */
@@ -223,8 +453,8 @@ class StageSequence {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private Map<String, UnitProgress.StageCompletion> stored(String userId, String unitKey) {
-        return storedByUnit(userId).getOrDefault(unitKey, Map.of());
+    private Instant now() {
+        return this.clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
     private static int indexOf(UnitStructure unit, String stageKey) {
@@ -244,6 +474,15 @@ class StageSequence {
                     metricsId.get(), unit.unitKey(), unit.versionId(), stageKey);
         } catch (RuntimeException ex) {
             log.error("Falha ao publicar STAGE_COMPLETED do Aluno", ex);
+            Sentry.captureException(ex);
+        }
+    }
+
+    private void publishUnitCompleted(Supplier<UUID> metricsId) {
+        try {
+            this.metrics.studentUnitCompleted(metricsId.get());
+        } catch (RuntimeException ex) {
+            log.error("Falha ao publicar UNIT_COMPLETED do Aluno", ex);
             Sentry.captureException(ex);
         }
     }
