@@ -69,6 +69,14 @@ public enum ContentRule {
     MISSING_GRAMMAR_HIGHLIGHT,
 
     /**
+     * Avatar (história 3.2) com placeholder do avatar fora do lugar: a {@code sentence} de uma
+     * feature sem o próprio {@code {avatar.<field>}}, ou a {@code sentence} ou o {@code
+     * paragraph.text} com {@code {avatar.<field>}} de um campo que a Atividade não tem. Com
+     * variantes de pronome, vale para cada uma.
+     */
+    AVATAR_PLACEHOLDER_MISMATCH,
+
+    /**
      * Frase-alvo ou alternativa da Fala sem nenhuma palavra fora dos placeholders (história 1.15):
      * os placeholders não contam no critério, então a frase não teria o que conferir. Com variantes
      * de pronome, vale para cada uma.

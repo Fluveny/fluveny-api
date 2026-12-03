@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.learning.grading;
 
 import com.fluveny.fluveny_backend.content.activity.Activity;
 import com.fluveny.fluveny_backend.content.activity.Answer;
+import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceAnswer;
@@ -58,7 +59,7 @@ public final class Grader {
      *     mesma resposta, se a transcrição da Fala está em branco ou passa de 500 caracteres, se o
      *     valor de uma lacuna (das Lacunas ou do Extra Help da Resposta Livre) está em branco ou
      *     passa de 100 caracteres, ou se a Atividade é de Tipo expositivo (Diálogo, Cartões de
-     *     expressões, Expressão Útil destacada, Grammar Time)
+     *     expressões, Expressão Útil destacada, Grammar Time, Avatar)
      */
     public static GradeResult grade(Activity activity, Answer answer, StudentVars studentVars) {
         Objects.requireNonNull(activity, "activity");
@@ -84,6 +85,9 @@ public final class Grader {
             case GrammarActivity grammar ->
                     throw invalid(
                             "O Grammar Time não tem resposta: conclua pela rota de conclusão.");
+            // Expositivo (história 3.2): as escolhas vão pelo avatar-choices.
+            case AvatarActivity avatar ->
+                    throw invalid("O Avatar não tem resposta: conclua pela rota de conclusão.");
             case SpeechActivity speech -> speech(speech, (SpeechAnswer) answer, studentVars);
             case MatchActivity match -> match(match, (MatchAnswer) answer);
             case GapsActivity gaps -> gaps(gaps, (GapsAnswer) answer, studentVars);

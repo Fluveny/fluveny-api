@@ -155,8 +155,19 @@ class StudentProfileUpdateTest extends StudentLearningTestSupport {
                                 PronounSet.SHE,
                                 true,
                                 false,
-                                "nova@example.com")
+                                "nova@example.com",
+                                new com.fluveny.fluveny_backend.account.StudentAvatar(
+                                        "light", "tall", "curly", "green"))
                         .toString();
-        assertThat(text).doesNotContain("Ana", "ana@example.com", "Brazil", "nova@example.com");
+        assertThat(text)
+                .doesNotContain(
+                        "Ana",
+                        "ana@example.com",
+                        "Brazil",
+                        "nova@example.com",
+                        "light",
+                        "tall",
+                        "curly",
+                        "green");
     }
 }

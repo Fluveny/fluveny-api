@@ -424,6 +424,38 @@ class ContentPublicationIT {
         publish(UNIT, withVariant("qa")).andExpect(status().isCreated());
     }
 
+    /**
+     * História 3.2: o Avatar fica no source real do {@code learning} sem {@code sinceAppVersion}
+     * até a tag do App, então a publicação o recusa com o App mínimo.
+     */
+    @Test
+    void anAvatarWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
+        try (var in =
+                ContentPublicationIT.class.getResourceAsStream(
+                        "/content-fixtures/activities/avatar-activity-full.json")) {
+            activities.add(JsonMapper.builder().build().readTree(in));
+        }
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(
+                        jsonPath("$.errors[0].file")
+                                .value("units/unit-1/stages/s2-where-from.json"))
+                .andExpect(
+                        jsonPath("$.errors[0].pointer")
+                                .value("/activities/" + (activities.size() - 1) + "/type"))
+                .andExpect(jsonPath("$.errors[0].key").value("s2-avatar"))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "O Tipo avatar ainda não tem sinceAppVersion: nenhuma"
+                                                + " versão do App o renderiza."));
+        assertThat(versions()).isZero();
+    }
+
     @Test
     void theUnitKeyOfThePathMustMatchTheBundle() throws Exception {
         publish("/api/v1/admin/content/units/unit-9/versions", validBundle())

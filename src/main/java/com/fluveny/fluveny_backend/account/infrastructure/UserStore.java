@@ -39,8 +39,9 @@ public interface UserStore {
     boolean updatePasswordHash(String id, String email, String passwordHash);
 
     /**
-     * Grava os campos presentes da troca de perfil (história 2.9), se a conta é um Aluno {@code
-     * ACTIVE}; nome e país nulos saem do documento.
+     * Grava os campos presentes da troca de perfil (histórias 2.9 e 3.2), se a conta é um Aluno
+     * {@code ACTIVE}; nome e país nulos saem do documento. No avatar, cada campo com valor vai por
+     * cima do anterior ({@code avatar.<campo>}) e os nulos não mudam.
      *
      * @return {@code false} se a conta não existe ou não é um Aluno ativo
      */

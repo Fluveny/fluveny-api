@@ -1,0 +1,17 @@
+{
+  "activityKey": "s2-avatar",
+  "type": "avatar",
+  "title": "Build your avatar",
+  "features": [
+    {
+      "field": "hair",
+      "label": "Hair · My hair is…",
+      "sentence": "My hair is {avatar.hair}.",
+      "options": [{ "value": "short and black" }, { "value": "curly" }]
+    }
+  ],
+  "paragraph": {
+    "title": "Describe yourself",
+    "text": "My name is {name}. My hair is {avatar.hair}."
+  }
+}

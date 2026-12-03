@@ -42,7 +42,7 @@ class MetaConfiguredTest {
                 .perform(get("/api/v1/meta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.minAppVersion").value("1.4.0"))
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(14))
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(15))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("multiple-choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("1.0.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("fill-in"))
@@ -79,7 +79,10 @@ class MetaConfiguredTest {
                 .andExpect(jsonPath("$.data.activityTypes[12].type").value("choice:truefalse"))
                 .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").value("0.2.0"))
                 .andExpect(jsonPath("$.data.activityTypes[13].type").value("choice:guesswho"))
-                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value("0.2.0"));
+                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value("0.2.0"))
+                // História 3.2: o Avatar, sem a tag do App que o renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[14].type").value("avatar"))
+                .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").doesNotExist());
     }
 
     @TestConfiguration(proxyBeanMethods = false)

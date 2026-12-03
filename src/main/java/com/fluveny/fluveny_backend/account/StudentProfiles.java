@@ -10,8 +10,8 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 
 /**
- * O perfil do Aluno (histórias 2.1 e 2.9): leitura e troca de nome, país e pronomes. O dono é
- * sempre o da sessão.
+ * O perfil do Aluno (histórias 2.1, 2.9 e 3.2): leitura e troca de nome, país, pronomes e escolhas
+ * do Avatar. O dono é sempre o da sessão.
  *
  * <p>É a montagem única do {@link StudentProfile}: {@code GET /students/me}, o login ({@link
  * Credentials}) e o cadastro ({@link RegisterStudent}) passam por {@link #toProfile(User)}.
@@ -43,13 +43,15 @@ public class StudentProfiles {
     }
 
     /**
-     * Grava nome, país e pronomes (história 2.9): a única porta de escrita deles, usada pela tela
-     * Conta e pelo Diálogo ({@code learning}). Campo ausente não muda; o valor nulo ou em branco
-     * limpa (os pronomes voltam a they/them). O corretor lê os pronomes a cada Tentativa, então a
-     * troca vale na Fala seguinte.
+     * Grava nome, país, pronomes (história 2.9) e escolhas do Avatar (história 3.2): a única porta
+     * de escrita deles, usada pela tela Conta, pelo Diálogo e pelo Avatar ({@code learning}). Campo
+     * ausente não muda; o valor nulo ou em branco limpa (os pronomes voltam a they/them). No
+     * avatar, só os campos com valor são gravados, cada um por cima do anterior. O corretor lê os
+     * pronomes a cada Tentativa, então a troca vale na Fala seguinte.
      *
      * @throws ApiException {@code 400 VALIDATION_FAILED} sem nenhum campo, com o nome acima de
-     *     {@value #MAX_NAME_LENGTH} caracteres ou com o país fora da lista; nada é gravado
+     *     {@value #MAX_NAME_LENGTH} caracteres, com o país fora da lista ou com um valor do avatar
+     *     fora do formato ({@link StudentAvatar#VALUE_PATTERN}); nada é gravado
      */
     public StudentProfile updateProfile(String userId, ProfileChange change) {
         if (change == null || change.isEmpty()) {
@@ -71,8 +73,18 @@ public class StudentProfiles {
             }
             country = ProfileChange.Value.of(value);
         }
+        StudentAvatar avatar = change.avatar();
+        if (avatar != null) {
+            checkAvatar("skinTone", avatar.skinTone());
+            checkAvatar("height", avatar.height());
+            checkAvatar("hair", avatar.hair());
+            checkAvatar("eyes", avatar.eyes());
+            if (avatar.isEmpty()) {
+                avatar = null;
+            }
+        }
         if (!this.users.updateProfile(
-                userId, new ProfileChange(name, country, change.pronounSet()))) {
+                userId, new ProfileChange(name, country, change.pronounSet(), avatar))) {
             throw notFound();
         }
         return get(userId);
@@ -87,7 +99,8 @@ public class StudentProfiles {
                 user.pronounSet(),
                 user.emailVerifiedAt() != null,
                 emailConfirmationOverdue(user, this.clock.instant()),
-                user.pendingEmail());
+                user.pendingEmail(),
+                user.avatar());
     }
 
     /**
@@ -98,6 +111,16 @@ public class StudentProfiles {
         return user.emailVerifiedAt() == null
                 && user.createdAt() != null
                 && !user.createdAt().plus(EMAIL_CONFIRMATION_GRACE).isAfter(now);
+    }
+
+    private static void checkAvatar(String field, String value) {
+        if (!StudentAvatar.validValue(value)) {
+            throw RegisterStudent.invalid(
+                    "avatar." + field,
+                    "Use palavras em minúsculas separadas por um espaço, até "
+                            + StudentAvatar.MAX_LENGTH
+                            + " caracteres.");
+        }
     }
 
     private static String blankToNull(String value) {
