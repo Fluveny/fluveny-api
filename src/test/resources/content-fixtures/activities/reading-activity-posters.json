@@ -1,0 +1,22 @@
+{
+  "activityKey": "s4-posters",
+  "type": "reading",
+  "title": "Who is on the board?",
+  "posters": [
+    {
+      "posterKey": "poster-ana",
+      "name": "Ana",
+      "text": "She is a student. She is from {country}.",
+      "mediaKey": "test-person",
+      "alt": "A smiling woman with curly hair.",
+      "attribution": "Photo: Jane Doe, CC BY 4.0"
+    },
+    {
+      "posterKey": "poster-ben",
+      "name": "Ben",
+      "text": "He is a teacher.",
+      "mediaKey": "test-person",
+      "alt": "A tall man with glasses."
+    }
+  ]
+}

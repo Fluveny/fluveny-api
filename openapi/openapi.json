@@ -13,6 +13,7 @@
             "gaps" : "#/components/schemas/GapsActivity",
             "grammar" : "#/components/schemas/GrammarActivity",
             "match" : "#/components/schemas/MatchActivity",
+            "reading" : "#/components/schemas/ReadingActivity",
             "speech" : "#/components/schemas/SpeechActivity"
           },
           "propertyName" : "type"
@@ -37,6 +38,8 @@
           "$ref" : "#/components/schemas/GrammarActivity"
         }, {
           "$ref" : "#/components/schemas/AvatarActivity"
+        }, {
+          "$ref" : "#/components/schemas/ReadingActivity"
         } ],
         "properties" : {
           "type" : {
@@ -57,6 +60,7 @@
             "gaps" : "#/components/schemas/GapsActivityStudentView",
             "grammar" : "#/components/schemas/GrammarActivityStudentView",
             "match" : "#/components/schemas/MatchActivityStudentView",
+            "reading" : "#/components/schemas/ReadingActivityStudentView",
             "speech" : "#/components/schemas/SpeechActivityStudentView"
           },
           "propertyName" : "type"
@@ -81,6 +85,8 @@
           "$ref" : "#/components/schemas/GrammarActivityStudentView"
         }, {
           "$ref" : "#/components/schemas/AvatarActivityStudentView"
+        }, {
+          "$ref" : "#/components/schemas/ReadingActivityStudentView"
         } ],
         "properties" : {
           "type" : {
@@ -1677,6 +1683,150 @@
         "required" : [ "he", "she", "they" ],
         "type" : "object"
       },
+      "ReadingActivity" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "entries" : {
+            "description" : "Forma dicionário: os verbetes.",
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingEntry"
+            },
+            "maxItems" : 12,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "paragraphs" : {
+            "description" : "Forma texto corrido: os parágrafos, na ordem.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "maxItems" : 12,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "posters" : {
+            "description" : "Forma cartazes: um cartaz por vez.",
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingPoster"
+            },
+            "maxItems" : 8,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "signature" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "A assinatura do texto corrido (o App mostra \"— \" + assinatura). Só com paragraphs."
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "reading" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "activityKey", "title", "type" ],
+        "type" : "object"
+      },
+      "ReadingActivityStudentView" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "entries" : {
+            "description" : "Forma dicionário: os verbetes.",
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingEntry"
+            },
+            "maxItems" : 12,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "paragraphs" : {
+            "description" : "Forma texto corrido: os parágrafos, na ordem.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "maxItems" : 12,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "posters" : {
+            "description" : "Forma cartazes: um cartaz por vez.",
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingPoster"
+            },
+            "maxItems" : 8,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "signature" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "A assinatura do texto corrido (o App mostra \"— \" + assinatura). Só com paragraphs."
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "reading" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "activityKey", "title", "type" ],
+        "type" : "object"
+      },
+      "ReadingEntry" : {
+        "properties" : {
+          "entryKey" : {
+            "type" : "string"
+          },
+          "examples" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "maxItems" : 4,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "meaning" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "term" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "entryKey", "examples", "meaning", "term" ],
+        "type" : "object"
+      },
+      "ReadingPoster" : {
+        "properties" : {
+          "alt" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "Texto alternativo da imagem, em inglês (UX-DR140)."
+          },
+          "attribution" : {
+            "description" : "A atribuição da imagem (autor e licença CC), em texto simples, exibida sob ela.",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "posterKey" : {
+            "type" : "string"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "alt", "mediaKey", "name", "posterKey", "text" ],
+        "type" : "object"
+      },
       "RequestEmailChange" : {
         "additionalProperties" : false,
         "properties" : {
@@ -2953,7 +3103,7 @@
     },
     "/api/v1/students/me/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentCompletion",
         "requestBody" : {
           "content" : {
@@ -3312,7 +3462,7 @@
     },
     "/api/v1/visitor/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar e avatar, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED.",
+        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar e reading, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED.",
         "operationId" : "completeVisitorActivity",
         "requestBody" : {
           "content" : {

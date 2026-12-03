@@ -10,6 +10,7 @@ import com.fluveny.fluveny_backend.content.activity.FreeActivity;
 import com.fluveny.fluveny_backend.content.activity.GapsActivity;
 import com.fluveny.fluveny_backend.content.activity.GrammarActivity;
 import com.fluveny.fluveny_backend.content.activity.MatchActivity;
+import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.networknt.schema.Error;
 import java.io.IOException;
@@ -61,9 +62,9 @@ public final class ContentValidator {
 
     /**
      * Chaves únicas dentro da própria lista (a da opção, a das Expressões Úteis, a da fala, a do
-     * bloco de cartões, a da resposta do Associar, a da palavra do banco das Lacunas e as das três
-     * abas do Grammar Time). O {@code itemKey}, inclusive o do cartão, já é único na Unidade
-     * inteira.
+     * bloco de cartões, a da resposta do Associar, a da palavra do banco das Lacunas, as das três
+     * abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code itemKey}, inclusive o
+     * do cartão, já é único na Unidade inteira.
      */
     private static final Set<String> LIST_SCOPED_KEYS =
             Set.of(
@@ -75,7 +76,9 @@ public final class ContentValidator {
                     "wordKey",
                     "sentenceKey",
                     "ruleKey",
-                    "exampleKey");
+                    "exampleKey",
+                    "posterKey",
+                    "entryKey");
 
     /** Chaves únicas na Unidade inteira (AD-5), cada uma no próprio espaço. */
     private static final Set<String> UNIT_SCOPED_KEYS = Set.of("activityKey", "itemKey");
@@ -98,9 +101,10 @@ public final class ContentValidator {
                     ContentValidator::checkFreeAnswer);
 
     /**
-     * Os Tipos expositivos (histórias 1.13, 1.14, 1.19 e 3.2): sem Answer, sem regra de resposta
-     * aceita e sem Tentativa; a conclusão é por {@code completions}. Ficam fora da exigência de
-     * {@link #ACCEPTED_ANSWER_RULES}, e o {@code ActivityFidelityTest} dispensa o Answer deles.
+     * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2 e 3.3): sem Answer, sem regra de
+     * resposta aceita e sem Tentativa; a conclusão é por {@code completions}. Ficam fora da
+     * exigência de {@link #ACCEPTED_ANSWER_RULES}, e o {@code ActivityFidelityTest} dispensa o
+     * Answer deles.
      */
     public static final Set<String> EXPOSITORY_TYPES =
             Set.of(
@@ -108,7 +112,8 @@ public final class ContentValidator {
                     CardsActivity.TYPE,
                     ExpressionActivity.TYPE,
                     GrammarActivity.TYPE,
-                    AvatarActivity.TYPE);
+                    AvatarActivity.TYPE,
+                    ReadingActivity.TYPE);
 
     /** Regras de um Tipo que o JSON Schema não expressa, além da resposta aceita. */
     private static final Map<String, ActivityRule> TYPE_RULES =
@@ -128,11 +133,20 @@ public final class ContentValidator {
                     GrammarActivity.TYPE,
                     ContentValidator::checkGrammarHighlight,
                     AvatarActivity.TYPE,
-                    ContentValidator::checkAvatarShape);
+                    ContentValidator::checkAvatarShape,
+                    ReadingActivity.TYPE,
+                    ContentValidator::checkReadingShape);
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
-            Map.of(ChoiceActivity.TYPE, ContentValidator::checkChoiceMedia);
+            Map.of(
+                    ChoiceActivity.TYPE,
+                    ContentValidator::checkChoiceMedia,
+                    ReadingActivity.TYPE,
+                    ContentValidator::checkReadingMedia);
+
+    /** As três formas da Leitura, na ordem do schema (história 3.3). */
+    private static final List<String> READING_SHAPES = List.of("paragraphs", "posters", "entries");
 
     /** As opções do V/F, nessa ordem (história 3.1). */
     private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
@@ -899,6 +913,75 @@ public final class ContentValidator {
                             "A mídia da opção da Escolha precisa ser kind image e source bundled.");
                 }
             }
+        }
+    }
+
+    /**
+     * Mídia do cartaz da Leitura (história 3.3): o {@code mediaKey} aponta para uma imagem que vem
+     * no App ({@code kind: image}, {@code source: bundled}). {@code mediaKey} fora do manifesto já
+     * é {@code MEDIA_NOT_FOUND}.
+     */
+    private static void checkReadingMedia(
+            JsonNode activity,
+            String pointer,
+            String file,
+            Map<String, JsonNode> media,
+            Report report) {
+        JsonNode posters = activity.path("posters");
+        if (!posters.isArray()) {
+            // posters ausente (outra forma) ou fora do formato, que já é erro de schema.
+            return;
+        }
+        for (int i = 0; i < posters.size(); i++) {
+            JsonNode mediaKey = posters.get(i).path("mediaKey");
+            if (!mediaKey.isString()) {
+                continue;
+            }
+            JsonNode entry = media.get(mediaKey.asString());
+            if (entry == null) {
+                continue;
+            }
+            if (!"image".equals(entry.path("kind").asString(null))
+                    || !"bundled".equals(entry.path("source").asString(null))) {
+                report.add(
+                        file,
+                        pointer + "/posters/" + i + "/mediaKey",
+                        mediaKey.asString(),
+                        ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
+                        "A mídia do cartaz da Leitura precisa ser kind image e source bundled.");
+            }
+        }
+    }
+
+    /**
+     * Forma da Leitura (história 3.3): exatamente uma das listas {@code paragraphs}, {@code
+     * posters} e {@code entries}, e {@code signature} só com {@code paragraphs} ({@code
+     * READING_SHAPE_MISMATCH}). Lista fora do formato já é erro de schema, mas conta como forma
+     * presente.
+     */
+    private static void checkReadingShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        String activityKey = activity.path("activityKey").asString(null);
+        List<String> present = READING_SHAPES.stream().filter(activity::has).toList();
+        if (present.size() != 1) {
+            report.add(
+                    file,
+                    pointer,
+                    activityKey,
+                    ContentRule.READING_SHAPE_MISMATCH,
+                    present.isEmpty()
+                            ? "A Leitura precisa de uma das formas paragraphs, posters ou entries."
+                            : "A Leitura precisa ter exatamente uma forma, mas traz "
+                                    + String.join(", ", present)
+                                    + ".");
+        }
+        if (activity.has("signature") && !activity.has("paragraphs")) {
+            report.add(
+                    file,
+                    pointer + "/signature",
+                    activityKey,
+                    ContentRule.READING_SHAPE_MISMATCH,
+                    "A signature da Leitura só vale com paragraphs.");
         }
     }
 

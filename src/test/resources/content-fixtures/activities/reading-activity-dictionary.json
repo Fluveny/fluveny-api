@@ -1,0 +1,19 @@
+{
+  "activityKey": "s4-jobs",
+  "type": "reading",
+  "title": "Jobs",
+  "entries": [
+    {
+      "entryKey": "engineer",
+      "term": "Engineer",
+      "meaning": "A person who designs machines, roads or buildings.",
+      "examples": ["Alex wants to be an **engineer**.", "My sister is an engineer."]
+    },
+    {
+      "entryKey": "teacher",
+      "term": "Teacher",
+      "meaning": "A person who teaches at a school or college.",
+      "examples": ["{name} is a teacher."]
+    }
+  ]
+}

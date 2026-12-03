@@ -1,0 +1,14 @@
+{
+  "activityKey": "s2-diary",
+  "type": "reading",
+  "title": "Alex's Diary",
+  "paragraphs": [
+    "Dear Diary, today was my first day in college.",
+    {
+      "he": "I met my roommate, {name}. He is from {country}.",
+      "she": "I met my roommate, {name}. She is from {country}.",
+      "they": "I met my roommate, {name}. They are from {country}. [[Nice to meet you|nice-to-meet-you]]!"
+    }
+  ],
+  "signature": "Alex"
+}

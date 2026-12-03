@@ -77,6 +77,12 @@ public enum ContentRule {
     AVATAR_PLACEHOLDER_MISMATCH,
 
     /**
+     * Leitura (história 3.3) fora da forma: nenhuma ou mais de uma das listas {@code paragraphs},
+     * {@code posters} e {@code entries}, ou {@code signature} sem {@code paragraphs}.
+     */
+    READING_SHAPE_MISMATCH,
+
+    /**
      * Frase-alvo ou alternativa da Fala sem nenhuma palavra fora dos placeholders (história 1.15):
      * os placeholders não contam no critério, então a frase não teria o que conferir. Com variantes
      * de pronome, vale para cada uma.
@@ -98,8 +104,9 @@ public enum ContentRule {
     MISSING_ALT,
 
     /**
-     * Mídia de opção da Escolha que não é imagem que vem no App ({@code kind} diferente de {@code
-     * image} ou {@code source} diferente de {@code bundled}, história 3.1).
+     * Mídia de opção da Escolha (história 3.1) ou de cartaz da Leitura (história 3.3) que não é
+     * imagem que vem no App ({@code kind} diferente de {@code image} ou {@code source} diferente de
+     * {@code bundled}).
      */
     MEDIA_NOT_BUNDLED_IMAGE,
 
