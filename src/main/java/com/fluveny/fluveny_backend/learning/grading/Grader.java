@@ -3,6 +3,9 @@ package com.fluveny.fluveny_backend.learning.grading;
 import com.fluveny.fluveny_backend.content.activity.Activity;
 import com.fluveny.fluveny_backend.content.activity.Answer;
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
+import com.fluveny.fluveny_backend.content.activity.BuildActivity;
+import com.fluveny.fluveny_backend.content.activity.BuildAnswer;
+import com.fluveny.fluveny_backend.content.activity.BuildBlock;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceAnswer;
@@ -29,6 +32,7 @@ import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechAnswer;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.content.render.ContentRenderer;
+import com.fluveny.fluveny_backend.content.render.PronounSet;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,13 +59,15 @@ public final class Grader {
      * Corrige a resposta contra a Atividade completa.
      *
      * @param studentVars as Variáveis do Aluno; a Escolha e o Associar não usam, e a Fala, as
-     *     Lacunas e o Extra Help só usam o pronome para escolher a variante do {@code expected}
+     *     Lacunas, o Extra Help e o Build a Sentence só usam o pronome para escolher a variante do
+     *     {@code expected}
      * @throws ApiException {@code 400 INVALID_ANSWER} se a resposta é de outro Tipo, não cobre
      *     todos os itens, repete item ou usa chave que não existe, se o Associar liga duas falas à
      *     mesma resposta, se a transcrição da Fala está em branco ou passa de 500 caracteres, se o
      *     valor de uma lacuna (das Lacunas ou do Extra Help da Resposta Livre) está em branco ou
-     *     passa de 100 caracteres, ou se a Atividade é de Tipo expositivo (Diálogo, Cartões de
-     *     expressões, Expressão Útil destacada, Grammar Time, Avatar, Leitura, Swipe)
+     *     passa de 100 caracteres, se o Build a Sentence não tem blocos, repete um bloco ou usa um
+     *     que não existe, ou se a Atividade é de Tipo expositivo (Diálogo, Cartões de expressões,
+     *     Expressão Útil destacada, Grammar Time, Avatar, Leitura, Swipe)
      */
     public static GradeResult grade(Activity activity, Answer answer, StudentVars studentVars) {
         Objects.requireNonNull(activity, "activity");
@@ -101,6 +107,7 @@ public final class Grader {
             case GapsActivity gaps -> gaps(gaps, (GapsAnswer) answer, studentVars);
             // História 1.18: só o Extra Help é corrigido; a Resposta Livre nunca vem ao servidor.
             case FreeActivity free -> free(free, (FreeAnswer) answer, studentVars);
+            case BuildActivity build -> build(build, (BuildAnswer) answer, studentVars);
         };
     }
 
@@ -342,6 +349,111 @@ public final class Grader {
                 results,
                 (int) Math.round((long) xp * pct / 100.0),
                 new GapsAnswer(GapsActivity.TYPE, expected));
+    }
+
+    /**
+     * Build a Sentence (história 3.5, FR-20): tudo ou nada, um Item com a {@code activityKey} como
+     * {@code itemKey} (como a Fala) e a justificativa da Atividade. Certo quando o texto dos
+     * blocos, juntos por espaço, bate com uma forma aceita, em alguma variante de pronome, pela
+     * normalização das Lacunas ({@link SpeechMatcher#wordsKeepingPlaceholders}); blocos de texto
+     * igual são intercambiáveis. O {@code expected} é uma montagem da primeira forma aceita, na
+     * variante do pronome do aluno.
+     */
+    private static GradeResult build(BuildActivity activity, BuildAnswer answer, StudentVars vars) {
+        Map<String, BuildBlock> blocks = new HashMap<>();
+        activity.blocks().forEach(block -> blocks.put(block.blockKey(), block));
+        if (answer.blocks().isEmpty()) {
+            throw invalid("A resposta não tem blocos.");
+        }
+        Set<String> seen = new HashSet<>();
+        List<BuildBlock> given = new ArrayList<>();
+        for (String blockKey : answer.blocks()) {
+            BuildBlock block = (blockKey == null) ? null : blocks.get(blockKey);
+            if (block == null) {
+                throw invalid("A resposta tem um bloco que não existe na Atividade.");
+            }
+            if (!seen.add(blockKey)) {
+                throw invalid("A resposta repete um bloco.");
+            }
+            given.add(block);
+        }
+        List<List<String>> forms = new ArrayList<>();
+        activity.accepted()
+                .forEach(accepted -> {
+                    List<String> texts = new ArrayList<>();
+                    addForms(texts, accepted);
+                    texts.forEach(text -> forms.add(SpeechMatcher.wordsKeepingPlaceholders(text)));
+                });
+        boolean right = false;
+        for (PronounSet pronoun : PronounSet.values()) {
+            StringBuilder sentence = new StringBuilder();
+            for (BuildBlock block : given) {
+                sentence.append(ContentRenderer.render(block.text(), Map.of(), pronoun))
+                        .append(' ');
+            }
+            List<String> words = SpeechMatcher.wordsKeepingPlaceholders(sentence.toString());
+            right |= !words.isEmpty() && forms.contains(words);
+        }
+        return new GradeResult(
+                Outcome.GRADED,
+                right ? 100 : 0,
+                List.of(
+                        new GradeResult.Item(
+                                activity.activityKey(), right, activity.justification())),
+                right ? activity.xp() : 0,
+                new BuildAnswer(BuildActivity.TYPE, expectedBlocks(activity, vars)));
+    }
+
+    /**
+     * Uma montagem da primeira forma aceita com os blocos, na variante do pronome do aluno (busca
+     * em profundidade; são até 12 blocos). Se ela não se monta (o {@code ContentValidator} recusa
+     * esse conteúdo), tenta as outras formas e, por fim, devolve a lista vazia.
+     */
+    private static List<String> expectedBlocks(BuildActivity activity, StudentVars vars) {
+        List<List<String>> words = new ArrayList<>();
+        activity.blocks()
+                .forEach(block ->
+                        words.add(
+                                SpeechMatcher.wordsKeepingPlaceholders(
+                                        ContentRenderer.render(
+                                                block.text(), Map.of(), vars.pronounSet()))));
+        for (ContentText accepted : activity.accepted()) {
+            List<String> target =
+                    SpeechMatcher.wordsKeepingPlaceholders(
+                            ContentRenderer.render(accepted, Map.of(), vars.pronounSet()));
+            List<Integer> path = new ArrayList<>();
+            if (!target.isEmpty() && assemble(target, 0, words, new boolean[words.size()], path)) {
+                return path.stream().map(i -> activity.blocks().get(i).blockKey()).toList();
+            }
+        }
+        return List.of();
+    }
+
+    private static boolean assemble(
+            List<String> target,
+            int position,
+            List<List<String>> blocks,
+            boolean[] used,
+            List<Integer> path) {
+        if (position == target.size()) {
+            return true;
+        }
+        for (int b = 0; b < blocks.size(); b++) {
+            List<String> words = blocks.get(b);
+            if (!used[b]
+                    && !words.isEmpty()
+                    && position + words.size() <= target.size()
+                    && target.subList(position, position + words.size()).equals(words)) {
+                used[b] = true;
+                path.add(b);
+                if (assemble(target, position + words.size(), blocks, used, path)) {
+                    return true;
+                }
+                path.removeLast();
+                used[b] = false;
+            }
+        }
+        return false;
     }
 
     /** O texto, ou cada variante de pronome dele: o Visitante não manda pronome. */

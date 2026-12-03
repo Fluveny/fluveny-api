@@ -27,7 +27,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
             GrammarActivityStudentView.class,
             AvatarActivityStudentView.class,
             ReadingActivityStudentView.class,
-            SwipeActivityStudentView.class
+            SwipeActivityStudentView.class,
+            BuildActivityStudentView.class
         },
         discriminatorProperty = "type",
         discriminatorMapping = {
@@ -66,7 +67,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
                     schema = ReadingActivityStudentView.class),
             @DiscriminatorMapping(
                     value = SwipeActivity.TYPE,
-                    schema = SwipeActivityStudentView.class)
+                    schema = SwipeActivityStudentView.class),
+            @DiscriminatorMapping(
+                    value = BuildActivity.TYPE,
+                    schema = BuildActivityStudentView.class)
         })
 public sealed interface ActivityStudentView
         permits ChoiceActivityStudentView,
@@ -80,7 +84,8 @@ public sealed interface ActivityStudentView
                 GrammarActivityStudentView,
                 AvatarActivityStudentView,
                 ReadingActivityStudentView,
-                SwipeActivityStudentView {
+                SwipeActivityStudentView,
+                BuildActivityStudentView {
 
     String type();
 

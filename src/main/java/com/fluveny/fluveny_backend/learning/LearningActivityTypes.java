@@ -1,6 +1,7 @@
 package com.fluveny.fluveny_backend.learning;
 
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
+import com.fluveny.fluveny_backend.content.activity.BuildActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.DialogueActivity;
@@ -44,12 +45,12 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_2_0 = "0.2.0";
 
     /**
-     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.4).
+     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.5).
      * Os expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time,
-     * Avatar, Leitura, Swipe) só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem
-     * Tentativa; a Fala pode ser pulada ("Não posso falar agora"); a Resposta Livre só é vista
-     * (ENVIAR, sem mandar o texto), e o Extra Help dela é Tentativa. Tipo fora do mapa não aceita
-     * nenhuma.
+     * Avatar, Leitura, Swipe) só são vistos; a Escolha, o Associar, as Lacunas e o Build a Sentence
+     * não se concluem sem Tentativa; a Fala pode ser pulada ("Não posso falar agora"); a Resposta
+     * Livre só é vista (ENVIAR, sem mandar o texto), e o Extra Help dela é Tentativa. Tipo fora do
+     * mapa não aceita nenhuma.
      */
     private static final Map<String, Set<Outcome>> COMPLETIONS =
             Map.ofEntries(
@@ -64,7 +65,8 @@ public class LearningActivityTypes implements ActivityTypeSource {
                     Map.entry(GrammarActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(AvatarActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(ReadingActivity.TYPE, Set.of(Outcome.VIEWED)),
-                    Map.entry(SwipeActivity.TYPE, Set.of(Outcome.VIEWED)));
+                    Map.entry(SwipeActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(BuildActivity.TYPE, Set.of()));
 
     @Override
     public List<ActivityTypeSupport> activityTypes() {
@@ -90,7 +92,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 // História 3.3: a Leitura, sem a tag do App que a renderiza.
                 new ActivityTypeSupport(ReadingActivity.TYPE, null),
                 // História 3.4: o Swipe, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(SwipeActivity.TYPE, null));
+                new ActivityTypeSupport(SwipeActivity.TYPE, null),
+                // História 3.5: o Build a Sentence, sem a tag do App que o renderiza.
+                new ActivityTypeSupport(BuildActivity.TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */
