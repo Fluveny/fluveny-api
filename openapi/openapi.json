@@ -298,6 +298,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseSurveyStatus" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SurveyStatus"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseUnitStudentView" : {
         "properties" : {
           "data" : {
@@ -2818,6 +2830,45 @@
         "required" : [ "completedAt", "skippedCount", "studyTimeMs", "unitKey", "versionId", "xpAwarded" ],
         "type" : "object"
       },
+      "SurveyAnswer" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "comment" : {
+            "description" : "Texto puro, opcional. Os espaços das pontas saem; vazio vale como ausente. Nunca vai para os eventos.",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "confidence" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "overall" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "confidence", "overall" ],
+        "type" : "object"
+      },
+      "SurveyStatus" : {
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "answeredAt" : {
+            "description" : "Quando a resposta foi gravada. Ausente sem resposta.",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "answered" ],
+        "type" : "object"
+      },
       "SwipeActivity" : {
         "properties" : {
           "activityKey" : {
@@ -3799,6 +3850,52 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/students/me/survey" : {
+      "get" : {
+        "description" : "Se o Aluno já respondeu a pesquisa de satisfação: {answered: false} ou {answered: true, answeredAt}. O App oferece a pesquisa só depois de concluir a Unidade e enquanto answered for false. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMySurvey",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSurveyStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      },
+      "post" : {
+        "description" : "Grava a resposta da pesquisa: confidence e overall de 1 a 5 e comment opcional (texto puro, até 1000 caracteres; os espaços das pontas saem e vazio vale como ausente). Responde 201 com {answered: true, answeredAt}. Publica o SURVEY_ANSWERED só com as duas notas, na mesma transação: uma falha responde 500 sem gravar nada, e o App pode repetir. Uma resposta por Aluno: a segunda (inclusive simultânea) dá 409 SURVEY_ALREADY_ANSWERED, sem gravar nem publicar: a resposta já está gravada, e o App trata como sucesso (por exemplo, ao repetir depois de perder o 201). Nota fora de 1 a 5 ou ausente, comentário longo demais ou campo desconhecido: 400 VALIDATION_FAILED. Não confere a conclusão da Unidade. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED.",
+        "operationId" : "answerMySurvey",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SurveyAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSurveyStatus"
+                }
+              }
+            },
+            "description" : "Created"
           }
         },
         "tags" : [ "students" ]

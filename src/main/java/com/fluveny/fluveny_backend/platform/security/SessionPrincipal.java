@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.platform.security;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -12,12 +13,19 @@ import org.springframework.security.core.context.SecurityContextHolder;
  *
  * @param userId o id do usuário
  * @param role o papel do usuário
+ * @param metricsId o identificador de {@code events} da conta, para os eventos que a rota publica
+ *     (história 3.10); nulo na equipe
  */
-public record SessionPrincipal(String userId, Role role) {
+public record SessionPrincipal(String userId, Role role, UUID metricsId) {
 
     public SessionPrincipal {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(role, "role");
+    }
+
+    /** Um usuário sem {@code metricsId} (a equipe). */
+    public SessionPrincipal(String userId, Role role) {
+        this(userId, role, null);
     }
 
     /**
