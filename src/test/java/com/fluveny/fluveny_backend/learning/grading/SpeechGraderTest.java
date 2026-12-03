@@ -34,6 +34,9 @@ class SpeechGraderTest {
                 ContentText.plain("Se apresente para o Alex."),
                 target,
                 alternatives,
+                null,
+                null,
+                null,
                 10);
     }
 

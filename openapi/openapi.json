@@ -2067,12 +2067,36 @@
             "minItems" : 1,
             "type" : "array"
           },
+          "expressions" : {
+            "description" : "O painel de expressões de apoio.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "maxItems" : 6,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "listener" : {
+            "description" : "Quem ouve a Fala (ex. receptionist); ausente, Alex ouve.",
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "personalized" : {
+            "description" : "As frases montadas com as escolhas do aluno; vale a primeira que se aplica.",
+            "items" : {
+              "$ref" : "#/components/schemas/SpeechPersonalized"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
+          },
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
           },
           "target" : {
             "$ref" : "#/components/schemas/ContentText",
-            "description" : "A frase-alvo, exibida ao aluno."
+            "description" : "A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno."
           },
           "title" : {
             "$ref" : "#/components/schemas/ContentText"
@@ -2094,12 +2118,36 @@
           "activityKey" : {
             "type" : "string"
           },
+          "expressions" : {
+            "description" : "O painel de expressões de apoio.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "maxItems" : 6,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "listener" : {
+            "description" : "Quem ouve a Fala (ex. receptionist); ausente, Alex ouve.",
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "personalized" : {
+            "description" : "As frases montadas com as escolhas do aluno; vale a primeira que se aplica.",
+            "items" : {
+              "$ref" : "#/components/schemas/SpeechPersonalized"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
+          },
           "prompt" : {
             "$ref" : "#/components/schemas/ContentText"
           },
           "target" : {
             "$ref" : "#/components/schemas/ContentText",
-            "description" : "A frase-alvo, exibida ao aluno."
+            "description" : "A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno."
           },
           "title" : {
             "$ref" : "#/components/schemas/ContentText"
@@ -2130,6 +2178,22 @@
           }
         },
         "required" : [ "transcript", "type" ],
+        "type" : "object"
+      },
+      "SpeechPersonalized" : {
+        "properties" : {
+          "target" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "A frase montada com as escolhas."
+          },
+          "whenLikes" : {
+            "description" : "Só se aplica quando o aluno marcou I LIKE neste item do Swipe.",
+            "maxLength" : 40,
+            "pattern" : "^[a-z][a-zA-Z0-9]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "target" ],
         "type" : "object"
       },
       "StageContent" : {

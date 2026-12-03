@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fluveny.fluveny_backend.account.AccountStatus;
+import com.fluveny.fluveny_backend.account.ProfileChange;
+import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.metrics.EventType;
 import com.fluveny.fluveny_backend.metrics.infrastructure.Event;
@@ -312,6 +314,50 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.resultPct").value(100))
                 .andExpect(jsonPath("$.data.expected.transcript").value("She is my friend."));
+    }
+
+    /**
+     * História 3.6: a Fala personalizada usa o avatar da conta. "my hair is black" erra ("curly"
+     * conta como palavra) e o "Ver resposta" mostra a frase personalizada crua; "my hair is curly"
+     * acerta, com o mesmo {@code expected}.
+     */
+    @Test
+    void thePersonalizedSpeechUsesTheAvatarOfTheAccount() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                new ProfileChange(null, null, null, new StudentAvatar(null, null, "curly", null)));
+        ObjectNode bundle = validBundle();
+        ObjectNode speech = (ObjectNode) bundle.at("/stages/0/activities/4");
+        assertThat(speech.get("activityKey").asString()).isEqualTo(SPEECH);
+        speech.putArray("personalized").addObject().put("target", "My hair is {avatar.hair}.");
+        this.versionId = publish(bundle);
+
+        ObjectNode wrong = speechAttempt("my hair is black");
+        send(ATTEMPTS, wrong)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(0))
+                .andExpect(jsonPath("$.data.expected").doesNotExist());
+        send(REVEAL, wrong)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.expected.transcript").value("My hair is {avatar.hair}."));
+
+        send(ATTEMPTS, speechAttempt("my hair is curly"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(100))
+                .andExpect(
+                        jsonPath("$.data.expected.transcript").value("My hair is {avatar.hair}."));
+    }
+
+    private ObjectNode speechAttempt(String transcript) {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("attemptId", UUID.randomUUID().toString());
+        body.put("versionId", this.versionId);
+        body.put("activityKey", SPEECH);
+        body.put("type", "speech");
+        body.putObject("answer").put("type", "speech").put("transcript", transcript);
+        body.put("studyTimeMs", 3000);
+        return body;
     }
 
     /** Todo pronome da conta tem o seu no renderer do conteúdo, pelo nome. */

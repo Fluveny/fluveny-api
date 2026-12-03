@@ -7,6 +7,7 @@ import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.BuildActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
+import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
@@ -20,7 +21,10 @@ import org.junit.jupiter.api.Test;
  */
 class LearningActivityTypesTest {
 
-    /** As entradas {@code choice:<variant>} (história 3.1) não são Tipos: ficam de fora. */
+    /**
+     * As entradas {@code choice:<variant>} (história 3.1) e {@code speech:personalized} (história
+     * 3.6) não são Tipos: ficam de fora.
+     */
     private static List<ActivityTypeSupport> types() {
         return new LearningActivityTypes()
                 .activityTypes().stream().filter(support -> !support.type().contains(":")).toList();
@@ -89,12 +93,12 @@ class LearningActivityTypesTest {
     }
 
     /**
-     * História 3.5: o Build a Sentence entra no fim, sem a tag do App, e não se conclui sem
+     * História 3.5: o Build a Sentence é o último Tipo, sem a tag do App, e não se conclui sem
      * Tentativa ({@code 409 COMPLETION_NOT_ALLOWED}).
      */
     @Test
     void theBuildComesLastWithoutAppVersionAndHasNoCompletion() {
-        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        List<ActivityTypeSupport> all = types();
         assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(BuildActivity.TYPE, null));
         for (Outcome outcome : Outcome.values()) {
             assertThat(LearningActivityTypes.allowsCompletion(BuildActivity.TYPE, outcome))
@@ -112,9 +116,24 @@ class LearningActivityTypesTest {
                 .filteredOn(support -> support.type().contains(":"))
                 .extracting(ActivityTypeSupport::type, ActivityTypeSupport::sinceAppVersion)
                 .containsExactly(
-                        tuple("choice:truefalse", "0.2.0"), tuple("choice:guesswho", "0.2.0"));
+                        tuple("choice:truefalse", "0.2.0"),
+                        tuple("choice:guesswho", "0.2.0"),
+                        tuple("speech:personalized", null));
         assertThat(ChoiceActivity.variantSupportType("qa")).isNull();
         assertThat(ChoiceActivity.variantSupportType("vocab")).isNull();
         assertThat(ChoiceActivity.variantSupportType(null)).isNull();
+    }
+
+    /**
+     * História 3.6: a Fala com {@code personalized}, {@code listener} ou {@code expressions} tem a
+     * entrada {@code speech:personalized}, no fim e sem a tag do App que a renderiza.
+     */
+    @Test
+    void thePersonalizedSpeechComesLastWithoutAppVersion() {
+        assertThat(new LearningActivityTypes().activityTypes().getLast())
+                .isEqualTo(new ActivityTypeSupport(SpeechActivity.PERSONALIZED_SUPPORT_TYPE, null));
+        assertThat(SpeechActivity.PERSONALIZED_SUPPORT_TYPE).isEqualTo("speech:personalized");
+        assertThat(SpeechActivity.PERSONALIZED_FIELDS)
+                .containsExactly("personalized", "listener", "expressions");
     }
 }

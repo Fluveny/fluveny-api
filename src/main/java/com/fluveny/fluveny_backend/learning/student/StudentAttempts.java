@@ -19,7 +19,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -302,14 +301,15 @@ class StudentAttempts {
     }
 
     /**
-     * As Variáveis do Aluno para o corretor: só o pronome da conta. O App troca nome e país pelos
-     * tokens antes de enviar, como no Visitante.
+     * As Variáveis do Aluno para o corretor: o pronome e as escolhas do Avatar e do Swipe da conta
+     * ({@code avatar.<campo>}, {@code likes.<item>}, história 3.6). O nome e o país ficam fora: o
+     * App os troca pelos tokens antes de enviar, como no Visitante.
      */
     private static StudentVars vars(StudentIdentity identity) {
         PronounSet pronounSet =
                 (identity.pronounSet() == null)
                         ? null
                         : PronounSet.valueOf(identity.pronounSet().name());
-        return new StudentVars(Map.of(), pronounSet);
+        return new StudentVars(identity.variables(), pronounSet);
     }
 }
