@@ -1,6 +1,7 @@
 package com.fluveny.fluveny_backend.content.publication;
 
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
+import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.validation.ContentError;
 import com.fluveny.fluveny_backend.content.validation.ContentValidator;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
@@ -168,7 +169,8 @@ public class PublishUnitVersion {
     /**
      * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
      * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
-     * (história 3.1).
+     * (história 3.1); a Fala com {@code personalized}, {@code listener} ou {@code expressions},
+     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo.
      */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = new HashMap<>();
@@ -201,6 +203,20 @@ public class PublishUnitVersion {
                                     activity.path("variant").asString(null));
                     if (variant != null) {
                         checkType(variant, since, min, file, at + "/variant", key, problems);
+                    }
+                }
+                if (SpeechActivity.TYPE.equals(type)) {
+                    for (String field : SpeechActivity.PERSONALIZED_FIELDS) {
+                        if (activity.has(field)) {
+                            checkType(
+                                    SpeechActivity.PERSONALIZED_SUPPORT_TYPE,
+                                    since,
+                                    min,
+                                    file,
+                                    at + "/" + field,
+                                    key,
+                                    problems);
+                        }
                     }
                 }
             }
@@ -242,12 +258,16 @@ public class PublishUnitVersion {
 
     /**
      * O detalhe da recusa: o Tipo, ou a variante da Escolha na entrada {@code choice:<variant>}
-     * (história 3.1), que não é Tipo.
+     * (história 3.1) ou da Fala em {@code speech:personalized} (história 3.6), que não é Tipo.
      */
     private static String message(String type, String version, String min) {
         int colon = type.indexOf(':');
         if (colon >= 0) {
-            String variant = "A variante " + type.substring(colon + 1) + " da Escolha";
+            String owner =
+                    SpeechActivity.TYPE.equals(type.substring(0, colon))
+                            ? " da Fala"
+                            : " da Escolha";
+            String variant = "A variante " + type.substring(colon + 1) + owner;
             return (version == null)
                     ? variant + " ainda não tem sinceAppVersion: nenhuma versão do App a renderiza."
                     : variant

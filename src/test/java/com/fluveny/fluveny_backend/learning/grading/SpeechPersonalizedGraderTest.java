@@ -138,7 +138,10 @@ class SpeechPersonalizedGraderTest {
                 .isEqualTo(expected("A coffee, please."));
     }
 
-    /** Uma entrada sem escolha nem whenLikes sempre se aplica, também ao Visitante. */
+    /**
+     * Uma entrada sem escolha nem whenLikes sempre se aplica, também ao Visitante. A publicação a
+     * recusa ({@code PERSONALIZED_WITHOUT_CHOICE}); o corretor só não quebra com ela.
+     */
     @Test
     void anEntryWithoutChoicesAlwaysApplies() {
         SpeechActivity activity = speech(FALLBACK, entry("Hello there."));

@@ -67,6 +67,18 @@ public record SpeechActivity(
     /** Slug do Tipo: o discriminador {@code type} do schema. */
     public static final String TYPE = "speech";
 
+    /**
+     * A entrada de {@code GET /api/v1/meta} que a publicação confere além de {@code speech} quando
+     * a Fala usa um campo da história 3.6 ({@link #PERSONALIZED_FIELDS}), no molde de {@code
+     * choice:<variant>} da 3.1: o App 0.1.0 não renderiza a frase personalizada, o ouvinte nem o
+     * painel de expressões.
+     */
+    public static final String PERSONALIZED_SUPPORT_TYPE = TYPE + ":personalized";
+
+    /** Os campos da história 3.6 que dependem de {@link #PERSONALIZED_SUPPORT_TYPE}. */
+    public static final List<String> PERSONALIZED_FIELDS =
+            List.of("personalized", "listener", "expressions");
+
     /** O formato do {@code listener}: substantivo em inglês, em minúsculas. */
     public static final String LISTENER_PATTERN = "^[a-z]+( [a-z]+)*$";
 

@@ -90,12 +90,21 @@ public enum ContentRule {
     MISSING_SPEECH_WORD,
 
     /**
-     * Frase-alvo da Fala com {@code {avatar.<campo>}} ou {@code {likes.<item>}} (história 3.6): o
-     * {@code target} é a frase de reserva de quem não tem a Variável (Visitante, Avatar ou Swipe
-     * pulado), e as frases com escolhas vão em {@code personalized}. Ponteiro em {@code /target}
-     * (ou na variante de pronome).
+     * Texto exibido da Fala sem reserva com {@code {avatar.<campo>}} ou {@code {likes.<item>}}
+     * (história 3.6): o {@code target} é a frase de reserva de quem não tem a Variável (Visitante,
+     * Avatar ou Swipe pulado), e o {@code title}, o {@code prompt} e cada item de {@code
+     * expressions} não têm reserva. As frases com escolhas vão em {@code personalized}. Ponteiro no
+     * texto (ou na variante de pronome); só conta placeholder da gramática.
      */
     CHOICE_PLACEHOLDER_IN_TARGET,
+
+    /**
+     * Frase personalizada da Fala (história 3.6) sem {@code whenLikes} e sem nenhum {@code
+     * {avatar.<campo>}} ou {@code {likes.<item>}} em alguma variante de pronome: ela sempre se
+     * aplicaria e esconderia o {@code target} de reserva. Ponteiro na variante do {@code target} da
+     * entrada.
+     */
+    PERSONALIZED_WITHOUT_CHOICE,
 
     /**
      * Build a Sentence (história 3.5) com forma aceita que não se monta com os blocos: em alguma
