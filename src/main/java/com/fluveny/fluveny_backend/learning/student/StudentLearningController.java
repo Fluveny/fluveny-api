@@ -118,8 +118,8 @@ class StudentLearningController {
             operationId = "submitStudentCompletion",
             description =
                     "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade:"
-                            + " os expositivos dialogue, cards, expression, grammar, avatar e free"
-                            + " com"
+                            + " os expositivos dialogue, cards, expression, grammar, avatar, reading"
+                            + " e free com"
                             + " VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409"
                             + " COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a"
                             + " modelAnswer. replay: true (opcional) marca o refazer, como em"

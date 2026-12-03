@@ -24,7 +24,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
             GapsActivity.class,
             FreeActivity.class,
             GrammarActivity.class,
-            AvatarActivity.class
+            AvatarActivity.class,
+            ReadingActivity.class
         },
         discriminatorProperty = "type",
         discriminatorMapping = {
@@ -39,7 +40,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
             @DiscriminatorMapping(value = GapsActivity.TYPE, schema = GapsActivity.class),
             @DiscriminatorMapping(value = FreeActivity.TYPE, schema = FreeActivity.class),
             @DiscriminatorMapping(value = GrammarActivity.TYPE, schema = GrammarActivity.class),
-            @DiscriminatorMapping(value = AvatarActivity.TYPE, schema = AvatarActivity.class)
+            @DiscriminatorMapping(value = AvatarActivity.TYPE, schema = AvatarActivity.class),
+            @DiscriminatorMapping(value = ReadingActivity.TYPE, schema = ReadingActivity.class)
         })
 public sealed interface Activity
         permits ChoiceActivity,
@@ -51,7 +53,8 @@ public sealed interface Activity
                 GapsActivity,
                 FreeActivity,
                 GrammarActivity,
-                AvatarActivity {
+                AvatarActivity,
+                ReadingActivity {
 
     String type();
 

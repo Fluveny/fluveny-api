@@ -456,6 +456,38 @@ class ContentPublicationIT {
         assertThat(versions()).isZero();
     }
 
+    /**
+     * História 3.3: a Leitura fica no source real do {@code learning} sem {@code sinceAppVersion}
+     * até a tag do App, então a publicação a recusa com o App mínimo.
+     */
+    @Test
+    void aReadingWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
+        try (var in =
+                ContentPublicationIT.class.getResourceAsStream(
+                        "/content-fixtures/activities/reading-activity-full.json")) {
+            activities.add(JsonMapper.builder().build().readTree(in));
+        }
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(
+                        jsonPath("$.errors[0].file")
+                                .value("units/unit-1/stages/s2-where-from.json"))
+                .andExpect(
+                        jsonPath("$.errors[0].pointer")
+                                .value("/activities/" + (activities.size() - 1) + "/type"))
+                .andExpect(jsonPath("$.errors[0].key").value("s2-diary"))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "O Tipo reading ainda não tem sinceAppVersion: nenhuma"
+                                                + " versão do App o renderiza."));
+        assertThat(versions()).isZero();
+    }
+
     @Test
     void theUnitKeyOfThePathMustMatchTheBundle() throws Exception {
         publish("/api/v1/admin/content/units/unit-9/versions", validBundle())

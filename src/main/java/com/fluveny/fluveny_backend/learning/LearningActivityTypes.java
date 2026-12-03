@@ -9,6 +9,7 @@ import com.fluveny.fluveny_backend.content.activity.FreeActivity;
 import com.fluveny.fluveny_backend.content.activity.GapsActivity;
 import com.fluveny.fluveny_backend.content.activity.GrammarActivity;
 import com.fluveny.fluveny_backend.content.activity.MatchActivity;
+import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
@@ -42,34 +43,26 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_2_0 = "0.2.0";
 
     /**
-     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19 e 3.2). Os
-     * expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time, Avatar)
-     * só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem Tentativa; a Fala pode
-     * ser pulada ("Não posso falar agora"); a Resposta Livre só é vista (ENVIAR, sem mandar o
-     * texto), e o Extra Help dela é Tentativa. Tipo fora do mapa não aceita nenhuma.
+     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 e 3.3).
+     * Os expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time,
+     * Avatar, Leitura) só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem
+     * Tentativa; a Fala pode ser pulada ("Não posso falar agora"); a Resposta Livre só é vista
+     * (ENVIAR, sem mandar o texto), e o Extra Help dela é Tentativa. Tipo fora do mapa não aceita
+     * nenhuma.
      */
     private static final Map<String, Set<Outcome>> COMPLETIONS =
-            Map.of(
-                    DialogueActivity.TYPE,
-                    Set.of(Outcome.VIEWED),
-                    CardsActivity.TYPE,
-                    Set.of(Outcome.VIEWED),
-                    ExpressionActivity.TYPE,
-                    Set.of(Outcome.VIEWED),
-                    ChoiceActivity.TYPE,
-                    Set.of(),
-                    SpeechActivity.TYPE,
-                    Set.of(Outcome.SKIPPED),
-                    MatchActivity.TYPE,
-                    Set.of(),
-                    GapsActivity.TYPE,
-                    Set.of(),
-                    FreeActivity.TYPE,
-                    Set.of(Outcome.VIEWED),
-                    GrammarActivity.TYPE,
-                    Set.of(Outcome.VIEWED),
-                    AvatarActivity.TYPE,
-                    Set.of(Outcome.VIEWED));
+            Map.ofEntries(
+                    Map.entry(DialogueActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(CardsActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(ExpressionActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(ChoiceActivity.TYPE, Set.of()),
+                    Map.entry(SpeechActivity.TYPE, Set.of(Outcome.SKIPPED)),
+                    Map.entry(MatchActivity.TYPE, Set.of()),
+                    Map.entry(GapsActivity.TYPE, Set.of()),
+                    Map.entry(FreeActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(GrammarActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(AvatarActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(ReadingActivity.TYPE, Set.of(Outcome.VIEWED)));
 
     @Override
     public List<ActivityTypeSupport> activityTypes() {
@@ -91,7 +84,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
                         ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO),
                         APP_0_2_0),
                 // História 3.2: o Avatar, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(AvatarActivity.TYPE, null));
+                new ActivityTypeSupport(AvatarActivity.TYPE, null),
+                // História 3.3: a Leitura, sem a tag do App que a renderiza.
+                new ActivityTypeSupport(ReadingActivity.TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */
