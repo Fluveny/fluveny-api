@@ -4,6 +4,7 @@
       "Activity" : {
         "discriminator" : {
           "mapping" : {
+            "avatar" : "#/components/schemas/AvatarActivity",
             "cards" : "#/components/schemas/CardsActivity",
             "choice" : "#/components/schemas/ChoiceActivity",
             "dialogue" : "#/components/schemas/DialogueActivity",
@@ -34,6 +35,8 @@
           "$ref" : "#/components/schemas/FreeActivity"
         }, {
           "$ref" : "#/components/schemas/GrammarActivity"
+        }, {
+          "$ref" : "#/components/schemas/AvatarActivity"
         } ],
         "properties" : {
           "type" : {
@@ -45,6 +48,7 @@
       "ActivityStudentView" : {
         "discriminator" : {
           "mapping" : {
+            "avatar" : "#/components/schemas/AvatarActivityStudentView",
             "cards" : "#/components/schemas/CardsActivityStudentView",
             "choice" : "#/components/schemas/ChoiceActivityStudentView",
             "dialogue" : "#/components/schemas/DialogueActivityStudentView",
@@ -75,6 +79,8 @@
           "$ref" : "#/components/schemas/FreeActivityStudentView"
         }, {
           "$ref" : "#/components/schemas/GrammarActivityStudentView"
+        }, {
+          "$ref" : "#/components/schemas/AvatarActivityStudentView"
         } ],
         "properties" : {
           "type" : {
@@ -365,6 +371,148 @@
           }
         },
         "required" : [ "items", "outcome", "resultPct", "xpAwarded" ],
+        "type" : "object"
+      },
+      "AvatarActivity" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "features" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AvatarFeature"
+            },
+            "maxItems" : 4,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "paragraph" : {
+            "$ref" : "#/components/schemas/AvatarParagraph"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "avatar" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "activityKey", "features", "paragraph", "title", "type" ],
+        "type" : "object"
+      },
+      "AvatarActivityStudentView" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "features" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AvatarFeature"
+            },
+            "maxItems" : 4,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "paragraph" : {
+            "$ref" : "#/components/schemas/AvatarParagraph"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "avatar" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "activityKey", "features", "paragraph", "title", "type" ],
+        "type" : "object"
+      },
+      "AvatarChoices" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "activityKey" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "eyes" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "hair" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "height" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "skinTone" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          },
+          "versionId" : {
+            "pattern" : "^sha256:[0-9a-f]{64}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "activityKey", "versionId" ],
+        "type" : "object"
+      },
+      "AvatarFeature" : {
+        "properties" : {
+          "field" : {
+            "enum" : [ "skinTone", "height", "hair", "eyes" ],
+            "type" : "string"
+          },
+          "label" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "options" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AvatarOption"
+            },
+            "maxItems" : 8,
+            "minItems" : 2,
+            "type" : "array"
+          },
+          "sentence" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "field", "label", "options", "sentence" ],
+        "type" : "object"
+      },
+      "AvatarOption" : {
+        "properties" : {
+          "value" : {
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "value" ],
+        "type" : "object"
+      },
+      "AvatarParagraph" : {
+        "properties" : {
+          "text" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "text", "title" ],
         "type" : "object"
       },
       "CardBlock" : {
@@ -1842,6 +1990,32 @@
         "required" : [ "activityKey", "answer", "attemptId", "studyTimeMs", "type", "versionId" ],
         "type" : "object"
       },
+      "StudentAvatar" : {
+        "description" : "As escolhas do Avatar (Variáveis {avatar.<campo>}): o value da opção escolhida, em inglês e minúsculas. Campo ausente ou nulo: sem escolha.",
+        "properties" : {
+          "eyes" : {
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : [ "string", "null" ]
+          },
+          "hair" : {
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : [ "string", "null" ]
+          },
+          "height" : {
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : [ "string", "null" ]
+          },
+          "skinTone" : {
+            "maxLength" : 30,
+            "pattern" : "^[a-z]+( [a-z]+)*$",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "StudentCompletion" : {
         "additionalProperties" : false,
         "properties" : {
@@ -2015,6 +2189,10 @@
       },
       "StudentProfile" : {
         "properties" : {
+          "avatar" : {
+            "$ref" : "#/components/schemas/StudentAvatar",
+            "description" : "As escolhas do Avatar (Variáveis {avatar.<campo>}), gravadas pelo PUT /students/me/avatar-choices. Ausente sem nenhuma escolha."
+          },
           "country" : {
             "description" : "O país informado no cadastro: o name em inglês de um país de countries.json. Nulo se o Aluno não informou.",
             "type" : [ "string", "null" ]
@@ -2695,7 +2873,7 @@
     },
     "/api/v1/students/me/attempts" : {
       "post" : {
-        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -2724,7 +2902,7 @@
     },
     "/api/v1/students/me/attempts/reveal" : {
       "post" : {
-        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "revealStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -2751,9 +2929,31 @@
         "tags" : [ "students" ]
       }
     },
+    "/api/v1/students/me/avatar-choices" : {
+      "put" : {
+        "description" : "Grava no perfil as escolhas do Aluno num Avatar, as mesmas que o GET /students/me devolve em avatar (merge por campo: o campo que o Avatar não tem fica como estava). Vêm todos os campos das features do Avatar daquela versão e nenhum outro, cada um com o value de uma opção da feature. Atividade inexistente, que não é Avatar, campo faltando, campo que o Avatar não tem, valor fora das opções ou campo desconhecido: 400 VALIDATION_FAILED, sem gravar nada. Não conclui a Atividade: a conclusão é VIEWED, pela rota completions. Responde 204 sem corpo. Conta no limite de escritas do Aluno. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "operationId" : "saveMyAvatarChoices",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AvatarChoices"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
     "/api/v1/students/me/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentCompletion",
         "requestBody" : {
           "content" : {
@@ -2823,7 +3023,7 @@
     },
     "/api/v1/students/me/dialogue-answers" : {
       "put" : {
-        "description" : "Grava no perfil o nome e o país que o Aluno respondeu num Diálogo, os mesmos que o GET /students/me devolve. Só vale o campo que o Diálogo daquela versão pergunta (fala com ask); Atividade inexistente, que não é Diálogo, sem a fala do campo, sem nenhum campo, país fora de countries.json ou campo desconhecido: 400 VALIDATION_FAILED, sem gravar nada. Responde 204 sem corpo. Conta no limite de escritas do Aluno. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Grava no perfil o nome e o país que o Aluno respondeu num Diálogo, os mesmos que o GET /students/me devolve. Só vale o campo que o Diálogo daquela versão pergunta (fala com ask); Atividade inexistente, que não é Diálogo, sem a fala do campo, sem nenhum campo, país fora de countries.json ou campo desconhecido: 400 VALIDATION_FAILED, sem gravar nada. Responde 204 sem corpo. Conta no limite de escritas do Aluno. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "saveMyDialogueAnswers",
         "requestBody" : {
           "content" : {
@@ -2879,7 +3079,7 @@
     },
     "/api/v1/students/me/events" : {
       "post" : {
-        "description" : "Grava um evento do Aluno, sem PII, com a hora do servidor e o metricsId da conta. ACTIVITY_STARTED a cada abertura de Atividade, com versionId e activityKey; Atividade inexistente dá 404. Campo desconhecido dá 400. Responde 202 sem corpo. Se a gravação do evento falhar, 500. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Grava um evento do Aluno, sem PII, com a hora do servidor e o metricsId da conta. ACTIVITY_STARTED a cada abertura de Atividade, com versionId e activityKey; Atividade inexistente dá 404. Campo desconhecido dá 400. Responde 202 sem corpo. Se a gravação do evento falhar, 500. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "recordStudentEvent",
         "requestBody" : {
           "content" : {
@@ -3112,7 +3312,7 @@
     },
     "/api/v1/visitor/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression e grammar, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED.",
+        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar e avatar, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED.",
         "operationId" : "completeVisitorActivity",
         "requestBody" : {
           "content" : {

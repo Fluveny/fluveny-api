@@ -93,7 +93,8 @@ final class MarkupChecker {
                                 ContentRule.UNKNOWN_PLACEHOLDER,
                                 "Placeholder fora da gramática: "
                                         + placeholder.group()
-                                        + ". Aceitos: {name}, {country}, {avatar.<campo>} e {likes.<item>}."));
+                                        + ". Aceitos: {name}, {country}, {avatar.<campo>} (skinTone, height, hair"
+                                        + " ou eyes) e {likes.<item>}."));
             }
         }
         rest = placeholder.replaceAll("");

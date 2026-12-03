@@ -3,7 +3,9 @@ package com.fluveny.fluveny_backend.learning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
+import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,11 +30,23 @@ class LearningActivityTypesTest {
     }
 
     @Test
-    void everyTypeIsRenderedSinceTheAppTagV010() {
+    void everyTypeOfEpic1IsRenderedSinceTheAppTagV010() {
         assertThat(types())
+                .filteredOn(support -> !AvatarActivity.TYPE.equals(support.type()))
                 .hasSize(9)
                 .extracting(ActivityTypeSupport::sinceAppVersion)
                 .containsOnly("0.1.0");
+    }
+
+    /** História 3.2: o Avatar entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    @Test
+    void theAvatarComesLastWithoutAppVersionAndIsOnlyViewed() {
+        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(AvatarActivity.TYPE, null));
+        assertThat(LearningActivityTypes.allowsCompletion(AvatarActivity.TYPE, Outcome.VIEWED))
+                .isTrue();
+        assertThat(LearningActivityTypes.allowsCompletion(AvatarActivity.TYPE, Outcome.SKIPPED))
+                .isFalse();
     }
 
     /**

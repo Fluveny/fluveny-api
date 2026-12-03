@@ -1,0 +1,39 @@
+{
+  "activityKey": "s2-avatar",
+  "type": "avatar",
+  "title": "Build your avatar",
+  "features": [
+    {
+      "field": "skinTone",
+      "label": "Skin tone · My skin is…",
+      "sentence": "My skin is {avatar.skinTone}.",
+      "options": [{ "value": "light" }, { "value": "light brown" }, { "value": "brown" }, { "value": "dark" }]
+    },
+    {
+      "field": "height",
+      "label": "Height · I am…",
+      "sentence": "I am {avatar.height}.",
+      "options": [{ "value": "short" }, { "value": "medium height" }, { "value": "tall" }]
+    },
+    {
+      "field": "hair",
+      "label": "Hair · My hair is…",
+      "sentence": "My hair is {avatar.hair}.",
+      "options": [{ "value": "short and black" }, { "value": "curly" }, { "value": "long and blond" }]
+    },
+    {
+      "field": "eyes",
+      "label": "Eyes · My eyes are…",
+      "sentence": {
+        "he": "His eyes are {avatar.eyes}.",
+        "she": "Her eyes are {avatar.eyes}.",
+        "they": "Their eyes are {avatar.eyes}."
+      },
+      "options": [{ "value": "brown" }, { "value": "blue" }, { "value": "green" }]
+    }
+  ],
+  "paragraph": {
+    "title": "Describe yourself",
+    "text": "My name is {name}. I am {avatar.height}. My skin is {avatar.skinTone}, my hair is {avatar.hair} and my eyes are {avatar.eyes}."
+  }
+}

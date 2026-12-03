@@ -41,7 +41,8 @@ class StudentLearningController {
             SESSION
                     + " Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403"
                     + " CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando"
-                    + " attempts, attempts/reveal, completions, events e dialogue-answers: 429 TOO_MANY_REQUESTS com"
+                    + " attempts, attempts/reveal, completions, events, dialogue-answers e"
+                    + " avatar-choices: 429 TOO_MANY_REQUESTS com"
                     + " Retry-After.";
 
     /** A sequência, nas três escritas de Progresso (história 2.5). */
@@ -62,17 +63,21 @@ class StudentLearningController {
 
     private final DialogueAnswers dialogueAnswers;
 
+    private final AvatarChoicesWriter avatarChoices;
+
     StudentLearningController(
             StudentAttempts attempts,
             StudentEvents events,
             StudentDashboards dashboards,
             StudentStageSummaries summaries,
-            DialogueAnswers dialogueAnswers) {
+            DialogueAnswers dialogueAnswers,
+            AvatarChoicesWriter avatarChoices) {
         this.attempts = attempts;
         this.events = events;
         this.dashboards = dashboards;
         this.summaries = summaries;
         this.dialogueAnswers = dialogueAnswers;
+        this.avatarChoices = avatarChoices;
     }
 
     @Operation(
@@ -113,7 +118,8 @@ class StudentLearningController {
             operationId = "submitStudentCompletion",
             description =
                     "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade:"
-                            + " os expositivos dialogue, cards, expression, grammar e free com"
+                            + " os expositivos dialogue, cards, expression, grammar, avatar e free"
+                            + " com"
                             + " VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409"
                             + " COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a"
                             + " modelAnswer. replay: true (opcional) marca o refazer, como em"
@@ -155,6 +161,25 @@ class StudentLearningController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void dialogueAnswers(@Valid @RequestBody DialogueAnswer answer) {
         this.dialogueAnswers.answer(userId(), answer);
+    }
+
+    @Operation(
+            operationId = "saveMyAvatarChoices",
+            description =
+                    "Grava no perfil as escolhas do Aluno num Avatar, as mesmas que o GET"
+                            + " /students/me devolve em avatar (merge por campo: o campo que o"
+                            + " Avatar não tem fica como estava). Vêm todos os campos das features"
+                            + " do Avatar daquela versão e nenhum outro, cada um com o value de uma"
+                            + " opção da feature. Atividade inexistente, que não é Avatar, campo"
+                            + " faltando, campo que o Avatar não tem, valor fora das opções ou"
+                            + " campo desconhecido: 400 VALIDATION_FAILED, sem gravar nada. Não"
+                            + " conclui a Atividade: a conclusão é VIEWED, pela rota completions."
+                            + " Responde 204 sem corpo. Conta no limite de escritas do Aluno."
+                            + WRITE)
+    @PutMapping("/avatar-choices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void avatarChoices(@Valid @RequestBody AvatarChoices choices) {
+        this.avatarChoices.choose(userId(), choices);
     }
 
     @Operation(

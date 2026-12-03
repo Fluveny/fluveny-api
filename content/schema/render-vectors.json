@@ -76,6 +76,22 @@
       "expected": "Your avatar has curly hair."
     },
     {
+      "name": "os quatro campos do avatar, com valores de mais de uma palavra",
+      "text": {
+        "he": "He has {avatar.skinTone} skin, he is {avatar.height}, his hair is {avatar.hair} and his eyes are {avatar.eyes}.",
+        "she": "She has {avatar.skinTone} skin, she is {avatar.height}, her hair is {avatar.hair} and her eyes are {avatar.eyes}.",
+        "they": "They have {avatar.skinTone} skin, they are {avatar.height}, their hair is {avatar.hair} and their eyes are {avatar.eyes}."
+      },
+      "vars": {
+        "avatar.skinTone": "light brown",
+        "avatar.height": "medium height",
+        "avatar.hair": "short and black",
+        "avatar.eyes": "green"
+      },
+      "pronoun": "she",
+      "expected": "She has light brown skin, she is medium height, her hair is short and black and her eyes are green."
+    },
+    {
       "name": "placeholder de likes",
       "text": "You like {likes.food}.",
       "vars": {

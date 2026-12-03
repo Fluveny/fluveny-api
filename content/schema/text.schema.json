@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/text.schema.json",
   "title": "Texto do conteúdo",
-  "description": "Uma string ou as variantes de pronome {he, she, they}, as três obrigatórias (AD-8). A formatação aceita é só **negrito** e [[texto|expressionKey]]. Os placeholders seguem a gramática de x-fluveny-placeholder: {name}, {country}, {avatar.<campo>} e {likes.<item>}. O ContentValidator confere a formatação e os placeholders.",
+  "description": "Uma string ou as variantes de pronome {he, she, they}, as três obrigatórias (AD-8). A formatação aceita é só **negrito** e [[texto|expressionKey]]. Os placeholders seguem a gramática de x-fluveny-placeholder: {name}, {country}, {avatar.<campo>} (campo: skinTone, height, hair ou eyes) e {likes.<item>}. O ContentValidator confere a formatação e os placeholders.",
   "x-fluveny-text": true,
-  "x-fluveny-placeholder": "^(name|country|avatar\\.[a-z][a-zA-Z0-9]*|likes\\.[a-z][a-zA-Z0-9]*)$",
+  "x-fluveny-placeholder": "^(name|country|avatar\\.(skinTone|height|hair|eyes)|likes\\.[a-z][a-zA-Z0-9]*)$",
   "oneOf": [
     {
       "type": "string",

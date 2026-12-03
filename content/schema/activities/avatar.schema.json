@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluveny.github.io/content-schema/v1/activities/avatar.schema.json",
+  "title": "Avatar",
+  "description": "Tipo Avatar por listas de vocabulário (FR-21, UX-DR87, história 3.2), expositivo: o aluno escolhe uma opção em cada feature (tom de pele, altura, cabelo, olhos), vê a frase de cada uma e, depois do DONE, o parágrafo. As escolhas viram as Variáveis do Aluno {avatar.<field>} (AD-8), gravadas pelo PUT /students/me/avatar-choices (Aluno) ou no aparelho (Visitante); o valor gravado é o value da opção. Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. field único na Atividade e value único na feature (DUPLICATE_KEY); a sentence de cada feature traz o próprio {avatar.<field>} e nenhum outro, em cada variante, e title, label e paragraph só usam {avatar.<field>} das features da Atividade (AVATAR_PLACEHOLDER_MISMATCH).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activityKey", "type", "title", "features", "paragraph"],
+  "properties": {
+    "activityKey": { "$ref": "../key.schema.json" },
+    "type": { "const": "avatar" },
+    "title": { "$ref": "../text.schema.json" },
+    "features": {
+      "description": "As linhas de chips, na ordem da tela: uma por Variável do avatar.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/feature" }
+    },
+    "paragraph": {
+      "description": "O cartão ouro depois do DONE (\"Describe yourself\").",
+      "$ref": "#/$defs/paragraph"
+    }
+  },
+  "$defs": {
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "label", "sentence", "options"],
+      "properties": {
+        "field": {
+          "description": "A Variável do Aluno que a escolha grava ({avatar.<field>}). Formato estável, lido pelas histórias 3.6 e 3.7.",
+          "enum": ["skinTone", "height", "hair", "eyes"]
+        },
+        "label": {
+          "description": "O rótulo da linha de chips (ex. Hair · My hair is…).",
+          "$ref": "../text.schema.json"
+        },
+        "sentence": {
+          "description": "A frase gerada pela escolha, com o próprio {avatar.<field>}, e nenhum outro, em cada variante de pronome (ex. My hair is {avatar.hair}.).",
+          "$ref": "../text.schema.json"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/option" }
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value"],
+      "properties": {
+        "value": {
+          "description": "A palavra do chip e o valor gravado na Variável: vocabulário em inglês, em minúsculas, palavras separadas por um espaço (ex. curly, short and black). Entra cru no texto.",
+          "type": "string",
+          "pattern": "^[a-z]+( [a-z]+)*$",
+          "maxLength": 30
+        }
+      }
+    },
+    "paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "text"],
+      "properties": {
+        "title": {
+          "description": "O título do cartão (ex. Describe yourself).",
+          "$ref": "../text.schema.json"
+        },
+        "text": {
+          "description": "O parágrafo, com {avatar.<field>} só das features da Atividade.",
+          "$ref": "../text.schema.json"
+        }
+      }
+    }
+  }
+}
