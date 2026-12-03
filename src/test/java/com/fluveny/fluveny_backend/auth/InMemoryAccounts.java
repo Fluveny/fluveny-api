@@ -4,6 +4,7 @@ import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.PronounSet;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
+import com.fluveny.fluveny_backend.account.StudentLikes;
 import com.fluveny.fluveny_backend.account.infrastructure.OneTimeToken;
 import com.fluveny.fluveny_backend.account.infrastructure.OneTimeTokenStore;
 import com.fluveny.fluveny_backend.account.infrastructure.TokenPurpose;
@@ -185,7 +186,8 @@ public class InMemoryAccounts {
                                                 (change.country() == null)
                                                         ? u.country()
                                                         : change.country().value(),
-                                                avatar(u.avatar(), change.avatar())))
+                                                avatar(u.avatar(), change.avatar()),
+                                                likes(u.likes(), change.likes())))
                         != null;
             }
 
@@ -295,7 +297,8 @@ public class InMemoryAccounts {
                                     u.pendingEmail(),
                                     requestedAt,
                                     u.country(),
-                                    u.avatar());
+                                    u.avatar(),
+                                    u.likes());
                         });
                 return marked[0];
             }
@@ -556,6 +559,15 @@ public class InMemoryAccounts {
         return merged.isEmpty() ? null : merged;
     }
 
+    /** O merge por item dos gostos, como o {@code $set likes.<itemKey>} do Mongo. */
+    static StudentLikes likes(StudentLikes current, StudentLikes change) {
+        if (change == null) {
+            return current;
+        }
+        StudentLikes merged = (current == null) ? change : current.merge(change);
+        return merged.isEmpty() ? null : merged;
+    }
+
     static User withId(User user, String id) {
         return new User(
                 id,
@@ -575,7 +587,8 @@ public class InMemoryAccounts {
                 user.pendingEmail(),
                 user.deletionRequestedAt(),
                 user.country(),
-                user.avatar());
+                user.avatar(),
+                user.likes());
     }
 
     static User withPronouns(User user, PronounSet pronounSet) {
@@ -597,7 +610,8 @@ public class InMemoryAccounts {
                 user.pendingEmail(),
                 user.deletionRequestedAt(),
                 user.country(),
-                user.avatar());
+                user.avatar(),
+                user.likes());
     }
 
     static User withPasswordHash(User user, String passwordHash) {
@@ -619,7 +633,8 @@ public class InMemoryAccounts {
                 user.pendingEmail(),
                 user.deletionRequestedAt(),
                 user.country(),
-                user.avatar());
+                user.avatar(),
+                user.likes());
     }
 
     static User withEmailVerifiedAt(User user, Instant verifiedAt) {
@@ -641,7 +656,8 @@ public class InMemoryAccounts {
                 user.pendingEmail(),
                 user.deletionRequestedAt(),
                 user.country(),
-                user.avatar());
+                user.avatar(),
+                user.likes());
     }
 
     static User with(
@@ -675,6 +691,30 @@ public class InMemoryAccounts {
             String pendingEmail,
             String country,
             StudentAvatar avatar) {
+        return with(
+                user,
+                email,
+                passwordHash,
+                name,
+                pronounSet,
+                emailVerifiedAt,
+                pendingEmail,
+                country,
+                avatar,
+                user.likes());
+    }
+
+    static User with(
+            User user,
+            String email,
+            String passwordHash,
+            String name,
+            PronounSet pronounSet,
+            Instant emailVerifiedAt,
+            String pendingEmail,
+            String country,
+            StudentAvatar avatar,
+            StudentLikes likes) {
         return new User(
                 user.id(),
                 email,
@@ -693,6 +733,7 @@ public class InMemoryAccounts {
                 pendingEmail,
                 user.deletionRequestedAt(),
                 country,
-                avatar);
+                avatar,
+                likes);
     }
 }
