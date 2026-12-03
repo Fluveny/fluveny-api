@@ -71,6 +71,12 @@ final class AccountDeletionInventory {
                     new Entry("unit_progress", "learning", List.of("userId"), Treatment.DELETED),
                     // História 3.9: os Badges do Aluno.
                     new Entry("badges", "learning", List.of("userId"), Treatment.DELETED),
+                    // História 3.10: a resposta da pesquisa, com o comentário.
+                    new Entry(
+                            "survey_responses",
+                            "survey",
+                            List.of("userId", "comment"),
+                            Treatment.DELETED),
                     // Depois da migração (2.6), nada liga o deviceId à conta.
                     new Entry(
                             "visitor_attempts", "learning", List.of(), Treatment.KEPT_WITHOUT_PII),
