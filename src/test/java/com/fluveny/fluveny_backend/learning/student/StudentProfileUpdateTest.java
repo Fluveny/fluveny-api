@@ -125,6 +125,7 @@ class StudentProfileUpdateTest extends StudentLearningTestSupport {
             strings = {
                 "PATCH /api/v1/students/me",
                 "PUT /api/v1/students/me/dialogue-answers",
+                "PUT /api/v1/students/me/swipe-choices",
                 "POST /api/v1/students/me/password",
                 "POST /api/v1/students/me/email"
             })
@@ -157,7 +158,11 @@ class StudentProfileUpdateTest extends StudentLearningTestSupport {
                                 false,
                                 "nova@example.com",
                                 new com.fluveny.fluveny_backend.account.StudentAvatar(
-                                        "light", "tall", "curly", "green"))
+                                        "light", "tall", "curly", "green"),
+                                java.util.Map.of(
+                                        "coffee",
+                                        com.fluveny.fluveny_backend.account.StudentLikes.Preference
+                                                .DISLIKE))
                         .toString();
         assertThat(text)
                 .doesNotContain(
@@ -168,6 +173,26 @@ class StudentProfileUpdateTest extends StudentLearningTestSupport {
                         "light",
                         "tall",
                         "curly",
-                        "green");
+                        "green",
+                        "coffee",
+                        "dislike");
+        assertThat(
+                        new com.fluveny.fluveny_backend.account.StudentLikes(
+                                        java.util.Map.of(
+                                                "coffee",
+                                                com.fluveny.fluveny_backend.account.StudentLikes
+                                                        .Preference.LIKE))
+                                .toString())
+                .doesNotContain("coffee", "like");
+        assertThat(
+                        com.fluveny.fluveny_backend.account.ProfileChange.likes(
+                                        new com.fluveny.fluveny_backend.account.StudentLikes(
+                                                java.util.Map.of(
+                                                        "coffee",
+                                                        com.fluveny.fluveny_backend.account
+                                                                .StudentLikes.Preference.LIKE)))
+                                .toString())
+                .doesNotContain("coffee")
+                .contains("likes=true");
     }
 }

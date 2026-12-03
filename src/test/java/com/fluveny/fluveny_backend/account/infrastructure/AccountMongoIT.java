@@ -10,12 +10,15 @@ import com.fluveny.fluveny_backend.account.PronounSet;
 import com.fluveny.fluveny_backend.account.RegisterStudent;
 import com.fluveny.fluveny_backend.account.RegisteredStudent;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
+import com.fluveny.fluveny_backend.account.StudentLikes;
+import com.fluveny.fluveny_backend.account.StudentLikes.Preference;
 import com.fluveny.fluveny_backend.auth.Signup;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -197,6 +200,47 @@ class AccountMongoIT {
                 .isEqualTo(new StudentAvatar("light brown", "tall", "short and black", "green"));
         assertThat(documents().getFirst().get("avatar", Document.class))
                 .containsOnlyKeys("skinTone", "height", "hair", "eyes");
+    }
+
+    /**
+     * Os gostos do Swipe (história 3.4): {@code $set likes.<itemKey>} item a item (merge por item),
+     * com {@code like} ou {@code dislike} em minúsculas, lidos de volta pelo {@code toUser}; sem
+     * escolha, o documento não tem {@code likes}.
+     */
+    @Test
+    void theLikesAreMergedItemByItemAndReadBack() {
+        String id = this.register.register(student("ana@example.com")).userId();
+        assertThat(documents().getFirst().containsKey("likes")).isFalse();
+        assertThat(this.users.findById(id)).get().extracting(User::likes).isNull();
+        assertThat(
+                        this.users.updateProfile(
+                                id,
+                                ProfileChange.likes(
+                                        new StudentLikes(
+                                                Map.of(
+                                                        "cake", Preference.LIKE,
+                                                        "coffee", Preference.LIKE)))))
+                .isTrue();
+        assertThat(
+                        this.users.updateProfile(
+                                id,
+                                ProfileChange.likes(
+                                        new StudentLikes(
+                                                Map.of(
+                                                        "coffee", Preference.DISLIKE,
+                                                        "orangeJuice", Preference.LIKE)))))
+                .isTrue();
+        assertThat(this.users.findById(id).orElseThrow().likes().items())
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of(
+                                "cake", Preference.LIKE,
+                                "coffee", Preference.DISLIKE,
+                                "orangeJuice", Preference.LIKE));
+        assertThat(documents().getFirst().get("likes", Document.class))
+                .containsEntry("cake", "like")
+                .containsEntry("coffee", "dislike")
+                .containsEntry("orangeJuice", "like")
+                .hasSize(3);
     }
 
     /** A marca da exclusão (2.10): só uma vez, e só em Aluno ativo. */

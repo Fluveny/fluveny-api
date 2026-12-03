@@ -12,6 +12,7 @@ import com.fluveny.fluveny_backend.content.activity.GrammarActivity;
 import com.fluveny.fluveny_backend.content.activity.MatchActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
+import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.networknt.schema.Error;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -64,7 +65,7 @@ public final class ContentValidator {
      * Chaves únicas dentro da própria lista (a da opção, a das Expressões Úteis, a da fala, a do
      * bloco de cartões, a da resposta do Associar, a da palavra do banco das Lacunas, as das três
      * abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code itemKey}, inclusive o
-     * do cartão, já é único na Unidade inteira.
+     * do cartão, já é único na Unidade inteira, menos o do Swipe (veja {@link #UNIT_SCOPED_KEYS}).
      */
     private static final Set<String> LIST_SCOPED_KEYS =
             Set.of(
@@ -80,7 +81,12 @@ public final class ContentValidator {
                     "posterKey",
                     "entryKey");
 
-    /** Chaves únicas na Unidade inteira (AD-5), cada uma no próprio espaço. */
+    /**
+     * Chaves únicas na Unidade inteira (AD-5), cada uma no próprio espaço. O {@code itemKey} do
+     * Swipe (história 3.4) fica de fora: ele é o nome da Variável {@code {likes.<itemKey>}}, e o
+     * mesmo item em dois Swipes é o mesmo gosto. Ele é único só na Atividade ({@link
+     * #checkSwipeShape}).
+     */
     private static final Set<String> UNIT_SCOPED_KEYS = Set.of("activityKey", "itemKey");
 
     /**
@@ -101,7 +107,7 @@ public final class ContentValidator {
                     ContentValidator::checkFreeAnswer);
 
     /**
-     * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2 e 3.3): sem Answer, sem regra de
+     * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2, 3.3 e 3.4): sem Answer, sem regra de
      * resposta aceita e sem Tentativa; a conclusão é por {@code completions}. Ficam fora da
      * exigência de {@link #ACCEPTED_ANSWER_RULES}, e o {@code ActivityFidelityTest} dispensa o
      * Answer deles.
@@ -113,7 +119,8 @@ public final class ContentValidator {
                     ExpressionActivity.TYPE,
                     GrammarActivity.TYPE,
                     AvatarActivity.TYPE,
-                    ReadingActivity.TYPE);
+                    ReadingActivity.TYPE,
+                    SwipeActivity.TYPE);
 
     /** Regras de um Tipo que o JSON Schema não expressa, além da resposta aceita. */
     private static final Map<String, ActivityRule> TYPE_RULES =
@@ -135,7 +142,9 @@ public final class ContentValidator {
                     AvatarActivity.TYPE,
                     ContentValidator::checkAvatarShape,
                     ReadingActivity.TYPE,
-                    ContentValidator::checkReadingShape);
+                    ContentValidator::checkReadingShape,
+                    SwipeActivity.TYPE,
+                    ContentValidator::checkSwipeShape);
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
@@ -636,7 +645,7 @@ public final class ContentValidator {
                 schemaId,
                 (pointer, text) ->
                         checkText(document, pointer, text, file, scope.expressionKeys, report));
-        scan(document, "", file, scope, report);
+        scan(document, "", file, scope, false, report);
     }
 
     private void checkText(
@@ -696,9 +705,19 @@ public final class ContentValidator {
         }
     }
 
-    /** Mídia no manifesto e chaves únicas, em qualquer profundidade. */
-    private void scan(JsonNode node, String pointer, String file, Scope scope, Report report) {
+    /**
+     * Mídia no manifesto e chaves únicas, em qualquer profundidade. Dentro de um Swipe ({@code
+     * inSwipe}), o {@code itemKey} não entra nas chaves da Unidade.
+     */
+    private void scan(
+            JsonNode node,
+            String pointer,
+            String file,
+            Scope scope,
+            boolean inSwipe,
+            Report report) {
         if (node.isObject()) {
+            boolean swipe = inSwipe || SwipeActivity.TYPE.equals(node.path("type").asString(null));
             for (var property : node.properties()) {
                 String name = property.getKey();
                 JsonNode value = property.getValue();
@@ -720,13 +739,15 @@ public final class ContentValidator {
                                     + MEDIA_FILE
                                     + ".");
                 }
-                if (value.isString() && UNIT_SCOPED_KEYS.contains(name)) {
+                if (value.isString()
+                        && UNIT_SCOPED_KEYS.contains(name)
+                        && !(swipe && "itemKey".equals(name))) {
                     scope.unitKeys
                             .computeIfAbsent(name, key -> new LinkedHashMap<>())
                             .computeIfAbsent(value.asString(), key -> new ArrayList<>())
                             .add(new Located(file, child, name));
                 }
-                scan(value, child, file, scope, report);
+                scan(value, child, file, scope, swipe, report);
             }
         } else if (node.isArray()) {
             for (String name : LIST_SCOPED_KEYS) {
@@ -757,7 +778,7 @@ public final class ContentValidator {
                 });
             }
             for (int i = 0; i < node.size(); i++) {
-                scan(node.get(i), pointer + "/" + i, file, scope, report);
+                scan(node.get(i), pointer + "/" + i, file, scope, inSwipe, report);
             }
         }
     }
@@ -983,6 +1004,42 @@ public final class ContentValidator {
                     ContentRule.READING_SHAPE_MISMATCH,
                     "A signature da Leitura só vale com paragraphs.");
         }
+    }
+
+    /**
+     * Swipe (história 3.4): {@code itemKey} único na Atividade ({@code DUPLICATE_KEY}), porque ele
+     * é a Variável {@code {likes.<itemKey>}} que a escolha grava. Lista ou chave fora do formato já
+     * é erro de schema.
+     */
+    private static void checkSwipeShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            return;
+        }
+        Map<String, List<Integer>> keys = new LinkedHashMap<>();
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode itemKey = items.get(i).path("itemKey");
+            if (itemKey.isString()) {
+                keys.computeIfAbsent(itemKey.asString(), key -> new ArrayList<>()).add(i);
+            }
+        }
+        keys.forEach((itemKey, positions) -> {
+            if (positions.size() > 1) {
+                for (int i : positions) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/itemKey",
+                            itemKey,
+                            ContentRule.DUPLICATE_KEY,
+                            "O itemKey "
+                                    + itemKey
+                                    + " se repete em "
+                                    + positions.size()
+                                    + " cartões do Swipe; ele precisa ser único.");
+                }
+            }
+        });
     }
 
     /**

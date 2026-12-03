@@ -25,7 +25,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["choice", "dialogue", "cards", "expression", "speech", "match", "gaps", "free", "grammar", "avatar", "reading"] }
+        "type": { "enum": ["choice", "dialogue", "cards", "expression", "speech", "match", "gaps", "free", "grammar", "avatar", "reading", "swipe"] }
       },
       "allOf": [
         {
@@ -71,6 +71,10 @@
         {
           "if": { "properties": { "type": { "const": "reading" } }, "required": ["type"] },
           "then": { "$ref": "activities/reading.schema.json" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "swipe" } }, "required": ["type"] },
+          "then": { "$ref": "activities/swipe.schema.json" }
         }
       ]
     }

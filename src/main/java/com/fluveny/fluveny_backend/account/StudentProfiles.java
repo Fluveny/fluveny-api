@@ -10,8 +10,8 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 
 /**
- * O perfil do Aluno (histórias 2.1, 2.9 e 3.2): leitura e troca de nome, país, pronomes e escolhas
- * do Avatar. O dono é sempre o da sessão.
+ * O perfil do Aluno (histórias 2.1, 2.9, 3.2 e 3.4): leitura e troca de nome, país, pronomes,
+ * escolhas do Avatar e gostos do Swipe. O dono é sempre o da sessão.
  *
  * <p>É a montagem única do {@link StudentProfile}: {@code GET /students/me}, o login ({@link
  * Credentials}) e o cadastro ({@link RegisterStudent}) passam por {@link #toProfile(User)}.
@@ -43,15 +43,18 @@ public class StudentProfiles {
     }
 
     /**
-     * Grava nome, país, pronomes (história 2.9) e escolhas do Avatar (história 3.2): a única porta
-     * de escrita deles, usada pela tela Conta, pelo Diálogo e pelo Avatar ({@code learning}). Campo
-     * ausente não muda; o valor nulo ou em branco limpa (os pronomes voltam a they/them). No
-     * avatar, só os campos com valor são gravados, cada um por cima do anterior. O corretor lê os
-     * pronomes a cada Tentativa, então a troca vale na Fala seguinte.
+     * Grava nome, país, pronomes (história 2.9), escolhas do Avatar (história 3.2) e gostos do
+     * Swipe (história 3.4): a única porta de escrita deles, usada pela tela Conta, pelo Diálogo,
+     * pelo Avatar e pelo Swipe ({@code learning}). Campo ausente não muda; o valor nulo ou em
+     * branco limpa (os pronomes voltam a they/them). No avatar, só os campos com valor são
+     * gravados, cada um por cima do anterior; nos gostos, cada item vem por cima do anterior e os
+     * outros ficam. O corretor lê os pronomes a cada Tentativa, então a troca vale na Fala
+     * seguinte.
      *
      * @throws ApiException {@code 400 VALIDATION_FAILED} sem nenhum campo, com o nome acima de
-     *     {@value #MAX_NAME_LENGTH} caracteres, com o país fora da lista ou com um valor do avatar
-     *     fora do formato ({@link StudentAvatar#VALUE_PATTERN}); nada é gravado
+     *     {@value #MAX_NAME_LENGTH} caracteres, com o país fora da lista, com um valor do avatar
+     *     fora do formato ({@link StudentAvatar#VALUE_PATTERN}) ou com um {@code itemKey} dos
+     *     gostos fora do formato ({@link StudentLikes#ITEM_KEY_PATTERN}); nada é gravado
      */
     public StudentProfile updateProfile(String userId, ProfileChange change) {
         if (change == null || change.isEmpty()) {
@@ -83,8 +86,23 @@ public class StudentProfiles {
                 avatar = null;
             }
         }
+        StudentLikes likes = change.likes();
+        if (likes != null) {
+            for (String itemKey : likes.items().keySet()) {
+                if (!StudentLikes.validItemKey(itemKey)) {
+                    throw RegisterStudent.invalid(
+                            "likes",
+                            "Use itemKey em camelCase, começando por letra minúscula, até "
+                                    + StudentLikes.MAX_ITEM_KEY_LENGTH
+                                    + " caracteres.");
+                }
+            }
+            if (likes.isEmpty()) {
+                likes = null;
+            }
+        }
         if (!this.users.updateProfile(
-                userId, new ProfileChange(name, country, change.pronounSet(), avatar))) {
+                userId, new ProfileChange(name, country, change.pronounSet(), avatar, likes))) {
             throw notFound();
         }
         return get(userId);
@@ -100,7 +118,8 @@ public class StudentProfiles {
                 user.emailVerifiedAt() != null,
                 emailConfirmationOverdue(user, this.clock.instant()),
                 user.pendingEmail(),
-                user.avatar());
+                user.avatar(),
+                (user.likes() == null || user.likes().isEmpty()) ? null : user.likes().items());
     }
 
     /**

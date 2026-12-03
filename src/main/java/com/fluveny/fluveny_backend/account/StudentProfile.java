@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.account;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.util.Map;
 
 /**
  * O perfil mínimo do Aluno (história 2.1): o que o App mostra e usa nas Falas. Montado só pelo
@@ -18,6 +19,8 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
  *     mostra a faixa "Confirme seu e-mail para poder recuperar a senha." (história 2.8)
  * @param pendingEmail o e-mail novo da troca ainda não confirmada (história 2.9); nulo sem troca
  * @param avatar as escolhas do Avatar (história 3.2); nulo (ausente no JSON) sem nenhuma escolha
+ * @param likes os gostos do Swipe (história 3.4), {@code itemKey → like | dislike}; nulo (ausente
+ *     no JSON) sem nenhuma escolha
  */
 @Schema(name = "StudentProfile")
 public record StudentProfile(
@@ -64,9 +67,40 @@ public record StudentProfile(
                                 "As escolhas do Avatar (Variáveis {avatar.<campo>}), gravadas"
                                         + " pelo PUT /students/me/avatar-choices. Ausente sem"
                                         + " nenhuma escolha.")
-                StudentAvatar avatar) {
+                StudentAvatar avatar,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+                @Schema(
+                        requiredMode = RequiredMode.NOT_REQUIRED,
+                        description =
+                                "Os gostos do Swipe (Variáveis {likes.<itemKey>}): itemKey →"
+                                        + " like ou dislike, gravados pelo PUT"
+                                        + " /students/me/swipe-choices. Gostos são as chaves com"
+                                        + " like. Ausente sem nenhuma escolha.")
+                Map<String, StudentLikes.Preference> likes) {
 
-    /** Sem o e-mail, o nome, o país nem o avatar. */
+    /** Sem os gostos (antes da história 3.4). */
+    public StudentProfile(
+            String name,
+            String email,
+            String country,
+            PronounSet pronounSet,
+            boolean emailConfirmed,
+            boolean emailConfirmationOverdue,
+            String pendingEmail,
+            StudentAvatar avatar) {
+        this(
+                name,
+                email,
+                country,
+                pronounSet,
+                emailConfirmed,
+                emailConfirmationOverdue,
+                pendingEmail,
+                avatar,
+                null);
+    }
+
+    /** Sem o e-mail, o nome, o país, o avatar nem os gostos. */
     @Override
     public String toString() {
         return "StudentProfile[emailConfirmed="

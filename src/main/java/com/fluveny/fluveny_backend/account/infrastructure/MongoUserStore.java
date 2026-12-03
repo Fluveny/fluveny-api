@@ -4,10 +4,13 @@ import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.PronounSet;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
+import com.fluveny.fluveny_backend.account.StudentLikes;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.bson.Document;
@@ -26,7 +29,8 @@ import org.springframework.stereotype.Repository;
  * resposta. A data de nascimento fica como texto ISO ({@code yyyy-MM-dd}), sem fuso; o {@code
  * metricsId}, como texto. O {@code country} (história 2.6) só existe quando o Aluno informou; o
  * subdocumento {@code avatar} (história 3.2), só depois da primeira escolha, gravado campo a campo
- * ({@code $set avatar.<campo>}).
+ * ({@code $set avatar.<campo>}); o subdocumento {@code likes} (história 3.4), também, gravado item
+ * a item ({@code $set likes.<itemKey>}, com {@code like} ou {@code dislike}).
  */
 @Repository
 class MongoUserStore implements UserStore {
@@ -146,6 +150,13 @@ class MongoUserStore implements UserStore {
             setAvatarField(update, "height", avatar.height());
             setAvatarField(update, "hair", avatar.hair());
             setAvatarField(update, "eyes", avatar.eyes());
+        }
+        StudentLikes likes = change.likes();
+        if (likes != null) {
+            // O itemKey já foi conferido (sem ponto nem $) pelo StudentProfiles.
+            likes.items()
+                    .forEach((itemKey, preference) ->
+                            update.set("likes." + itemKey, preference.value()));
         }
         Query activeStudent =
                 Query.query(
@@ -340,7 +351,24 @@ class MongoUserStore implements UserStore {
                 document.getString("pendingEmail"),
                 instant(document.getDate("deletionRequestedAt")),
                 document.getString("country"),
-                avatar(document.get("avatar", Document.class)));
+                avatar(document.get("avatar", Document.class)),
+                likes(document.get("likes", Document.class)));
+    }
+
+    /** Os gostos gravados; valor fora de {@code like} e {@code dislike} fica de fora. */
+    private static StudentLikes likes(Document document) {
+        if (document == null) {
+            return null;
+        }
+        Map<String, StudentLikes.Preference> items = new LinkedHashMap<>();
+        document.forEach((itemKey, value) -> {
+            StudentLikes.Preference preference =
+                    (value instanceof String text) ? StudentLikes.Preference.fromValue(text) : null;
+            if (preference != null) {
+                items.put(itemKey, preference);
+            }
+        });
+        return items.isEmpty() ? null : new StudentLikes(items);
     }
 
     /** O campo do avatar com valor vai por cima; o nulo não muda (merge por campo). */
