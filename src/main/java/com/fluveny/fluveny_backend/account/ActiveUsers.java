@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.account;
 import com.fluveny.fluveny_backend.account.infrastructure.UserStore;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,9 +24,19 @@ public class ActiveUsers {
         return this.users
                 .findById(userId)
                 .filter(user -> user.status() == AccountStatus.ACTIVE)
-                .map(user -> new ActiveUser(user.id(), user.role()));
+                .map(user -> new ActiveUser(user.id(), user.role(), user.metricsId()));
     }
 
-    /** Uma conta ativa. */
-    public record ActiveUser(String userId, Role role) {}
+    /**
+     * Uma conta ativa.
+     *
+     * @param metricsId o identificador de {@code events} da conta (história 3.10); nulo na equipe
+     */
+    public record ActiveUser(String userId, Role role, UUID metricsId) {
+
+        /** Uma conta sem {@code metricsId} (a equipe). */
+        public ActiveUser(String userId, Role role) {
+            this(userId, role, null);
+        }
+    }
 }

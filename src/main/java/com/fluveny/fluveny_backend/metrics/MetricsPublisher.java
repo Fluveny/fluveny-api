@@ -223,6 +223,36 @@ public class MetricsPublisher {
                         null));
     }
 
+    /**
+     * A pesquisa de satisfação respondida pelo Aluno (história 3.10, AD-14), publicada por {@code
+     * survey} na mesma transação que grava a resposta: só o {@code metricsId} e as duas notas,
+     * nunca o comentário nem o {@code userId}.
+     *
+     * @param confidence a nota de confiança, de 1 a 5
+     * @param overall a nota geral da Unidade, de 1 a 5
+     */
+    public void surveyAnswered(UUID metricsId, int confidence, int overall) {
+        append(
+                new Event(
+                        EventType.SURVEY_ANSWERED,
+                        now(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        metricsId(metricsId),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        score(confidence, "confidence"),
+                        score(overall, "overall")));
+    }
+
     private void append(Event event) {
         this.store.append(event);
     }
@@ -237,6 +267,13 @@ public class MetricsPublisher {
 
     private static String metricsId(UUID metricsId) {
         return Objects.requireNonNull(metricsId, "metricsId").toString();
+    }
+
+    private static int score(int value, String name) {
+        if (value < 1 || value > 5) {
+            throw new IllegalArgumentException(name + " fora de 1 a 5");
+        }
+        return value;
     }
 
     private static String required(String value, String name) {
