@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
+import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import java.util.List;
@@ -64,14 +65,25 @@ class LearningActivityTypesTest {
                 .isFalse();
     }
 
-    /** História 3.3: a Leitura entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    /** História 3.3: a Leitura entra sem a tag do App e conclui só com VIEWED. */
     @Test
-    void theReadingComesLastWithoutAppVersionAndIsOnlyViewed() {
-        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
-        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(ReadingActivity.TYPE, null));
+    void theReadingComesWithoutAppVersionAndIsOnlyViewed() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .contains(new ActivityTypeSupport(ReadingActivity.TYPE, null));
         assertThat(LearningActivityTypes.allowsCompletion(ReadingActivity.TYPE, Outcome.VIEWED))
                 .isTrue();
         assertThat(LearningActivityTypes.allowsCompletion(ReadingActivity.TYPE, Outcome.SKIPPED))
+                .isFalse();
+    }
+
+    /** História 3.4: o Swipe entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    @Test
+    void theSwipeComesLastWithoutAppVersionAndIsOnlyViewed() {
+        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(SwipeActivity.TYPE, null));
+        assertThat(LearningActivityTypes.allowsCompletion(SwipeActivity.TYPE, Outcome.VIEWED))
+                .isTrue();
+        assertThat(LearningActivityTypes.allowsCompletion(SwipeActivity.TYPE, Outcome.SKIPPED))
                 .isFalse();
     }
 

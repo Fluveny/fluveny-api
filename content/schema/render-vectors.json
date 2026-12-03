@@ -101,6 +101,15 @@
       "expected": "You like pizza."
     },
     {
+      "name": "likes com dislike, valor cru do Swipe",
+      "text": "You {likes.coffee} coffee.",
+      "vars": {
+        "likes.coffee": "dislike"
+      },
+      "pronoun": null,
+      "expected": "You dislike coffee."
+    },
+    {
       "name": "placeholder sem valor fica como está",
       "text": "Hi, {name}! You are from {country}.",
       "vars": {

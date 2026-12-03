@@ -57,7 +57,7 @@ class VisitorAttemptController {
                             + " SKIPPED). receipt só volta na primeira"
                             + " conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a"
                             + " sua conclusão: os expositivos dialogue, cards, expression, grammar,"
-                            + " avatar e reading, com"
+                            + " avatar, reading e swipe, com"
                             + " VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409"
                             + " COMPLETION_NOT_ALLOWED.")
     @PostMapping("/completions")

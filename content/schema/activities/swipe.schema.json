@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluveny.github.io/content-schema/v1/activities/swipe.schema.json",
+  "title": "Swipe",
+  "description": "Tipo Swipe de preferências (FR-21, UX-DR56, UX-DR86, história 3.4), expositivo: o aluno vê um cartão de comida ou bebida por vez (\"1 of 5\"), marca I LIKE ou I DON'T LIKE e, no fim, vê o cartão menuTitle (\"Your menu\") com a likeSentence ou a dislikeSentence de cada item, na ordem dos cartões. As escolhas viram as Variáveis do Aluno {likes.<itemKey>} (AD-8), com o valor like ou dislike, gravadas pelo PUT /students/me/swipe-choices (Aluno) ou no aparelho (Visitante). Sem campo secreto, sem imagem, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. itemKey único na Atividade (DUPLICATE_KEY).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activityKey", "type", "title", "instruction", "items", "menuTitle"],
+  "properties": {
+    "activityKey": { "$ref": "../key.schema.json" },
+    "type": { "const": "swipe" },
+    "title": { "$ref": "../text.schema.json" },
+    "instruction": {
+      "description": "A pergunta de cada cartão (ex. Do you like it?).",
+      "$ref": "../text.schema.json"
+    },
+    "items": {
+      "description": "Os cartões, na ordem da tela.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "menuTitle": {
+      "description": "O título do cartão do fim (ex. Your menu).",
+      "$ref": "../text.schema.json"
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemKey", "label", "likeSentence", "dislikeSentence"],
+      "properties": {
+        "itemKey": {
+          "description": "A Variável do Aluno que a escolha grava ({likes.<itemKey>}): camelCase, começando por letra minúscula, sem ponto nem hífen (ex. coffee, orangeJuice). Formato estável, lido pelas histórias 3.6, 3.7 e 3.11; o mesmo itemKey em dois Swipes é o mesmo item.",
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$",
+          "maxLength": 40
+        },
+        "label": {
+          "description": "O nome do item no cartão (ex. coffee).",
+          "$ref": "../text.schema.json"
+        },
+        "likeSentence": {
+          "description": "A frase do menu com I LIKE (ex. I like coffee.).",
+          "$ref": "../text.schema.json"
+        },
+        "dislikeSentence": {
+          "description": "A frase do menu com I DON'T LIKE (ex. I don't like coffee.).",
+          "$ref": "../text.schema.json"
+        }
+      }
+    }
+  }
+}

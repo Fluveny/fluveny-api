@@ -42,7 +42,7 @@ class MetaConfiguredTest {
                 .perform(get("/api/v1/meta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.minAppVersion").value("1.4.0"))
-                .andExpect(jsonPath("$.data.activityTypes.length()").value(16))
+                .andExpect(jsonPath("$.data.activityTypes.length()").value(17))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("multiple-choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("1.0.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("fill-in"))
@@ -85,7 +85,10 @@ class MetaConfiguredTest {
                 .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").doesNotExist())
                 // História 3.3: a Leitura, sem a tag do App que a renderiza.
                 .andExpect(jsonPath("$.data.activityTypes[15].type").value("reading"))
-                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").doesNotExist());
+                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").doesNotExist())
+                // História 3.4: o Swipe, sem a tag do App que o renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[16].type").value("swipe"))
+                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").doesNotExist());
     }
 
     @TestConfiguration(proxyBeanMethods = false)

@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.account.infrastructure;
 import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.PronounSet;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
+import com.fluveny.fluveny_backend.account.StudentLikes;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,6 +26,8 @@ import java.util.UUID;
  *     no cadastro (história 2.6); dado pessoal
  * @param avatar opcional: as escolhas do Avatar (história 3.2), o subdocumento {@code avatar}; nulo
  *     sem nenhuma escolha
+ * @param likes opcional: os gostos do Swipe (história 3.4), o subdocumento {@code likes} ({@code
+ *     itemKey → like | dislike}); nulo sem nenhuma escolha
  */
 public record User(
         String id,
@@ -44,7 +47,50 @@ public record User(
         String pendingEmail,
         Instant deletionRequestedAt,
         String country,
-        StudentAvatar avatar) {
+        StudentAvatar avatar,
+        StudentLikes likes) {
+
+    /** Uma conta sem gostos do Swipe (as de antes da história 3.4). */
+    public User(
+            String id,
+            String email,
+            String passwordHash,
+            LocalDate birthDate,
+            Role role,
+            AccountStatus status,
+            UUID metricsId,
+            String name,
+            PronounSet pronounSet,
+            String termsVersion,
+            String privacyVersion,
+            Instant termsAcceptedAt,
+            Instant createdAt,
+            Instant emailVerifiedAt,
+            String pendingEmail,
+            Instant deletionRequestedAt,
+            String country,
+            StudentAvatar avatar) {
+        this(
+                id,
+                email,
+                passwordHash,
+                birthDate,
+                role,
+                status,
+                metricsId,
+                name,
+                pronounSet,
+                termsVersion,
+                privacyVersion,
+                termsAcceptedAt,
+                createdAt,
+                emailVerifiedAt,
+                pendingEmail,
+                deletionRequestedAt,
+                country,
+                avatar,
+                null);
+    }
 
     /** Uma conta sem avatar (as de antes da história 3.2 e as do cadastro). */
     public User(
@@ -83,7 +129,7 @@ public record User(
                 pendingEmail,
                 deletionRequestedAt,
                 country,
-                null);
+                (StudentAvatar) null);
     }
 
     /** Uma conta sem país (as de antes da história 2.6 e as do carregador local). */
@@ -124,7 +170,7 @@ public record User(
                 null);
     }
 
-    /** Sem e-mail, nome, país, avatar, data nem hash. */
+    /** Sem e-mail, nome, país, avatar, gostos, data nem hash. */
     @Override
     public String toString() {
         return "User[id=" + this.id + ", role=" + this.role + ", status=" + this.status + "]";

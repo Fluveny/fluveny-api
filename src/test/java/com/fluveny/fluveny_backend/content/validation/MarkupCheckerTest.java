@@ -63,8 +63,23 @@ class MarkupCheckerTest {
                 .containsOnly(ContentRule.INVALID_MARKUP);
     }
 
+    /** O item de {@code {likes.<item>}} vai até 40 caracteres, o tamanho do itemKey do Swipe. */
+    @org.junit.jupiter.api.Test
+    void acceptsALikesItemOf40Characters() {
+        assertThat(CHECKER.check("I {likes.a" + "b".repeat(39) + "} it.", EXPRESSIONS)).isEmpty();
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"{nome}", "{avatar}", "{likes.}", "{ name }", "{avatar.nose}"})
+    @ValueSource(
+            strings = {
+                "{nome}",
+                "{avatar}",
+                "{likes.}",
+                "{ name }",
+                "{avatar.nose}",
+                // O itemKey do Swipe tem até 40 caracteres (história 3.4).
+                "{likes.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
+            })
     void rejectsPlaceholdersOutsideTheGrammar(String text) {
         assertThat(CHECKER.check(text, EXPRESSIONS))
                 .extracting(MarkupChecker.Problem::rule)

@@ -1,0 +1,11 @@
+{
+  "activityKey": "s3-swipe",
+  "type": "swipe",
+  "title": "What do you like?",
+  "instruction": "Do you like it?",
+  "items": [
+    { "itemKey": "coffee", "label": "coffee", "likeSentence": "I like coffee.", "dislikeSentence": "I don't like coffee." },
+    { "itemKey": "tea", "label": "tea", "likeSentence": "I like tea.", "dislikeSentence": "I don't like tea." }
+  ],
+  "menuTitle": "Your menu"
+}

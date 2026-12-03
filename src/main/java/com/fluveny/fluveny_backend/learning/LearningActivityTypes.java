@@ -11,6 +11,7 @@ import com.fluveny.fluveny_backend.content.activity.GrammarActivity;
 import com.fluveny.fluveny_backend.content.activity.MatchActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
+import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
@@ -43,9 +44,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_2_0 = "0.2.0";
 
     /**
-     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 e 3.3).
+     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.4).
      * Os expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time,
-     * Avatar, Leitura) só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem
+     * Avatar, Leitura, Swipe) só são vistos; a Escolha, o Associar e as Lacunas não se concluem sem
      * Tentativa; a Fala pode ser pulada ("Não posso falar agora"); a Resposta Livre só é vista
      * (ENVIAR, sem mandar o texto), e o Extra Help dela é Tentativa. Tipo fora do mapa não aceita
      * nenhuma.
@@ -62,7 +63,8 @@ public class LearningActivityTypes implements ActivityTypeSource {
                     Map.entry(FreeActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(GrammarActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(AvatarActivity.TYPE, Set.of(Outcome.VIEWED)),
-                    Map.entry(ReadingActivity.TYPE, Set.of(Outcome.VIEWED)));
+                    Map.entry(ReadingActivity.TYPE, Set.of(Outcome.VIEWED)),
+                    Map.entry(SwipeActivity.TYPE, Set.of(Outcome.VIEWED)));
 
     @Override
     public List<ActivityTypeSupport> activityTypes() {
@@ -86,7 +88,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 // História 3.2: o Avatar, sem a tag do App que o renderiza.
                 new ActivityTypeSupport(AvatarActivity.TYPE, null),
                 // História 3.3: a Leitura, sem a tag do App que a renderiza.
-                new ActivityTypeSupport(ReadingActivity.TYPE, null));
+                new ActivityTypeSupport(ReadingActivity.TYPE, null),
+                // História 3.4: o Swipe, sem a tag do App que o renderiza.
+                new ActivityTypeSupport(SwipeActivity.TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

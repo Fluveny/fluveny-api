@@ -16,6 +16,7 @@ import com.fluveny.fluveny_backend.content.activity.DialogueActivity;
 import com.fluveny.fluveny_backend.content.activity.ExpressionActivity;
 import com.fluveny.fluveny_backend.content.activity.GrammarActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
+import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -285,8 +286,8 @@ class GraderTest {
     }
 
     /**
-     * Histórias 1.14, 1.19, 3.2 e 3.3: os Cartões, a Expressão, o Grammar Time, o Avatar e a
-     * Leitura são expositivos; nenhuma resposta é aceita.
+     * Histórias 1.14, 1.19, 3.2, 3.3 e 3.4: os Cartões, a Expressão, o Grammar Time, o Avatar, a
+     * Leitura e o Swipe são expositivos; nenhuma resposta é aceita.
      */
     @ParameterizedTest
     @ValueSource(
@@ -295,7 +296,8 @@ class GraderTest {
                 ExpressionActivity.TYPE,
                 GrammarActivity.TYPE,
                 AvatarActivity.TYPE,
-                ReadingActivity.TYPE
+                ReadingActivity.TYPE,
+                SwipeActivity.TYPE
             })
     void expositoryTypesAreNeverGraded(String type) throws Exception {
         Activity activity;
