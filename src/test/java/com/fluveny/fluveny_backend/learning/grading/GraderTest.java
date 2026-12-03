@@ -195,15 +195,21 @@ class GraderTest {
                             "item-" + i,
                             ContentText.plain("Q"),
                             List.of(
-                                    new ChoiceOption("a", ContentText.plain("A"), null),
-                                    new ChoiceOption("b", ContentText.plain("B"), null)),
+                                    new ChoiceOption("a", ContentText.plain("A"), null, null),
+                                    new ChoiceOption("b", ContentText.plain("B"), null, null)),
                             "a",
                             ContentText.plain("J")));
             given.add(new ChoiceAnswerItem("item-" + i, (i == 0) ? "b" : "a"));
         }
         ChoiceActivity large =
                 new ChoiceActivity(
-                        "large", ChoiceActivity.TYPE, ContentText.plain("T"), null, items, 10);
+                        "large",
+                        ChoiceActivity.TYPE,
+                        null,
+                        ContentText.plain("T"),
+                        null,
+                        items,
+                        10);
 
         GradeResult result =
                 Grader.grade(large, new ChoiceAnswer(ChoiceActivity.TYPE, given), StudentVars.NONE);
@@ -218,6 +224,7 @@ class GraderTest {
                 new ChoiceActivity(
                         activity.activityKey(),
                         activity.type(),
+                        activity.variant(),
                         activity.title(),
                         activity.prompt(),
                         activity.items(),

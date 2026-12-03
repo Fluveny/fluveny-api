@@ -5,7 +5,6 @@
   },
   "flag-japan": {
     "kind": "image",
-    "source": "remote",
-    "url": "https://cdn.example.com/flags/japan.png"
+    "source": "bundled"
   }
 }

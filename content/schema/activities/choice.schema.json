@@ -2,13 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/choice.schema.json",
   "title": "Escolha",
-  "description": "Tipo Escolha (Vocab Mode, FR-18): cada item tem uma pergunta e de 2 a 6 opções, com escolha única. O V/F usa um item por afirmação. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "description": "Tipo Escolha (FR-18): cada item tem uma pergunta e de 2 a 4 opções (A–D), com escolha única. O variant diz como o App mostra a Atividade (Vocab Mode, Q&A, Verdadeiro ou Falso, Guess Who); ausente vale vocab. O V/F usa um item por afirmação. As regras por variante ficam no ContentValidator. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "items", "xp"],
   "properties": {
     "activityKey": { "$ref": "../key.schema.json" },
     "type": { "const": "choice" },
+    "variant": {
+      "description": "Como o App mostra a Escolha (história 3.1): vocab (VOCAB MODE, o padrão), qa (Q&A), truefalse (TRUE/FALSE por afirmação, opções true e false nessa ordem) ou guesswho (opções com imagem). Não é segredo.",
+      "enum": ["vocab", "qa", "truefalse", "guesswho"]
+    },
     "title": { "$ref": "../text.schema.json" },
     "prompt": { "$ref": "../text.schema.json" },
     "items": {
@@ -32,7 +36,7 @@
         "options": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 6,
+          "maxItems": 4,
           "items": { "$ref": "#/$defs/option" }
         },
         "correctOptionKey": {
@@ -46,7 +50,7 @@
       }
     },
     "option": {
-      "description": "Opção com texto, mídia ou os dois.",
+      "description": "Opção com texto, mídia ou os dois. Opção com mediaKey precisa de alt, o texto alternativo da imagem (UX-DR140).",
       "type": "object",
       "additionalProperties": false,
       "required": ["optionKey"],
@@ -57,7 +61,11 @@
       "properties": {
         "optionKey": { "$ref": "../key.schema.json" },
         "text": { "$ref": "../text.schema.json" },
-        "mediaKey": { "$ref": "../key.schema.json" }
+        "mediaKey": { "$ref": "../key.schema.json" },
+        "alt": {
+          "description": "Texto alternativo da imagem do mediaKey, em inglês: o que o leitor de tela anuncia (UX-DR140). Obrigatório quando há mediaKey (ContentValidator).",
+          "$ref": "../text.schema.json"
+        }
       }
     },
     "answer": {

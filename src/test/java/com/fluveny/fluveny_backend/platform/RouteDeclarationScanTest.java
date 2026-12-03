@@ -135,7 +135,9 @@ class RouteDeclarationScanTest {
                                 + "{\"type\":\"match\",\"sinceAppVersion\":\"0.1.0\"},"
                                 + "{\"type\":\"gaps\",\"sinceAppVersion\":\"0.1.0\"},"
                                 + "{\"type\":\"free\",\"sinceAppVersion\":\"0.1.0\"},"
-                                + "{\"type\":\"grammar\",\"sinceAppVersion\":\"0.1.0\"}]}}");
+                                + "{\"type\":\"grammar\",\"sinceAppVersion\":\"0.1.0\"},"
+                                + "{\"type\":\"choice:truefalse\",\"sinceAppVersion\":null},"
+                                + "{\"type\":\"choice:guesswho\",\"sinceAppVersion\":null}]}}");
 
         HttpResponse<String> missing = get("/api/v1/qualquer");
         assertThat(missing.statusCode()).isEqualTo(404);

@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
  * Os Tipos que o {@code learning} atende, em {@code GET /api/v1/meta} (AD-6, AD-11), e como cada um
  * pode ser concluído sem correção. O {@code sinceAppVersion} é a tag do App que renderiza o Tipo
  * (nulo enquanto ela não existe). A publicação fora do perfil local recusa o Tipo sem ela ou acima
- * do {@code FLUVENY_MIN_APP_VERSION} do ambiente ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}).
+ * do {@code FLUVENY_MIN_APP_VERSION} do ambiente ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}). As
+ * entradas {@code choice:<variant>} (história 3.1) fazem o mesmo para as variantes da Escolha que o
+ * App 0.1.0 não renderiza; elas não são Tipos e não entram em {@link #COMPLETIONS}.
  */
 @Component
 public class LearningActivityTypes implements ActivityTypeSource {
@@ -71,7 +73,12 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 new ActivityTypeSupport(MatchActivity.TYPE, APP_0_1_0),
                 new ActivityTypeSupport(GapsActivity.TYPE, APP_0_1_0),
                 new ActivityTypeSupport(FreeActivity.TYPE, APP_0_1_0),
-                new ActivityTypeSupport(GrammarActivity.TYPE, APP_0_1_0));
+                new ActivityTypeSupport(GrammarActivity.TYPE, APP_0_1_0),
+                // História 3.1: as variantes da Escolha que o App 0.1.0 não renderiza.
+                new ActivityTypeSupport(
+                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_TRUE_FALSE), null),
+                new ActivityTypeSupport(
+                        ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO), null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

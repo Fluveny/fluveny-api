@@ -110,6 +110,8 @@ public final class ContentValidator {
     /** Regras de um Tipo que o JSON Schema não expressa, além da resposta aceita. */
     private static final Map<String, ActivityRule> TYPE_RULES =
             Map.of(
+                    ChoiceActivity.TYPE,
+                    ContentValidator::checkChoiceVariant,
                     DialogueActivity.TYPE,
                     ContentValidator::checkDialogueAsks,
                     ExpressionActivity.TYPE,
@@ -122,6 +124,13 @@ public final class ContentValidator {
                     ContentValidator::checkFreeShape,
                     GrammarActivity.TYPE,
                     ContentValidator::checkGrammarHighlight);
+
+    /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
+    private static final Map<String, MediaRule> MEDIA_RULES =
+            Map.of(ChoiceActivity.TYPE, ContentValidator::checkChoiceMedia);
+
+    /** As opções do V/F, nessa ordem (história 3.1). */
+    private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
 
     /**
      * Um termo {@code [[texto|expressionKey]]}. Marcação malformada (texto ou chave em branco) e
@@ -186,7 +195,7 @@ public final class ContentValidator {
      */
     public List<ContentError> validate(Path contentRoot) {
         Report report = new Report(contentRoot);
-        Set<String> mediaKeys = readManifest(contentRoot.resolve(MEDIA_FILE), report);
+        Map<String, JsonNode> media = readManifest(contentRoot.resolve(MEDIA_FILE), report);
         Path units = contentRoot.resolve(UNITS_DIR);
         Map<Long, List<Located>> orders = new TreeMap<>();
         if (Files.isDirectory(units)) {
@@ -204,7 +213,7 @@ public final class ContentValidator {
                                     + "/<unitKey>/.");
                     continue;
                 }
-                JsonNode unit = checkUnitDir(entry, new Scope(mediaKeys), report);
+                JsonNode unit = checkUnitDir(entry, new Scope(media), report);
                 if (unit != null && unit.path("order").isIntegralNumber()) {
                     orders.computeIfAbsent(unit.get("order").asLong(), order -> new ArrayList<>())
                             .add(
@@ -240,8 +249,8 @@ public final class ContentValidator {
      */
     public List<ContentError> validateUnit(Path unitDir, Path mediaManifest) {
         Report report = new Report(unitDir.toAbsolutePath().getParent());
-        Set<String> mediaKeys = readManifest(mediaManifest, report);
-        checkUnitDir(unitDir, new Scope(mediaKeys), report);
+        Map<String, JsonNode> media = readManifest(mediaManifest, report);
+        checkUnitDir(unitDir, new Scope(media), report);
         return report.errors();
     }
 
@@ -279,7 +288,7 @@ public final class ContentValidator {
             }
         }
 
-        Set<String> mediaKeys = new HashSet<>();
+        Map<String, JsonNode> mediaEntries = new LinkedHashMap<>();
         JsonNode media = bundle.get("media");
         if (media == null) {
             report.add(
@@ -287,7 +296,9 @@ public final class ContentValidator {
         } else {
             checkSchema(media, ContentSchemas.MEDIA, MEDIA_FILE, report);
             if (media.isObject()) {
-                mediaKeys.addAll(media.propertyNames());
+                for (var entry : media.properties()) {
+                    mediaEntries.put(entry.getKey(), entry.getValue());
+                }
             }
         }
 
@@ -330,7 +341,7 @@ public final class ContentValidator {
             }
         }
 
-        Scope scope = new Scope(mediaKeys);
+        Scope scope = new Scope(mediaEntries);
         checkUnit(unitKey, unitFile, unit, stageDocs, scope, report);
 
         if (unit != null) {
@@ -373,17 +384,22 @@ public final class ContentValidator {
 
     private static final Set<String> BUNDLE_FIELDS = Set.of("unit", "stages", "media");
 
-    private Set<String> readManifest(Path manifest, Report report) {
+    /**
+     * As entradas do manifesto por {@code mediaKey} ({@code kind}, {@code source}, {@code url}).
+     */
+    private Map<String, JsonNode> readManifest(Path manifest, Report report) {
         JsonNode node = read(manifest, report);
         if (node == null) {
-            return Set.of();
+            return Map.of();
         }
         checkSchema(node, ContentSchemas.MEDIA, report.name(manifest), report);
-        Set<String> keys = new HashSet<>();
+        Map<String, JsonNode> entries = new LinkedHashMap<>();
         if (node.isObject()) {
-            keys.addAll(node.propertyNames());
+            for (var entry : node.properties()) {
+                entries.put(entry.getKey(), entry.getValue());
+            }
         }
-        return keys;
+        return entries;
     }
 
     /** Lê a pasta da Unidade e aplica as regras. */
@@ -559,6 +575,11 @@ public final class ContentValidator {
                             rule.check(activities.get(i), "/activities/" + i, file, report);
                         }
                     }
+                    MediaRule mediaRule = MEDIA_RULES.get(type);
+                    if (mediaRule != null) {
+                        mediaRule.check(
+                                activities.get(i), "/activities/" + i, file, scope.media, report);
+                    }
                 }
             }
         }
@@ -665,7 +686,7 @@ public final class ContentValidator {
                 }
                 if (value.isString()
                         && "mediaKey".equals(name)
-                        && !scope.mediaKeys.contains(value.asString())) {
+                        && !scope.media.containsKey(value.asString())) {
                     report.add(
                             file,
                             child,
@@ -725,6 +746,10 @@ public final class ContentValidator {
     private static void checkChoiceAnswer(
             JsonNode activity, String pointer, String file, Report report) {
         JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            // items fora do formato já é erro de schema.
+            return;
+        }
         for (int i = 0; i < items.size(); i++) {
             JsonNode item = items.get(i);
             String at = pointer + "/items/" + i + "/correctOptionKey";
@@ -752,6 +777,119 @@ public final class ContentValidator {
                         "O correctOptionKey "
                                 + correct.asString()
                                 + " não está entre as opções do item.");
+            }
+        }
+    }
+
+    /**
+     * Forma da Escolha por {@code variant} (história 3.1; ausente vale {@code vocab}): no {@code
+     * truefalse}, cada item tem exatamente as opções {@code true} e {@code false}, nessa ordem; no
+     * {@code guesswho}, toda opção tem {@code mediaKey}; no {@code vocab} e no {@code qa}, toda
+     * opção tem {@code text}. Em qualquer variante, opção com {@code mediaKey} tem {@code alt}.
+     * {@code variant} fora do {@code enum} já é erro de schema.
+     */
+    private static void checkChoiceVariant(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode declared = activity.path("variant");
+        String variant =
+                declared.isMissingNode() ? ChoiceActivity.VARIANT_VOCAB : declared.asString(null);
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode item = items.get(i);
+            JsonNode options = item.path("options");
+            if (!options.isArray()) {
+                continue;
+            }
+            String at = pointer + "/items/" + i + "/options";
+            if (ChoiceActivity.VARIANT_TRUE_FALSE.equals(variant)) {
+                List<String> keys = new ArrayList<>();
+                options.forEach(option -> keys.add(option.path("optionKey").asString(null)));
+                if (!keys.equals(TRUE_FALSE_OPTIONS)) {
+                    report.add(
+                            file,
+                            at,
+                            item.path("itemKey").asString(null),
+                            ContentRule.CHOICE_VARIANT_MISMATCH,
+                            "No variant truefalse, o item tem exatamente as opções true e false,"
+                                    + " nessa ordem.");
+                }
+            }
+            for (int j = 0; j < options.size(); j++) {
+                JsonNode option = options.get(j);
+                String optionAt = at + "/" + j;
+                String optionKey = option.path("optionKey").asString(null);
+                if (ChoiceActivity.VARIANT_GUESS_WHO.equals(variant) && !option.has("mediaKey")) {
+                    report.add(
+                            file,
+                            optionAt,
+                            optionKey,
+                            ContentRule.CHOICE_VARIANT_MISMATCH,
+                            "No variant guesswho, toda opção tem mediaKey (a imagem).");
+                }
+                if ((ChoiceActivity.VARIANT_VOCAB.equals(variant)
+                                || ChoiceActivity.VARIANT_QA.equals(variant))
+                        && !option.has("text")) {
+                    report.add(
+                            file,
+                            optionAt,
+                            optionKey,
+                            ContentRule.CHOICE_VARIANT_MISMATCH,
+                            "No variant " + variant + ", toda opção tem text.");
+                }
+                if (option.has("mediaKey") && !option.has("alt")) {
+                    report.add(
+                            file,
+                            optionAt,
+                            optionKey,
+                            ContentRule.MISSING_ALT,
+                            "Opção com mediaKey precisa de alt, o texto alternativo da imagem.");
+                }
+            }
+        }
+    }
+
+    /**
+     * Mídia da opção da Escolha (história 3.1): o {@code mediaKey} aponta para uma imagem que vem
+     * no App ({@code kind: image}, {@code source: bundled}). {@code mediaKey} fora do manifesto já
+     * é {@code MEDIA_NOT_FOUND}.
+     */
+    private static void checkChoiceMedia(
+            JsonNode activity,
+            String pointer,
+            String file,
+            Map<String, JsonNode> media,
+            Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            // items fora do formato já é erro de schema.
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode options = items.get(i).path("options");
+            if (!options.isArray()) {
+                continue;
+            }
+            for (int j = 0; j < options.size(); j++) {
+                JsonNode mediaKey = options.get(j).path("mediaKey");
+                if (!mediaKey.isString()) {
+                    continue;
+                }
+                JsonNode entry = media.get(mediaKey.asString());
+                if (entry == null) {
+                    continue;
+                }
+                if (!"image".equals(entry.path("kind").asString(null))
+                        || !"bundled".equals(entry.path("source").asString(null))) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/options/" + j + "/mediaKey",
+                            mediaKey.asString(),
+                            ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
+                            "A mídia da opção da Escolha precisa ser kind image e source bundled.");
+                }
             }
         }
     }
@@ -1318,6 +1456,17 @@ public final class ContentValidator {
         void check(JsonNode activity, String pointer, String file, Report report);
     }
 
+    @FunctionalInterface
+    private interface MediaRule {
+
+        void check(
+                JsonNode activity,
+                String pointer,
+                String file,
+                Map<String, JsonNode> media,
+                Report report);
+    }
+
     private record Located(String file, String pointer, String name) {}
 
     /** Um Estágio já lido: o arquivo do relatório, a chave do nome do arquivo e o documento. */
@@ -1326,7 +1475,8 @@ public final class ContentValidator {
     /** O que as regras acumulam ao percorrer uma Unidade. */
     private static final class Scope {
 
-        final Set<String> mediaKeys;
+        /** O manifesto de mídia: as entradas por {@code mediaKey}. */
+        final Map<String, JsonNode> media;
 
         /** Os {@code mediaKey} que a Unidade usa. */
         final Set<String> referencedMedia = new HashSet<>();
@@ -1339,8 +1489,8 @@ public final class ContentValidator {
 
         final Map<String, Map<String, List<Located>>> unitKeys = new LinkedHashMap<>();
 
-        Scope(Set<String> mediaKeys) {
-            this.mediaKeys = mediaKeys;
+        Scope(Map<String, JsonNode> media) {
+            this.media = media;
         }
     }
 

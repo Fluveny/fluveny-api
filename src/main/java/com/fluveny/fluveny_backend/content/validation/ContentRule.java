@@ -78,6 +78,23 @@ public enum ContentRule {
     /** {@code mediaKey} fora do manifesto {@code content/media.json}. */
     MEDIA_NOT_FOUND,
 
+    /**
+     * Escolha fora da forma do seu {@code variant} (história 3.1): no {@code truefalse}, item sem
+     * exatamente as opções {@code true} e {@code false}, nessa ordem; no {@code guesswho}, opção
+     * sem {@code mediaKey}; no {@code vocab} (ou sem {@code variant}) e no {@code qa}, opção sem
+     * {@code text}.
+     */
+    CHOICE_VARIANT_MISMATCH,
+
+    /** Opção da Escolha com {@code mediaKey} e sem {@code alt} (história 3.1, UX-DR140). */
+    MISSING_ALT,
+
+    /**
+     * Mídia de opção da Escolha que não é imagem que vem no App ({@code kind} diferente de {@code
+     * image} ou {@code source} diferente de {@code bundled}, história 3.1).
+     */
+    MEDIA_NOT_BUNDLED_IMAGE,
+
     /** Texto com variantes de pronome sem uma das três ({@code he}, {@code she}, {@code they}). */
     PRONOUN_VARIANTS_MISSING,
 
