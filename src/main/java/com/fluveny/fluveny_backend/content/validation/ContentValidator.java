@@ -1785,17 +1785,18 @@ public final class ContentValidator {
     }
 
     /**
-     * As respostas personalizadas sem escolha no banco (história 3.7): cada entrada de {@code
-     * personalized} sem {@code {avatar.<campo>}} nem {@code {likes.<item>}} (a de {@code
-     * whenLikes}, como "coffee") está no banco, como texto de alguma palavra, em cada variante de
-     * pronome do banco, com a comparação das respostas aceitas. A entrada com escolha não é
-     * conferida: o valor depende do Aluno (o conteúdo põe no banco as opções do Avatar).
+     * As respostas personalizadas sem escolha no banco (história 3.7), variante a variante: em cada
+     * variante de pronome, a entrada de {@code personalized} sem {@code {avatar.<campo>}} nem
+     * {@code {likes.<item>}} nessa variante (a de {@code whenLikes}, como "coffee") está no banco,
+     * como texto de alguma palavra na mesma variante, com a comparação das respostas aceitas. A
+     * variante com escolha não é conferida (o valor depende do Aluno; o conteúdo põe no banco as
+     * opções do Avatar), mas não dispensa as outras variantes da mesma entrada.
      */
     private static void checkPersonalizedInBank(
             JsonNode items, JsonNode bank, String pointer, String file, Report report) {
-        boolean variants = false;
+        boolean bankVariants = false;
         for (JsonNode word : bank) {
-            variants |= word.path("text").isObject();
+            bankVariants |= word.path("text").isObject();
         }
         for (int i = 0; i < items.size(); i++) {
             JsonNode personalized = items.get(i).path("personalized");
@@ -1804,20 +1805,16 @@ public final class ContentValidator {
             }
             for (int j = 0; j < personalized.size(); j++) {
                 JsonNode accepted = personalized.get(j).path("accepted");
-                Map<String, String> texts = avatarTexts(accepted);
-                if (texts.isEmpty()
-                        || texts.values().stream()
-                                .anyMatch(text -> firstChoicePlaceholder(text) != null)) {
-                    continue;
-                }
-                Set<String> forms = new HashSet<>();
-                texts.values().forEach(text -> forms.add(bankForm(text)));
                 List<String> missing = new ArrayList<>();
                 for (String pronoun : PRONOUNS) {
+                    String form = variant(accepted, pronoun);
+                    if (form == null || firstChoicePlaceholder(form) != null) {
+                        continue;
+                    }
                     boolean found = false;
                     for (JsonNode word : bank) {
                         String text = variant(word.path("text"), pronoun);
-                        found |= text != null && forms.contains(bankForm(text));
+                        found |= text != null && bankForm(text).equals(bankForm(form));
                     }
                     if (!found) {
                         missing.add(pronoun);
@@ -1830,7 +1827,7 @@ public final class ContentValidator {
                             items.get(i).path("itemKey").asString(null),
                             ContentRule.MISSING_ACCEPTED_ANSWER,
                             "A resposta personalizada não está no banco (bank)"
-                                    + inVariants(variants, missing)
+                                    + inVariants(bankVariants || accepted.isObject(), missing)
                                     + ".");
                 }
             }
@@ -1849,7 +1846,8 @@ public final class ContentValidator {
     /**
      * Forma e banco das Lacunas (história 1.17): o número de lacunas ({@code ___}) nas linhas é
      * igual ao de itens em cada variante de pronome, e o {@code bank} existe só no {@code mode}
-     * {@code bank}. Lista fora do formato já é erro de schema.
+     * {@code bank}, como a ficha do perfil ({@code profile: true}, história 3.7). Lista fora do
+     * formato já é erro de schema.
      */
     private static void checkGapsShape(
             JsonNode activity, String pointer, String file, Report report) {
@@ -1872,6 +1870,14 @@ public final class ContentValidator {
                     activityKey,
                     ContentRule.BANK_MODE_MISMATCH,
                     "O mode bank precisa do banco (bank).");
+        }
+        if (GapsActivity.MODE_TYPED.equals(mode) && activity.path("profile").asBoolean(false)) {
+            report.add(
+                    file,
+                    pointer + "/profile",
+                    activityKey,
+                    ContentRule.BANK_MODE_MISMATCH,
+                    "A ficha do perfil (profile) é só do mode bank.");
         }
     }
 

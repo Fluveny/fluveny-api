@@ -225,14 +225,16 @@ public class PublishUnitVersion {
                     }
                 }
                 for (String field : profileFields(type, activity)) {
-                    checkType(
-                            GapsActivity.PROFILE_SUPPORT_TYPE,
-                            since,
-                            min,
-                            file,
-                            at + field,
-                            key,
-                            problems);
+                    String version = since.get(GapsActivity.PROFILE_SUPPORT_TYPE);
+                    if (version == null || !atMost(version, min)) {
+                        problems.add(
+                                new ContentProblem(
+                                        file,
+                                        at + field,
+                                        key,
+                                        "UNSUPPORTED_ACTIVITY_TYPE",
+                                        profileMessage(field, version, min)));
+                    }
                 }
             }
         }
@@ -302,19 +304,44 @@ public class PublishUnitVersion {
     }
 
     /**
+     * O detalhe da recusa de um campo da história 3.7 ({@link #profileFields}), pelo campo real: o
+     * {@code profile} das Lacunas ou o {@code personalized} de um item das Lacunas ou do Extra Help
+     * da Resposta Livre.
+     */
+    private static String profileMessage(String field, String version, String min) {
+        String subject;
+        if (field.equals("/profile")) {
+            subject = "O campo profile das Lacunas";
+        } else if (field.startsWith("/extraHelp/")) {
+            subject = "O campo personalized dos itens do Extra Help da Resposta Livre";
+        } else {
+            subject = "O campo personalized dos itens das Lacunas";
+        }
+        return (version == null)
+                ? subject
+                        + " ainda não tem sinceAppVersion ("
+                        + GapsActivity.PROFILE_SUPPORT_TYPE
+                        + "): nenhuma versão do App o renderiza."
+                : subject
+                        + " só é renderizado a partir do App "
+                        + version
+                        + ", acima do mínimo "
+                        + min
+                        + ".";
+    }
+
+    /**
      * O detalhe da recusa: o Tipo, ou a variante da Escolha na entrada {@code choice:<variant>}
-     * (história 3.1), da Fala em {@code speech:personalized} (história 3.6) ou das Lacunas em
-     * {@code gaps:profile} (história 3.7), que não é Tipo.
+     * (história 3.1) ou da Fala em {@code speech:personalized} (história 3.6), que não é Tipo. Os
+     * campos de {@code gaps:profile} (história 3.7) têm {@link #profileMessage}.
      */
     private static String message(String type, String version, String min) {
         int colon = type.indexOf(':');
         if (colon >= 0) {
             String owner =
-                    switch (type.substring(0, colon)) {
-                        case SpeechActivity.TYPE -> " da Fala";
-                        case GapsActivity.TYPE -> " das Lacunas";
-                        default -> " da Escolha";
-                    };
+                    SpeechActivity.TYPE.equals(type.substring(0, colon))
+                            ? " da Fala"
+                            : " da Escolha";
             String variant = "A variante " + type.substring(colon + 1) + owner;
             return (version == null)
                     ? variant + " ainda não tem sinceAppVersion: nenhuma versão do App a renderiza."

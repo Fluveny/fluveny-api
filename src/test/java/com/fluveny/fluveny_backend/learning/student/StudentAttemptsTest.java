@@ -373,6 +373,30 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
                                         "coffee", Preference.LIKE,
                                         "tea", Preference.DISLIKE,
                                         "cake", Preference.LIKE))));
+        publishProfile();
+
+        send(ATTEMPTS, gapsAttempt("straight", "cake"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(50))
+                .andExpect(jsonPath("$.data.items[0].correct").value(false))
+                .andExpect(jsonPath("$.data.items[1].correct").value(true));
+        send(ATTEMPTS, gapsAttempt("curly", "tea"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(50))
+                .andExpect(jsonPath("$.data.items[1].correct").value(false));
+        send(ATTEMPTS, gapsAttempt("curly", "cake"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resultPct").value(100))
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("{avatar.hair}"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("coffee"));
+    }
+
+    /**
+     * A ficha do perfil no lugar da Lacuna {@code s1-gaps-bank}: cabelo (reserva {@code straight},
+     * personalizada {@code {avatar.hair}}) e "I like" (reserva {@code tea}, personalizadas {@code
+     * coffee} e {@code cake}).
+     */
+    private void publishProfile() throws Exception {
         ObjectNode bundle = validBundle();
         ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
         assertThat(gaps.get("activityKey").asString()).isEqualTo(GAPS);
@@ -392,21 +416,44 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
             bank.addObject().put("wordKey", word).put("text", word);
         }
         this.versionId = publish(bundle);
+    }
 
-        send(ATTEMPTS, gapsAttempt("straight", "cake"))
+    /**
+     * História 3.7: o "Ver resposta" da ficha devolve no {@code expected} a entrada aplicável ao
+     * Aluno, crua.
+     */
+    @Test
+    void theRevealOfTheProfileGapsGivesTheApplicableEntry() throws Exception {
+        this.users.updateProfile(
+                this.userId,
+                new ProfileChange(null, null, null, new StudentAvatar(null, null, "curly", null)));
+        this.users.updateProfile(
+                this.userId,
+                ProfileChange.likes(new StudentLikes(Map.of("cake", Preference.LIKE))));
+        publishProfile();
+        ObjectNode wrong = gapsAttempt("straight", "tea");
+        send(ATTEMPTS, wrong)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.resultPct").value(50))
-                .andExpect(jsonPath("$.data.items[0].correct").value(false))
-                .andExpect(jsonPath("$.data.items[1].correct").value(true));
-        send(ATTEMPTS, gapsAttempt("curly", "tea"))
+                .andExpect(jsonPath("$.data.resultPct").value(0))
+                .andExpect(jsonPath("$.data.expected").doesNotExist());
+        send(REVEAL, wrong)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.resultPct").value(50))
-                .andExpect(jsonPath("$.data.items[1].correct").value(false));
-        send(ATTEMPTS, gapsAttempt("curly", "cake"))
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("{avatar.hair}"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("cake"));
+    }
+
+    /**
+     * História 3.7: o Aluno sem avatar nem gostos (pulou o Avatar e o Swipe) acerta pela reserva, e
+     * o {@code expected} é o primeiro {@code accepted}.
+     */
+    @Test
+    void aStudentWithoutAvatarIsRightByTheFallback() throws Exception {
+        publishProfile();
+        send(ATTEMPTS, gapsAttempt("straight", "tea"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.resultPct").value(100))
-                .andExpect(jsonPath("$.data.expected.items[0].value").value("{avatar.hair}"))
-                .andExpect(jsonPath("$.data.expected.items[1].value").value("coffee"));
+                .andExpect(jsonPath("$.data.expected.items[0].value").value("straight"))
+                .andExpect(jsonPath("$.data.expected.items[1].value").value("tea"));
     }
 
     private ObjectNode gapsAttempt(String hair, String like) {

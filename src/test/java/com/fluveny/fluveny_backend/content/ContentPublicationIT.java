@@ -632,8 +632,21 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "A variante profile das Lacunas ainda não tem"
-                                                + " sinceAppVersion: nenhuma versão do App a"
+                                        "O campo profile das Lacunas ainda não tem"
+                                                + " sinceAppVersion (gaps:profile): nenhuma versão"
+                                                + " do App o renderiza."))
+                .andExpect(
+                        jsonPath("$.errors[1].message")
+                                .value(
+                                        "O campo personalized dos itens das Lacunas ainda não"
+                                                + " tem sinceAppVersion (gaps:profile): nenhuma"
+                                                + " versão do App o renderiza."))
+                .andExpect(
+                        jsonPath("$.errors[2].message")
+                                .value(
+                                        "O campo personalized dos itens do Extra Help da"
+                                                + " Resposta Livre ainda não tem sinceAppVersion"
+                                                + " (gaps:profile): nenhuma versão do App o"
                                                 + " renderiza."));
         assertThat(versions()).isZero();
         ObjectNode withoutProfile = validBundle();

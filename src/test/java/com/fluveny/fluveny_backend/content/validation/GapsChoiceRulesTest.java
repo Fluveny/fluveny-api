@@ -189,8 +189,47 @@ class GapsChoiceRulesTest {
         assertThat(errors()).isEmpty();
     }
 
+    /**
+     * O banco é conferido variante a variante: a variante sem escolha conta mesmo que outra
+     * variante da mesma entrada tenha escolha.
+     */
+    @Test
+    void aVariantWithoutChoiceIsCheckedEvenIfAnotherHasOne() {
+        ObjectNode accepted =
+                MAPPER.createObjectNode()
+                        .put("he", "{avatar.hair}")
+                        .put("she", "juice")
+                        .put("they", "coffee");
+        ((ArrayNode) item(3).get("personalized"))
+                .addObject()
+                .put("whenLikes", "juice")
+                .set("accepted", accepted);
+        assertThat(errors())
+                .extracting("pointer", "key", "rule", "message")
+                .containsExactly(
+                        tuple(
+                                this.at + "/items/3/personalized/2/accepted",
+                                "like",
+                                ContentRule.MISSING_ACCEPTED_ANSWER,
+                                "A resposta personalizada não está no banco (bank), na variante"
+                                        + " she."));
+    }
+
+    /** A ficha do perfil é só de banco. */
+    @Test
+    void aProfileInTheTypedModeIsRejectedAtProfile() {
+        this.gaps.put("mode", "typed");
+        this.gaps.remove("bank");
+        assertThat(errors())
+                .extracting("pointer", "key", "rule")
+                .containsExactly(tuple(this.at + "/profile", KEY, ContentRule.BANK_MODE_MISMATCH));
+        this.gaps.put("profile", false);
+        assertThat(errors()).isEmpty();
+    }
+
     @Test
     void theTypedModeDoesNotCheckTheBank() {
+        this.gaps.remove("profile");
         this.gaps.put("mode", "typed");
         this.gaps.remove("bank");
         ((ArrayNode) item(3).get("personalized"))

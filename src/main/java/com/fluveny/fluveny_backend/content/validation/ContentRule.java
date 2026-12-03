@@ -46,7 +46,8 @@ public enum ContentRule {
 
     /**
      * Lacunas com {@code bank} no {@code mode} {@code typed}, ou sem {@code bank} no {@code mode}
-     * {@code bank} (história 1.17).
+     * {@code bank} (história 1.17); ou a ficha do perfil ({@code profile: true}) no {@code mode}
+     * {@code typed}, que é só de banco (história 3.7, ponteiro em {@code /profile}).
      */
     BANK_MODE_MISMATCH,
 
