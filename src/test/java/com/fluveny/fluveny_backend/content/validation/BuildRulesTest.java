@@ -219,6 +219,16 @@ class BuildRulesTest {
         assertThat(errors()).isEmpty();
     }
 
+    /** Bloco só de pontuação nunca entra na frase: o leftOver ficaria errado sem aviso. */
+    @Test
+    void aBlockWithoutAWordIsNotAssemblable() {
+        block(5).put("text", "!");
+        assertThat(errors())
+                .extracting("pointer", "rule")
+                .containsExactly(
+                        tuple(this.at + "/blocks/5/text", ContentRule.SENTENCE_NOT_ASSEMBLABLE));
+    }
+
     @Test
     void aRepeatedBlockKeyIsDuplicateKey() {
         block(5).put("blockKey", "cake");

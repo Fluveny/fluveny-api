@@ -93,7 +93,8 @@ public enum ContentRule {
      * Build a Sentence (história 3.5) com forma aceita que não se monta com os blocos: em alguma
      * variante de pronome, nenhuma sequência de blocos distintos forma a frase (ponteiro na forma),
      * ou ela só se monta com outro número de blocos que {@code blocks − leftOver} (ponteiro em
-     * {@code /leftOver}). Também o {@code leftOver} igual ou maior que o número de blocos.
+     * {@code /leftOver}). Também o {@code leftOver} igual ou maior que o número de blocos e o bloco
+     * sem palavra (só pontuação), que nunca entraria na frase.
      */
     SENTENCE_NOT_ASSEMBLABLE,
 

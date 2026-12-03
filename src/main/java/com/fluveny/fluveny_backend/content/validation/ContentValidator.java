@@ -1068,10 +1068,10 @@ public final class ContentValidator {
      * Resposta aceita do Build a Sentence (história 3.5): cada forma aceita, em cada variante de
      * pronome, se monta com uma sequência de blocos distintos (na mesma variante) cujas palavras
      * formam a frase, usando exatamente {@code blocks − leftOver} blocos. Sem montagem, {@code
-     * SENTENCE_NOT_ASSEMBLABLE} na forma; montada com outro número de blocos, em {@code /leftOver}.
-     * A comparação aqui é mais estrita que a do corretor (caixa, pontuação e apóstrofos curvos, sem
-     * expandir contrações): o que monta aqui, o corretor aceita. Lista fora do formato já é erro de
-     * schema.
+     * SENTENCE_NOT_ASSEMBLABLE} na forma; montada com outro número de blocos, em {@code /leftOver};
+     * bloco sem palavra (só pontuação), no {@code text} dele. A comparação aqui é mais estrita que
+     * a do corretor (caixa, pontuação e apóstrofos curvos, sem expandir contrações): o que monta
+     * aqui, o corretor aceita. Lista fora do formato já é erro de schema.
      */
     private static void checkBuildAnswer(
             JsonNode activity, String pointer, String file, Report report) {
@@ -1098,6 +1098,26 @@ public final class ContentValidator {
         boolean variants = false;
         for (JsonNode block : blocks) {
             variants |= block.path("text").isObject();
+        }
+        // Bloco sem palavra (só pontuação) nunca entra na montagem: o leftOver ficaria errado.
+        for (int b = 0; b < blocks.size(); b++) {
+            List<String> empty = new ArrayList<>();
+            for (String pronoun : PRONOUNS) {
+                String text = variant(blocks.get(b).path("text"), pronoun);
+                if (text != null && buildWords(text).isEmpty()) {
+                    empty.add(pronoun);
+                }
+            }
+            if (!empty.isEmpty()) {
+                report.add(
+                        file,
+                        pointer + "/blocks/" + b + "/text",
+                        activityKey,
+                        ContentRule.SENTENCE_NOT_ASSEMBLABLE,
+                        "O bloco não tem palavra"
+                                + inVariants(variants, empty)
+                                + "; ele nunca entraria na frase.");
+            }
         }
         for (JsonNode form : accepted) {
             variants |= form.isObject();

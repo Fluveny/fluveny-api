@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/activities/build.schema.json",
   "title": "Build a Sentence",
-  "description": "Tipo Build a Sentence (FR-20, UX-DR85, UX-DR122, história 3.5): o aluno toca os blocos do banco para montar a frase, na ordem; tocar um bloco da frase o devolve. Um Item, com a activityKey como itemKey. Cada forma aceita, em cada variante de pronome, precisa ser montável com blocos distintos, usando exatamente blocks menos leftOver blocos (SENTENCE_NOT_ASSEMBLABLE). blockKey único na Atividade (DUPLICATE_KEY) e leftOver menor que o número de blocos. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "description": "Tipo Build a Sentence (FR-20, UX-DR85, UX-DR122, história 3.5): o aluno toca os blocos do banco para montar a frase, na ordem; tocar um bloco da frase o devolve. Um Item, com a activityKey como itemKey. Cada forma aceita, em cada variante de pronome, precisa ser montável com blocos distintos, usando exatamente blocks menos leftOver blocos, e todo bloco precisa ter palavra (SENTENCE_NOT_ASSEMBLABLE). blockKey único na Atividade (DUPLICATE_KEY) e leftOver menor que o número de blocos. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "blocks", "leftOver", "accepted", "xp"],
@@ -24,7 +24,7 @@
       "minimum": 0
     },
     "accepted": {
-      "description": "As formas aceitas da frase, em texto; a primeira vai no expected. Comparadas pela normalização das Lacunas (caixa, pontuação, contrações e placeholders como palavra).",
+      "description": "As formas aceitas da frase, em texto; a primeira vai no expected. A publicação exige que cada forma se monte com os blocos palavra por palavra (caixa, pontuação e apóstrofos curvos ignorados, placeholders como palavra, contrações NÃO expandidas). O corretor é mais brando: usa a normalização das Lacunas, que também expande contrações.",
       "type": "array",
       "minItems": 1,
       "maxItems": 5,

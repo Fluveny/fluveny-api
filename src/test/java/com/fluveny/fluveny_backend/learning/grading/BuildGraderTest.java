@@ -207,6 +207,71 @@ class BuildGraderTest {
         assertThat(grade(build, answer("verb", "subject", "happy")).isCorrect()).isFalse();
     }
 
+    /**
+     * A frase numa variante vale só contra as formas na mesma variante: com o pronome do Aluno
+     * ({@code he}), "He are happy" está errada, mesmo batendo com "They are happy". O Visitante,
+     * sem pronome, vale em qualquer uma das três.
+     */
+    @Test
+    void theSentenceIsComparedOnlyWithTheFormsOfTheSamePronoun() {
+        BuildActivity build =
+                new BuildActivity(
+                        "s3-build-happy",
+                        BuildActivity.TYPE,
+                        ContentText.plain("Build"),
+                        null,
+                        List.of(
+                                new BuildBlock(
+                                        "subject",
+                                        ContentText.variants(
+                                                new PronounVariants("He", "She", "They"))),
+                                new BuildBlock("is", ContentText.plain("is")),
+                                new BuildBlock("are", ContentText.plain("are")),
+                                new BuildBlock("happy", ContentText.plain("happy"))),
+                        1,
+                        List.of(
+                                ContentText.variants(
+                                        new PronounVariants(
+                                                "He is happy.",
+                                                "She is happy.",
+                                                "They are happy."))),
+                        null,
+                        6);
+        StudentVars he = new StudentVars(Map.of(), PronounSet.HE);
+        assertThat(Grader.grade(build, answer("subject", "are", "happy"), he).isCorrect())
+                .isFalse();
+        assertThat(Grader.grade(build, answer("subject", "is", "happy"), he).isCorrect()).isTrue();
+        assertThat(grade(build, answer("subject", "are", "happy")).isCorrect()).isTrue();
+    }
+
+    /**
+     * Com um bloco de duas palavras, o {@code expected} usa exatamente {@code blocks − leftOver}
+     * blocos, o número que o aviso do App promete, mesmo havendo montagem com outro número.
+     */
+    @Test
+    void theExpectedUsesTheNumberOfBlocksTheLeftOverPromises() {
+        BuildActivity build =
+                new BuildActivity(
+                        "s3-build",
+                        BuildActivity.TYPE,
+                        ContentText.plain("Build"),
+                        null,
+                        List.of(
+                                new BuildBlock("i", ContentText.plain("I")),
+                                new BuildBlock("dont", ContentText.plain("don't")),
+                                new BuildBlock("like", ContentText.plain("like")),
+                                new BuildBlock("cake", ContentText.plain("cake")),
+                                new BuildBlock("likecake", ContentText.plain("like cake")),
+                                new BuildBlock("tea", ContentText.plain("tea"))),
+                        3,
+                        List.of(ContentText.plain("I don't like cake.")),
+                        null,
+                        8);
+        GradeResult result = grade(build, answer("i", "dont", "likecake"));
+        assertThat(result.isCorrect()).isTrue();
+        assertThat(result.expected()).isEqualTo(answer("i", "dont", "likecake"));
+    }
+
     @Test
     void theSameAnswerAlwaysGivesTheSameResult() {
         BuildAnswer answer = answer("i", "dont", "like", "cake");

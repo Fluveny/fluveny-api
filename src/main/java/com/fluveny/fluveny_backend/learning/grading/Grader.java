@@ -353,11 +353,13 @@ public final class Grader {
 
     /**
      * Build a Sentence (história 3.5, FR-20): tudo ou nada, um Item com a {@code activityKey} como
-     * {@code itemKey} (como a Fala) e a justificativa da Atividade. Certo quando o texto dos
-     * blocos, juntos por espaço, bate com uma forma aceita, em alguma variante de pronome, pela
-     * normalização das Lacunas ({@link SpeechMatcher#wordsKeepingPlaceholders}); blocos de texto
-     * igual são intercambiáveis. O {@code expected} é uma montagem da primeira forma aceita, na
-     * variante do pronome do aluno.
+     * {@code itemKey} (como a Fala) e a justificativa da Atividade. Certo quando o texto dos blocos
+     * numa variante de pronome, juntos por espaço, bate com uma forma aceita na mesma variante (a
+     * do Aluno; sem pronome, o Visitante, qualquer uma das três), pela normalização das Lacunas
+     * ({@link SpeechMatcher#wordsKeepingPlaceholders}, que expande contrações): mais branda que a
+     * do {@code ContentValidator}, que monta cada forma palavra por palavra sem expandir
+     * contrações. Blocos de texto igual são intercambiáveis. O {@code expected} é uma montagem da
+     * primeira forma aceita, na variante do pronome do aluno.
      */
     private static GradeResult build(BuildActivity activity, BuildAnswer answer, StudentVars vars) {
         Map<String, BuildBlock> blocks = new HashMap<>();
@@ -377,22 +379,28 @@ public final class Grader {
             }
             given.add(block);
         }
-        List<List<String>> forms = new ArrayList<>();
-        activity.accepted()
-                .forEach(accepted -> {
-                    List<String> texts = new ArrayList<>();
-                    addForms(texts, accepted);
-                    texts.forEach(text -> forms.add(SpeechMatcher.wordsKeepingPlaceholders(text)));
-                });
+        // A frase numa variante só vale contra as formas aceitas na mesma variante. Com o pronome
+        // do Aluno, só a dele; o Visitante não manda pronome, então valem as três.
+        List<PronounSet> pronouns =
+                (vars.pronounSet() != null)
+                        ? List.of(vars.pronounSet())
+                        : List.of(PronounSet.values());
         boolean right = false;
-        for (PronounSet pronoun : PronounSet.values()) {
+        for (PronounSet pronoun : pronouns) {
             StringBuilder sentence = new StringBuilder();
             for (BuildBlock block : given) {
                 sentence.append(ContentRenderer.render(block.text(), Map.of(), pronoun))
                         .append(' ');
             }
             List<String> words = SpeechMatcher.wordsKeepingPlaceholders(sentence.toString());
-            right |= !words.isEmpty() && forms.contains(words);
+            for (ContentText accepted : activity.accepted()) {
+                right |=
+                        !words.isEmpty()
+                                && words.equals(
+                                        SpeechMatcher.wordsKeepingPlaceholders(
+                                                ContentRenderer.render(
+                                                        accepted, Map.of(), pronoun)));
+            }
         }
         return new GradeResult(
                 Outcome.GRADED,
@@ -405,9 +413,10 @@ public final class Grader {
     }
 
     /**
-     * Uma montagem da primeira forma aceita com os blocos, na variante do pronome do aluno (busca
-     * em profundidade; são até 12 blocos). Se ela não se monta (o {@code ContentValidator} recusa
-     * esse conteúdo), tenta as outras formas e, por fim, devolve a lista vazia.
+     * Uma montagem da primeira forma aceita com os blocos, na variante do pronome do aluno, com
+     * exatamente {@code blocks − leftOver} blocos (o número que o aviso do App promete) e, se não
+     * houver, com qualquer número. Se ela não se monta (o {@code ContentValidator} recusa esse
+     * conteúdo), tenta as outras formas e, por fim, devolve a lista vazia.
      */
     private static List<String> expectedBlocks(BuildActivity activity, StudentVars vars) {
         List<List<String>> words = new ArrayList<>();
@@ -417,42 +426,63 @@ public final class Grader {
                                 SpeechMatcher.wordsKeepingPlaceholders(
                                         ContentRenderer.render(
                                                 block.text(), Map.of(), vars.pronounSet()))));
-        for (ContentText accepted : activity.accepted()) {
-            List<String> target =
-                    SpeechMatcher.wordsKeepingPlaceholders(
-                            ContentRenderer.render(accepted, Map.of(), vars.pronounSet()));
-            List<Integer> path = new ArrayList<>();
-            if (!target.isEmpty() && assemble(target, 0, words, new boolean[words.size()], path)) {
-                return path.stream().map(i -> activity.blocks().get(i).blockKey()).toList();
+        int used = activity.blocks().size() - activity.leftOver();
+        for (int count : new int[] {used, -1}) {
+            for (ContentText accepted : activity.accepted()) {
+                List<String> target =
+                        SpeechMatcher.wordsKeepingPlaceholders(
+                                ContentRenderer.render(accepted, Map.of(), vars.pronounSet()));
+                List<Integer> path = new ArrayList<>();
+                if (!target.isEmpty()
+                        && assemble(target, 0, words, 0, count, new HashSet<>(), path)) {
+                    return path.stream().map(i -> activity.blocks().get(i).blockKey()).toList();
+                }
             }
         }
         return List.of();
     }
 
+    /**
+     * Busca em profundidade de uma montagem com blocos distintos; {@code count} negativo aceita
+     * qualquer número de blocos. Os estados (posição, blocos usados) que já falharam ficam em
+     * {@code failed}, como no {@code ContentValidator}: são até 12 blocos.
+     */
     private static boolean assemble(
             List<String> target,
             int position,
             List<List<String>> blocks,
-            boolean[] used,
+            int usedMask,
+            int count,
+            Set<Long> failed,
             List<Integer> path) {
         if (position == target.size()) {
-            return true;
+            return count < 0 || Integer.bitCount(usedMask) == count;
+        }
+        long state = ((long) position << 32) | usedMask;
+        if (failed.contains(state)) {
+            return false;
         }
         for (int b = 0; b < blocks.size(); b++) {
             List<String> words = blocks.get(b);
-            if (!used[b]
+            if ((usedMask & (1 << b)) == 0
                     && !words.isEmpty()
                     && position + words.size() <= target.size()
                     && target.subList(position, position + words.size()).equals(words)) {
-                used[b] = true;
                 path.add(b);
-                if (assemble(target, position + words.size(), blocks, used, path)) {
+                if (assemble(
+                        target,
+                        position + words.size(),
+                        blocks,
+                        usedMask | (1 << b),
+                        count,
+                        failed,
+                        path)) {
                     return true;
                 }
                 path.removeLast();
-                used[b] = false;
             }
         }
+        failed.add(state);
         return false;
     }
 
