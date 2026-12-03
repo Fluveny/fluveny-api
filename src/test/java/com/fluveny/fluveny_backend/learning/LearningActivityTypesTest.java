@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
+import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,23 +31,47 @@ class LearningActivityTypesTest {
                         types().stream().map(ActivityTypeSupport::type).toList());
     }
 
+    /** Os 9 Tipos do Estágio 1 (histórias 1.11 a 1.19). */
+    private static final Set<String> EPIC_1_TYPES =
+            Set.of(
+                    "choice",
+                    "dialogue",
+                    "cards",
+                    "expression",
+                    "speech",
+                    "match",
+                    "gaps",
+                    "free",
+                    "grammar");
+
     @Test
     void everyTypeOfEpic1IsRenderedSinceTheAppTagV010() {
         assertThat(types())
-                .filteredOn(support -> !AvatarActivity.TYPE.equals(support.type()))
+                .filteredOn(support -> EPIC_1_TYPES.contains(support.type()))
                 .hasSize(9)
                 .extracting(ActivityTypeSupport::sinceAppVersion)
                 .containsOnly("0.1.0");
     }
 
-    /** História 3.2: o Avatar entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    /** História 3.2: o Avatar entra sem a tag do App e conclui só com VIEWED. */
     @Test
-    void theAvatarComesLastWithoutAppVersionAndIsOnlyViewed() {
-        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
-        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(AvatarActivity.TYPE, null));
+    void theAvatarComesWithoutAppVersionAndIsOnlyViewed() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .contains(new ActivityTypeSupport(AvatarActivity.TYPE, null));
         assertThat(LearningActivityTypes.allowsCompletion(AvatarActivity.TYPE, Outcome.VIEWED))
                 .isTrue();
         assertThat(LearningActivityTypes.allowsCompletion(AvatarActivity.TYPE, Outcome.SKIPPED))
+                .isFalse();
+    }
+
+    /** História 3.3: a Leitura entra no fim, sem a tag do App, e conclui só com VIEWED. */
+    @Test
+    void theReadingComesLastWithoutAppVersionAndIsOnlyViewed() {
+        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(ReadingActivity.TYPE, null));
+        assertThat(LearningActivityTypes.allowsCompletion(ReadingActivity.TYPE, Outcome.VIEWED))
+                .isTrue();
+        assertThat(LearningActivityTypes.allowsCompletion(ReadingActivity.TYPE, Outcome.SKIPPED))
                 .isFalse();
     }
 

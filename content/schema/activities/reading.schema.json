@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluveny.github.io/content-schema/v1/activities/reading.schema.json",
+  "title": "Leitura",
+  "description": "Tipo Leitura (FR-22, UX-DR6, UX-DR53, UX-DR88, UX-DR89, UX-DR140, história 3.3), expositivo, em uma de três formas: paragraphs (texto corrido sobre paper, com signature opcional, ex. o diário de Alex), posters (cartazes de pessoas, um por vez) ou entries (verbetes de dicionário). A Atividade traz exatamente uma das três listas, e signature só com paragraphs (READING_SHAPE_MISMATCH, no ContentValidator). A mídia de cada pôster é imagem que vem no App (MEDIA_NOT_BUNDLED_IMAGE). posterKey e entryKey são únicos na lista (DUPLICATE_KEY). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activityKey", "type", "title"],
+  "properties": {
+    "activityKey": { "$ref": "../key.schema.json" },
+    "type": { "const": "reading" },
+    "title": { "$ref": "../text.schema.json" },
+    "paragraphs": {
+      "description": "Forma texto corrido: os parágrafos, na ordem, com Variáveis do Aluno, variantes de pronome e [[texto|expressionKey]].",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "$ref": "../text.schema.json" }
+    },
+    "signature": {
+      "description": "A assinatura do texto corrido (ex. Alex); o App mostra \"— \" + assinatura. Só com paragraphs.",
+      "$ref": "../text.schema.json"
+    },
+    "posters": {
+      "description": "Forma cartazes: um cartaz por vez, com a arte, o nome e o texto.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/poster" }
+    },
+    "entries": {
+      "description": "Forma dicionário: os verbetes, com termo, significado e exemplos.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "poster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["posterKey", "name", "text", "mediaKey", "alt"],
+      "properties": {
+        "posterKey": { "$ref": "../key.schema.json" },
+        "name": {
+          "description": "O nome da pessoa do cartaz.",
+          "$ref": "../text.schema.json"
+        },
+        "text": {
+          "description": "O texto do cartaz.",
+          "$ref": "../text.schema.json"
+        },
+        "mediaKey": {
+          "description": "A arte do cartaz: imagem que vem no App (kind image, source bundled).",
+          "$ref": "../key.schema.json"
+        },
+        "alt": {
+          "description": "Texto alternativo da imagem, em inglês: o que o leitor de tela anuncia (UX-DR140).",
+          "$ref": "../text.schema.json"
+        },
+        "attribution": {
+          "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), em texto simples, exibida sob ela (ex. Photo: Autor, CC BY 4.0). [ASSUMPTION] a confirmar com Letras: atribuição em texto livre no cartaz.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entryKey", "term", "meaning", "examples"],
+      "properties": {
+        "entryKey": { "$ref": "../key.schema.json" },
+        "term": {
+          "description": "O termo do verbete (ex. engineer).",
+          "$ref": "../text.schema.json"
+        },
+        "meaning": {
+          "description": "O significado do termo.",
+          "$ref": "../text.schema.json"
+        },
+        "examples": {
+          "description": "Os exemplos de uso.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "../text.schema.json" }
+        }
+      }
+    }
+  }
+}
