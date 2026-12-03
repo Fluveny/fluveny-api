@@ -17,4 +17,10 @@ public record StudentVars(Map<String, String> values, PronounSet pronounSet) {
     public StudentVars {
         values = (values == null) ? Map.of() : Map.copyOf(values);
     }
+
+    /** Sem os valores (dado pessoal: nome, avatar, gostos). */
+    @Override
+    public String toString() {
+        return "StudentVars[values=***, pronounSet=" + this.pronounSet + "]";
+    }
 }

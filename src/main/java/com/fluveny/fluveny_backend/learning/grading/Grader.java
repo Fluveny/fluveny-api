@@ -58,9 +58,10 @@ public final class Grader {
     /**
      * Corrige a resposta contra a Atividade completa.
      *
-     * @param studentVars as Variáveis do Aluno; a Escolha e o Associar não usam, e a Fala, as
-     *     Lacunas, o Extra Help e o Build a Sentence só usam o pronome para escolher a variante do
-     *     {@code expected}
+     * @param studentVars as Variáveis do Aluno; a Escolha e o Associar não usam, as Lacunas, o
+     *     Extra Help e o Build a Sentence só usam o pronome para escolher a variante do {@code
+     *     expected}, e a Fala usa também o avatar e os gostos (história 3.6) para escolher a frase
+     *     e montar as formas aceitas
      * @throws ApiException {@code 400 INVALID_ANSWER} se a resposta é de outro Tipo, não cobre
      *     todos os itens, repete item ou usa chave que não existe, se o Associar liga duas falas à
      *     mesma resposta, se a transcrição da Fala está em branco ou passa de 500 caracteres, se o
@@ -216,10 +217,11 @@ public final class Grader {
     static final int MAX_TRANSCRIPT = 500;
 
     /**
-     * Fala (história 1.15, FR-16): tudo ou nada (Decisão 2). Vale a melhor forma entre o alvo, as
-     * alternativas e as variantes de pronome de cada uma ({@link SpeechMatcher}). Um item, com a
-     * {@code activityKey} como {@code itemKey}. O {@code expected} é o alvo cru, na variante do
-     * pronome do aluno.
+     * Fala (histórias 1.15 e 3.6, FR-16): tudo ou nada (Decisão 2). Vale a melhor forma entre o
+     * alvo, as alternativas, as personalizadas e as variantes de pronome de cada uma, com as
+     * Variáveis do Aluno no lugar dos placeholders ({@link SpeechTargets#forms}, {@link
+     * SpeechMatcher}). Um item, com a {@code activityKey} como {@code itemKey}. O {@code expected}
+     * é a frase exibida ao aluno ({@link SpeechTargets#chosen}), crua, na variante do pronome dele.
      */
     private static GradeResult speech(
             SpeechActivity activity, SpeechAnswer answer, StudentVars studentVars) {
@@ -230,14 +232,13 @@ public final class Grader {
         if (transcript.codePointCount(0, transcript.length()) > MAX_TRANSCRIPT) {
             throw invalid("A transcrição passa de " + MAX_TRANSCRIPT + " caracteres.");
         }
-        List<String> forms = new ArrayList<>();
-        addForms(forms, activity.target());
-        if (activity.alternatives() != null) {
-            activity.alternatives().forEach(alternative -> addForms(forms, alternative));
-        }
-        boolean right = SpeechMatcher.matches(transcript, forms);
+        boolean right =
+                SpeechMatcher.matches(transcript, SpeechTargets.forms(activity, studentVars));
         String expected =
-                ContentRenderer.render(activity.target(), Map.of(), studentVars.pronounSet());
+                ContentRenderer.render(
+                        SpeechTargets.chosen(activity, studentVars),
+                        Map.of(),
+                        studentVars.pronounSet());
         return new GradeResult(
                 Outcome.GRADED,
                 right ? 100 : 0,

@@ -1,0 +1,14 @@
+{
+  "activityKey": "s3-order",
+  "type": "speech",
+  "title": "It's your turn!",
+  "prompt": "Order something you like.",
+  "target": "A coffee, please.",
+  "personalized": [
+    { "whenLikes": "tea", "target": "Tea, please." },
+    { "target": "My hair is {avatar.hair}." }
+  ],
+  "listener": "barista",
+  "expressions": ["[[Nice to meet you|nice-to-meet-you]]"],
+  "xp": 10
+}

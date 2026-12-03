@@ -16,5 +16,17 @@
       "they": "Hi! I am {name}. They are my friend."
     }
   ],
+  "personalized": [
+    {
+      "target": {
+        "he": "Hi Alex, I'm {name}. My hair is {avatar.hair}. He is my friend.",
+        "she": "Hi Alex, I'm {name}. My hair is {avatar.hair}. She is my friend.",
+        "they": "Hi Alex, I'm {name}. My hair is {avatar.hair}. They are my friend."
+      }
+    },
+    { "whenLikes": "coffee", "target": "Coffee, please." }
+  ],
+  "listener": "receptionist",
+  "expressions": ["[[Nice to meet you|nice-to-meet-you]], {name}!", "I'm from {country}."],
   "xp": 10
 }

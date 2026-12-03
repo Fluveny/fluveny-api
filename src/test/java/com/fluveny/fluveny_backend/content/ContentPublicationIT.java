@@ -564,6 +564,37 @@ class ContentPublicationIT {
                 .andExpect(jsonPath(at + ".justification").doesNotExist());
     }
 
+    /**
+     * História 3.6: a Fala com {@code personalized}, {@code listener} ou {@code expressions}
+     * depende de {@code speech:personalized} em {@code /api/v1/meta}, sem {@code sinceAppVersion}
+     * até a tag do App, então a publicação a recusa com um erro por campo; a Fala sem eles publica.
+     */
+    @Test
+    void aPersonalizedSpeechWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ObjectNode speech = (ObjectNode) bundle.at("/stages/0/activities/4");
+        assertThat(speech.get("type").asString()).isEqualTo("speech");
+        speech.putArray("personalized").addObject().put("target", "My hair is {avatar.hair}.");
+        speech.put("listener", "receptionist");
+        speech.putArray("expressions").add("[[Nice to meet you|nice-to-meet-you]]");
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(3))
+                .andExpect(jsonPath("$.errors[0].pointer").value("/activities/4/personalized"))
+                .andExpect(jsonPath("$.errors[1].pointer").value("/activities/4/listener"))
+                .andExpect(jsonPath("$.errors[2].pointer").value("/activities/4/expressions"))
+                .andExpect(jsonPath("$.errors[0].key").value(speech.get("activityKey").asString()))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "A variante personalized da Fala ainda não tem"
+                                                + " sinceAppVersion: nenhuma versão do App a"
+                                                + " renderiza."));
+        assertThat(versions()).isZero();
+        publish(UNIT, validBundle()).andExpect(status().isCreated());
+    }
+
     private static JsonNode buildFixture() throws Exception {
         try (var in =
                 ContentPublicationIT.class.getResourceAsStream(

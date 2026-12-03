@@ -14,6 +14,7 @@ import com.fluveny.fluveny_backend.content.activity.MatchActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
+import com.fluveny.fluveny_backend.content.activity.SwipeItem;
 import com.networknt.schema.Error;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -167,6 +168,12 @@ public final class ContentValidator {
 
     /** O prefixo dos placeholders do avatar ({@code {avatar.<field>}}, história 3.2). */
     private static final String AVATAR_PREFIX = "avatar.";
+
+    /** O prefixo dos placeholders dos gostos ({@code {likes.<item>}}, história 3.4). */
+    private static final String LIKES_PREFIX = "likes.";
+
+    /** O formato do {@code itemKey} do Swipe, o de {@code {likes.<item>}}. */
+    private static final Pattern SWIPE_ITEM_KEY = Pattern.compile(SwipeItem.ITEM_KEY_PATTERN);
 
     /** Uma lacuna das Lacunas: três ou mais {@code _}. */
     private static final Pattern GAP = Pattern.compile("_{3,}");
@@ -1910,11 +1917,17 @@ public final class ContentValidator {
     }
 
     /**
-     * Frase-alvo e alternativas da Fala (história 1.15): cada uma, em cada variante de pronome, tem
-     * ao menos uma palavra fora dos placeholders. Texto fora do formato já é erro de schema.
+     * Frase-alvo, alternativas e frases personalizadas da Fala (histórias 1.15 e 3.6): cada uma, em
+     * cada variante de pronome, tem ao menos uma palavra fora dos placeholders ({@code
+     * MISSING_SPEECH_WORD}). Os textos exibidos sem reserva ({@code title}, {@code prompt}, {@code
+     * target}, {@code expressions}) não usam {@code {avatar.<campo>}} nem {@code {likes.<item>}}
+     * ({@code CHOICE_PLACEHOLDER_IN_TARGET}), e a personalizada sem {@code whenLikes} usa ao menos
+     * um ({@code PERSONALIZED_WITHOUT_CHOICE}). Texto fora do formato já é erro de schema.
      */
     private static void checkSpeechWords(
             JsonNode activity, String pointer, String file, Report report) {
+        checkSpeechShownWithoutChoices(activity, pointer, file, report);
+        checkPersonalizedChoices(activity, pointer, file, report);
         Map<String, JsonNode> texts = new LinkedHashMap<>();
         texts.put("/target", activity.path("target"));
         JsonNode alternatives = activity.path("alternatives");
@@ -1922,6 +1935,12 @@ public final class ContentValidator {
         if (alternatives.isArray()) {
             for (int i = 0; i < alternatives.size(); i++) {
                 texts.put("/alternatives/" + i, alternatives.get(i));
+            }
+        }
+        JsonNode personalized = activity.path("personalized");
+        if (personalized.isArray()) {
+            for (int i = 0; i < personalized.size(); i++) {
+                texts.put("/personalized/" + i + "/target", personalized.get(i).path("target"));
             }
         }
         texts.forEach((at, text) -> {
@@ -1949,6 +1968,107 @@ public final class ContentValidator {
                 }
             });
         });
+    }
+
+    /**
+     * Os textos exibidos da Fala sem placeholder de escolha (história 3.6): o {@code title}, o
+     * {@code prompt}, o {@code target} (a reserva de quem não tem a Variável) e cada item de {@code
+     * expressions} não têm reserva, então não usam {@code {avatar.<campo>}} nem {@code
+     * {likes.<item>}}. Um erro por variante, no ponteiro do texto. Só conta placeholder da
+     * gramática; o resto já é {@code UNKNOWN_PLACEHOLDER}.
+     */
+    private static void checkSpeechShownWithoutChoices(
+            JsonNode activity, String pointer, String file, Report report) {
+        Map<String, JsonNode> texts = new LinkedHashMap<>();
+        texts.put("/title", activity.path("title"));
+        texts.put("/prompt", activity.path("prompt"));
+        texts.put("/target", activity.path("target"));
+        JsonNode expressions = activity.path("expressions");
+        if (expressions.isArray()) {
+            for (int i = 0; i < expressions.size(); i++) {
+                texts.put("/expressions/" + i, expressions.get(i));
+            }
+        }
+        String key = activity.path("activityKey").asString(null);
+        texts.forEach((at, node) ->
+                avatarTexts(node)
+                        .forEach((variant, text) -> {
+                            String choice = firstChoicePlaceholder(text);
+                            if (choice != null) {
+                                report.add(
+                                        file,
+                                        pointer + at + variantPointer(variant),
+                                        key,
+                                        ContentRule.CHOICE_PLACEHOLDER_IN_TARGET,
+                                        "O placeholder {"
+                                                + choice
+                                                + "} não tem reserva neste texto da Fala: as"
+                                                + " escolhas do aluno vão numa frase de"
+                                                + " personalized.");
+                            }
+                        }));
+    }
+
+    /**
+     * Frase personalizada da Fala que sempre se aplica (história 3.6): sem {@code whenLikes} e sem
+     * nenhum {@code {avatar.<campo>}} ou {@code {likes.<item>}} em alguma variante, ela esconderia
+     * o {@code target} de reserva ({@code PERSONALIZED_WITHOUT_CHOICE}, no ponteiro da variante).
+     */
+    private static void checkPersonalizedChoices(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode personalized = activity.path("personalized");
+        if (!personalized.isArray()) {
+            return;
+        }
+        String key = activity.path("activityKey").asString(null);
+        for (int i = 0; i < personalized.size(); i++) {
+            JsonNode entry = personalized.get(i);
+            if (entry.path("whenLikes").isString()) {
+                continue;
+            }
+            String at = "/personalized/" + i + "/target";
+            avatarTexts(entry.path("target"))
+                    .forEach((variant, text) -> {
+                        if (firstChoicePlaceholder(text) == null) {
+                            report.add(
+                                    file,
+                                    pointer + at + variantPointer(variant),
+                                    key,
+                                    ContentRule.PERSONALIZED_WITHOUT_CHOICE,
+                                    "A frase personalizada sem whenLikes precisa de um"
+                                            + " {avatar.<campo>} ou {likes.<item>}: sem eles, ela"
+                                            + " sempre se aplica e esconde o target.");
+                        }
+                    });
+        }
+    }
+
+    /**
+     * O primeiro placeholder de escolha da gramática no texto ({@code avatar.<campo>} de {@link
+     * AvatarFeature#FIELDS} ou {@code likes.<itemKey>} no formato do Swipe), ou {@code null}.
+     */
+    private static String firstChoicePlaceholder(String text) {
+        Matcher matcher = PLACEHOLDER.matcher(text);
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (isChoicePlaceholder(name)) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /** Se o placeholder é de escolha e está na gramática do {@code text.schema}. */
+    private static boolean isChoicePlaceholder(String name) {
+        if (name.startsWith(AVATAR_PREFIX)) {
+            return AvatarFeature.FIELDS.contains(name.substring(AVATAR_PREFIX.length()));
+        }
+        if (name.startsWith(LIKES_PREFIX)) {
+            String itemKey = name.substring(LIKES_PREFIX.length());
+            return itemKey.length() <= SwipeItem.MAX_ITEM_KEY_LENGTH
+                    && SWIPE_ITEM_KEY.matcher(itemKey).matches();
+        }
+        return false;
     }
 
     /** Se o texto tem uma palavra fora dos placeholders; de um termo, conta só o texto. */

@@ -27,7 +27,8 @@ import org.springframework.stereotype.Component;
  * (nulo enquanto ela não existe). A publicação fora do perfil local recusa o Tipo sem ela ou acima
  * do {@code FLUVENY_MIN_APP_VERSION} do ambiente ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}). As
  * entradas {@code choice:<variant>} (história 3.1) fazem o mesmo para as variantes da Escolha que o
- * App 0.1.0 não renderiza; elas não são Tipos e não entram em {@link #COMPLETIONS}.
+ * App 0.1.0 não renderiza, e {@code speech:personalized} (história 3.6) para os campos novos da
+ * Fala; elas não são Tipos e não entram em {@link #COMPLETIONS}.
  */
 @Component
 public class LearningActivityTypes implements ActivityTypeSource {
@@ -94,7 +95,10 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 // História 3.4: o Swipe, sem a tag do App que o renderiza.
                 new ActivityTypeSupport(SwipeActivity.TYPE, null),
                 // História 3.5: o Build a Sentence, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(BuildActivity.TYPE, null));
+                new ActivityTypeSupport(BuildActivity.TYPE, null),
+                // História 3.6: a Fala com personalized, listener ou expressions, sem a tag do App
+                // que a renderiza.
+                new ActivityTypeSupport(SpeechActivity.PERSONALIZED_SUPPORT_TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */
