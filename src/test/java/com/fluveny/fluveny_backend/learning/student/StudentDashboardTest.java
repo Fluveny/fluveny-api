@@ -19,6 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -366,6 +368,69 @@ class StudentDashboardTest extends StudentLearningTestSupport {
         this.versionId = publishWithNewActivityInStageOne();
 
         send(COMPLETIONS, completion("s1-hi-again", "VIEWED")).andExpect(status().isOk());
+
+        dashboard()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.units[0].stages[0].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.units[0].stages[0].optionalNext").doesNotExist())
+                .andExpect(jsonPath("$.data.units[0].stages[1].state").value("CURRENT"));
+        assertThat(completions()).containsOnlyKeys(STAGE_1);
+        assertThat(completions().get(STAGE_1).versionId()).isEqualTo(firstVersion);
+        assertThat(events(EventType.STAGE_COMPLETED)).hasSize(1);
+    }
+
+    /**
+     * A versão nova com uma cópia da Atividade {@code index} do Estágio 1 no fim dele, com a chave
+     * {@code s1-<tipo>-again} (e os itens renomeados, porque o {@code itemKey} é único na Unidade);
+     * devolve a chave.
+     */
+    private String publishWithCopyInStageOne(int index) throws Exception {
+        ObjectNode bundle = validBundle();
+        ArrayNode activities = (ArrayNode) bundle.at("/stages/0/activities");
+        ObjectNode extra = (ObjectNode) activities.get(index).deepCopy();
+        String key = "s1-" + extra.get("type").asString() + "-again";
+        extra.put("activityKey", key);
+        for (JsonNode item : extra.path("items")) {
+            ((ObjectNode) item).put("itemKey", item.get("itemKey").asString() + "-again");
+        }
+        activities.add(extra);
+        this.versionId = publish(bundle);
+        return key;
+    }
+
+    /**
+     * Qualquer registro da Atividade opcional conta (história 3.8): conclusão VIEWED, pulo SKIPPED,
+     * Acerto e Erro. Depois dele o {@code optionalNext} some, e a conclusão do Estágio 1 continua a
+     * primeira.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"VIEWED", "SKIPPED", "RIGHT", "WRONG"})
+    void everyRecordOfTheOptionalActivityClearsOptionalNext(String record) throws Exception {
+        storedStageOne(SPEECH);
+        send(COMPLETIONS, skipSpeech()).andExpect(status().isOk());
+        String firstVersion = this.versionId;
+        int index =
+                switch (record) {
+                    case "VIEWED" -> 1;
+                    case "SKIPPED" -> 4;
+                    default -> 0;
+                };
+        String key = publishWithCopyInStageOne(index);
+        dashboard()
+                .andExpect(
+                        jsonPath("$.data.units[0].stages[0].optionalNext.activityKey").value(key));
+
+        boolean completion = record.equals("VIEWED") || record.equals("SKIPPED");
+        ObjectNode body =
+                completion
+                        ? completion(key, record)
+                        : attempt(
+                                key,
+                                "s1-greetings-hello-again",
+                                record.equals("RIGHT") ? "nice-to-meet-you-too" : "goodbye",
+                                "s1-greetings-pronoun-again",
+                                "yes");
+        send(completion ? COMPLETIONS : ATTEMPTS, body).andExpect(status().isOk());
 
         dashboard()
                 .andExpect(status().isOk())

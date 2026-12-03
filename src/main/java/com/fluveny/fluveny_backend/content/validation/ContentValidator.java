@@ -617,6 +617,8 @@ public final class ContentValidator {
             }
         }
 
+        checkSwipeItemReferences(unitFile, unit, stageOrder, report);
+
         scope.unitKeys.forEach((name, values) ->
                 values.forEach((key, places) -> {
                     if (places.size() > 1) {
@@ -637,6 +639,99 @@ public final class ContentValidator {
                     }
                 }));
         return unit;
+    }
+
+    /**
+     * Gosto que não existe (história 3.8): todo {@code whenLikes} (Escolha, Fala, Lacunas, Extra
+     * Help) e todo placeholder {@code {likes.<item>}} da gramática, em qualquer texto da Unidade,
+     * aponta para o {@code itemKey} de um cartão de algum Swipe da mesma Unidade; senão o gosto
+     * nunca teria valor e a entrada nunca se aplicaria ({@code UNKNOWN_SWIPE_ITEM}). Valor fora do
+     * formato do {@code itemKey} fica só no erro de schema ou no {@code UNKNOWN_PLACEHOLDER}.
+     */
+    private static void checkSwipeItemReferences(
+            String unitFile, JsonNode unit, List<StageDoc> stages, Report report) {
+        Set<String> items = new HashSet<>();
+        for (StageDoc doc : stages) {
+            if (doc.node() == null) {
+                continue;
+            }
+            for (JsonNode activity : doc.node().path("activities")) {
+                if (SwipeActivity.TYPE.equals(activity.path("type").asString(null))) {
+                    for (JsonNode item : activity.path("items")) {
+                        if (item.path("itemKey").isString()) {
+                            items.add(item.get("itemKey").asString());
+                        }
+                    }
+                }
+            }
+        }
+        if (unit != null) {
+            findSwipeItemReferences(unit, unit, "", unitFile, items, report);
+        }
+        for (StageDoc doc : stages) {
+            if (doc.node() != null) {
+                findSwipeItemReferences(doc.node(), doc.node(), "", doc.file(), items, report);
+            }
+        }
+    }
+
+    private static void findSwipeItemReferences(
+            JsonNode document,
+            JsonNode node,
+            String pointer,
+            String file,
+            Set<String> items,
+            Report report) {
+        if (node.isObject()) {
+            for (var property : node.properties()) {
+                String child = pointer + "/" + JsonPointers.escape(property.getKey());
+                JsonNode value = property.getValue();
+                if ("whenLikes".equals(property.getKey()) && value.isString()) {
+                    String itemKey = value.asString();
+                    if (isSwipeItemKey(itemKey) && !items.contains(itemKey)) {
+                        report.add(
+                                file,
+                                child,
+                                JsonPointers.nearestKey(document, child),
+                                ContentRule.UNKNOWN_SWIPE_ITEM,
+                                "O whenLikes "
+                                        + itemKey
+                                        + " não é itemKey de nenhum Swipe da Unidade.");
+                    }
+                    continue;
+                }
+                findSwipeItemReferences(document, value, child, file, items, report);
+            }
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                findSwipeItemReferences(
+                        document, node.get(i), pointer + "/" + i, file, items, report);
+            }
+        } else if (node.isString()) {
+            Matcher matcher = PLACEHOLDER.matcher(node.asString());
+            while (matcher.find()) {
+                String name = matcher.group(1);
+                if (name.startsWith(LIKES_PREFIX) && isChoicePlaceholder(name)) {
+                    String itemKey = name.substring(LIKES_PREFIX.length());
+                    if (!items.contains(itemKey)) {
+                        report.add(
+                                file,
+                                pointer,
+                                JsonPointers.nearestKey(document, pointer),
+                                ContentRule.UNKNOWN_SWIPE_ITEM,
+                                "O placeholder {"
+                                        + name
+                                        + "} não aponta para itemKey de nenhum Swipe da Unidade.");
+                    }
+                }
+            }
+        }
+    }
+
+    /** Se o valor tem o formato do {@code itemKey} do Swipe (o de {@code {likes.<item>}}). */
+    private static boolean isSwipeItemKey(String itemKey) {
+        return itemKey.length() <= SwipeItem.MAX_ITEM_KEY_LENGTH
+                && SWIPE_ITEM_KEY.matcher(itemKey).matches();
     }
 
     /** Regras que valem para qualquer arquivo da Unidade: textos, mídia e chaves. */

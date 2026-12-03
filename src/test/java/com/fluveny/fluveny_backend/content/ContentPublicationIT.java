@@ -604,6 +604,9 @@ class ContentPublicationIT {
     @Test
     void aProfileGapsWithoutAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
+        // O gosto do Extra Help aponta para um Swipe da Unidade (3.8); o Swipe, sem
+        // sinceAppVersion, também é recusado, no fim.
+        SwipeFixtures.addSwipe(bundle);
         ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
         assertThat(gaps.get("type").asString()).isEqualTo("gaps");
         gaps.put("profile", true);
@@ -621,7 +624,8 @@ class ContentPublicationIT {
         publish(UNIT, bundle)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
-                .andExpect(jsonPath("$.errors.length()").value(3))
+                .andExpect(jsonPath("$.errors.length()").value(4))
+                .andExpect(jsonPath("$.errors[3].pointer").value("/activities/10/type"))
                 .andExpect(jsonPath("$.errors[0].pointer").value("/activities/6/profile"))
                 .andExpect(
                         jsonPath("$.errors[1].pointer").value("/activities/6/items/1/personalized"))
@@ -663,6 +667,7 @@ class ContentPublicationIT {
     @Test
     void aPersonalizedChoiceWithoutAppVersionIs422AndASceneIsNot() throws Exception {
         ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
         ObjectNode choice = (ObjectNode) bundle.at("/stages/0/activities/0");
         assertThat(choice.get("type").asString()).isEqualTo("choice");
         ((ObjectNode) choice.at("/items/1"))
@@ -673,7 +678,9 @@ class ContentPublicationIT {
         publish(UNIT, bundle)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
-                .andExpect(jsonPath("$.errors.length()").value(1))
+                // O Swipe dos gostos também não tem sinceAppVersion.
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors[1].pointer").value("/activities/10/type"))
                 .andExpect(
                         jsonPath("$.errors[0].pointer").value("/activities/0/items/1/personalized"))
                 .andExpect(jsonPath("$.errors[0].key").value(choice.get("activityKey").asString()))

@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.content.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.fluveny.fluveny_backend.content.SwipeFixtures;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ArrayNode;
@@ -29,6 +30,7 @@ class ChoicePersonalizedRulesTest {
     /** A Escolha {@code s2-flags}, com um {@code personalized} cujo gosto vale "japan". */
     private ObjectNode flags(String variant) throws Exception {
         this.bundle = ContentValidatorBundleTest.bundle("valid");
+        SwipeFixtures.addSwipe(this.bundle);
         ObjectNode activity =
                 (ObjectNode) this.bundle.get("stages").get(1).get("activities").get(0);
         if (variant != null) {

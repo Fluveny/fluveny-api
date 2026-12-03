@@ -113,6 +113,14 @@ public enum ContentRule {
     PERSONALIZED_WITHOUT_CHOICE,
 
     /**
+     * Gosto que não existe (história 3.8): um {@code whenLikes} (Escolha, Fala, Lacunas, Extra
+     * Help) ou um placeholder {@code {likes.<item>}} da gramática, em qualquer texto, com um item
+     * que não é {@code itemKey} de nenhum Swipe da mesma Unidade: o gosto nunca teria valor.
+     * Ponteiro no {@code whenLikes} ou no texto (na variante de pronome).
+     */
+    UNKNOWN_SWIPE_ITEM,
+
+    /**
      * Build a Sentence (história 3.5) com forma aceita que não se monta com os blocos: em alguma
      * variante de pronome, nenhuma sequência de blocos distintos forma a frase (ponteiro na forma),
      * ou ela só se monta com outro número de blocos que {@code blocks − leftOver} (ponteiro em

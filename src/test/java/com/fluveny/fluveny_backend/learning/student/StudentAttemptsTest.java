@@ -11,6 +11,7 @@ import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.account.StudentAvatar;
 import com.fluveny.fluveny_backend.account.StudentLikes;
 import com.fluveny.fluveny_backend.account.StudentLikes.Preference;
+import com.fluveny.fluveny_backend.content.SwipeFixtures;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.metrics.EventType;
 import com.fluveny.fluveny_backend.metrics.infrastructure.Event;
@@ -398,6 +399,7 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
      */
     private void publishProfile() throws Exception {
         ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
         ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
         assertThat(gaps.get("activityKey").asString()).isEqualTo(GAPS);
         gaps.put("profile", true);
@@ -463,6 +465,7 @@ class StudentAttemptsTest extends StudentLearningTestSupport {
      */
     private void publishPersonalizedChoice() throws Exception {
         ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
         ObjectNode choice = (ObjectNode) bundle.at("/stages/0/activities/0");
         assertThat(choice.get("activityKey").asString()).isEqualTo("s1-greetings");
         ((ObjectNode) choice.get("items").get(0))
