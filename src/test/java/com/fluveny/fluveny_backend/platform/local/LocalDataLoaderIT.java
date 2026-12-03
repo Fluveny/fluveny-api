@@ -48,11 +48,11 @@ class LocalDataLoaderIT {
         assertThat(count()).as("carregado na partida").isEqualTo(2);
 
         // Os carregadores de content (@Order(100)), account (@Order(150)), auth (@Order(160)),
-        // mail (@Order(170)), learning (@Order(200)) e metrics (@Order(300)) rodam depois dos
-        // dois de teste.
+        // mail (@Order(170)), learning (@Order(200)), metrics (@Order(300)) e survey (@Order(310))
+        // rodam depois dos dois de teste.
         assertThat(this.loader.load())
                 .containsSubsequence("first", "second", "content")
-                .endsWith("account", "auth", "mail", "learning", "metrics");
+                .endsWith("account", "auth", "mail", "learning", "metrics", "survey");
         this.mvc
                 .perform(post("/local/seed"))
                 .andExpect(status().isOk())
@@ -104,6 +104,14 @@ class LocalDataLoaderIT {
                 .map(index -> index.getString("name"))
                 .into(sessionIndexes);
         assertThat(sessionIndexes).contains("tokenHash_unique", "expiresAt_ttl");
+        // O de survey recria o de survey_responses (história 3.10).
+        List<String> surveyIndexes = new ArrayList<>();
+        this.mongoTemplate
+                .getCollection("survey_responses")
+                .listIndexes()
+                .map(index -> index.getString("name"))
+                .into(surveyIndexes);
+        assertThat(surveyIndexes).contains("userId_unique");
         // E os quatro Alunos de teste voltam (o desativado entrou na 2.3; o atrasado, na 2.8).
         assertThat(this.mongoTemplate.getCollection("users").countDocuments()).isEqualTo(4);
     }

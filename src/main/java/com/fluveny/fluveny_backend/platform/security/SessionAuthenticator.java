@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.platform.security;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Porta da sessão do usuário (AD-12, história 2.1): a {@code platform} lê o token do cookie {@link
@@ -27,12 +28,18 @@ public interface SessionAuthenticator {
      * @param userId o id do usuário, a única fonte do {@code userId} nas rotas
      * @param role o papel do usuário
      * @param renewedUntil o novo vencimento, se a sessão foi renovada agora; senão {@code null}
+     * @param metricsId o identificador de {@code events} da conta (história 3.10); nulo na equipe
      */
-    record AuthenticatedSession(String userId, Role role, Instant renewedUntil) {
+    record AuthenticatedSession(String userId, Role role, Instant renewedUntil, UUID metricsId) {
 
         public AuthenticatedSession {
             Objects.requireNonNull(userId, "userId");
             Objects.requireNonNull(role, "role");
+        }
+
+        /** Uma sessão sem {@code metricsId} (a equipe). */
+        public AuthenticatedSession(String userId, Role role, Instant renewedUntil) {
+            this(userId, role, renewedUntil, null);
         }
     }
 }

@@ -231,6 +231,7 @@ A coleção `events` (dona `metrics`, AD-14) é append-only, e só o `MetricsPub
 | `ACTIVITY_COMPLETED` | `metricsId`, `unitKey`, `versionId`, `activityKey`, `outcome`, `activityType`, `resultPct` (só no `GRADED`), `firstAttempt`, `extraHelp`, `studyTimeMs` | `learning`, só quem grava o `ActivityResult` (história 2.4) com `firstAttempt: true`; no refazer (`replay: true`, história 2.7), com `firstAttempt: false`, sem gravar |
 | `STAGE_COMPLETED` do Aluno | `metricsId`, `unitKey`, `versionId` (a publicada), `stageKey` | `learning`, só quem grava a conclusão em `unit_progress` (história 2.5); uma vez por `(metricsId, unitKey, stageKey)` |
 | `UNIT_COMPLETED` | só o `metricsId` | `learning`, só quem grava a conclusão da Unidade em `unit_progress` (história 3.9); a migração do Visitante não publica |
+| `SURVEY_ANSWERED` | `metricsId`, `confidence`, `overall` (1 a 5) | `survey`, na mesma transação que grava a resposta da pesquisa (história 3.10); nunca o comentário |
 
 O `POST /api/v1/students/me/events` responde `500` se a gravação do `ACTIVITY_STARTED` falhar, porque o evento é o próprio pedido; nas Tentativas e conclusões, a falha ao publicar o `ACTIVITY_COMPLETED` não muda a resposta.
 
@@ -292,6 +293,13 @@ O `POST /api/v1/students/me/events` responde `500` se a gravação do `ACTIVITY_
 - **`badges`** (dona `learning`): um documento por `(userId, badgeKey)`, índice único `userId_badgeKey` (`LearningIndexes`), sem TTL, com `unitKey`, `versionId`, `name`, `mediaKey`, `criteria` (copiados do catálogo, para o Badge continuar no perfil se sair dele), `earnedAt` e `skippedCount`. O insert é um `upsert` só com `$setOnInsert`, que não lança com o Badge já gravado (vale dentro da transação). É dado pessoal ligado ao `userId`: a exclusão da conta apaga.
 - **`GET /api/v1/students/me/units/{unitKey}/summary`** (dona `learning`, `@RequiresRole(Role.STUDENT)`, tag `students`): `StudentUnitSummary` `{unitKey, versionId, completedAt, xpAwarded, averageResultPct?, skippedCount, studyTimeMs, badge?}`, com `versionId`, `completedAt` e `skippedCount` da conclusão e XP, média e tempo somados sobre as Atividades da versão publicada (como o resumo do Estágio). Reconcilia como o painel. Unidade não concluída: `409 UNIT_NOT_COMPLETED`; fora do publicado: `404 NOT_FOUND`.
 - **`GET /api/v1/students/me/badges`** (dona `learning`, `@RequiresRole(Role.STUDENT)`, tag `students`): `StudentBadges` `{badges: [{badgeKey, unitKey, name, mediaKey, criteria, earnedAt}]}`, pela ordem da concessão. O catálogo com os Badges "Locked" é da 3.16.
+
+### Pesquisa de satisfação (história 3.10)
+
+- **`survey_responses`** (dona `survey`, a única que escreve): um documento por Aluno, `{userId, confidence, overall, comment?, answeredAt}`, índice único `userId_unique` (`SurveyIndexes`, criado na partida e pelo carregador local, que não grava resposta). `comment` é texto puro, sem os espaços das pontas; vazio fica ausente. É dado pessoal: a exclusão da conta apaga (`SurveyDeletionHandler`, no `AccountDeletionRequested`).
+- **`GET /api/v1/students/me/survey`** (`@RequiresRole(Role.STUDENT)`, tag `students`): `SurveyStatus` `{answered, answeredAt?}`.
+- **`POST /api/v1/students/me/survey`** (`STUDENT`): `SurveyAnswer` `{confidence, overall, comment?}`, corpo fechado; notas inteiras de 1 a 5, `comment` até 1000 caracteres `[ASSUMPTION]`. Fora disso ou com campo desconhecido, `400 VALIDATION_FAILED`. Grava a resposta e o `SURVEY_ANSWERED` (só as notas e o `metricsId`, que vem da sessão) na mesma transação Mongo, com a retentativa do `TransientTransactionError`; uma falha responde `500` sem gravar nada, e o App pode repetir. `201` com `{answered: true, answeredAt}`. Uma resposta por Aluno: a segunda, inclusive simultânea, dá `409 SURVEY_ALREADY_ANSWERED` sem gravar nem publicar; o `409` quer dizer que a resposta já está gravada, e o App trata como sucesso (por exemplo, ao repetir depois de perder o `201`). Com a sessão do navegador (cookie), exige `X-Fluveny-Client`. O servidor não confere se a Unidade foi concluída (seria `survey -> learning`, fora da AD-3): quem oferece a pesquisa é o App.
+- **`metricsId` na sessão:** o `Sessions.authenticate` já lê a conta a cada requisição, e o `SessionPrincipal` leva o `metricsId` (nulo na equipe). Assim `survey` publica o evento sem depender de `account`.
 
 ### Entrar e sair (história 2.3)
 

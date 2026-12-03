@@ -16,6 +16,9 @@ import com.fluveny.fluveny_backend.learning.student.EarnedBadge;
 import com.fluveny.fluveny_backend.learning.student.UnitProgressStore;
 import com.fluveny.fluveny_backend.platform.events.AccountDeletionRequested;
 import com.fluveny.fluveny_backend.platform.security.OpaqueTokens;
+import com.fluveny.fluveny_backend.survey.SurveyAnswer;
+import com.fluveny.fluveny_backend.survey.SurveyResponses;
+import com.fluveny.fluveny_backend.survey.infrastructure.SurveyResponseStore;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -78,6 +81,10 @@ class AccountDeletionIT {
     @Autowired private UnitProgressStore progress;
 
     @Autowired private BadgeStore badges;
+
+    @Autowired private SurveyResponses surveys;
+
+    @Autowired private SurveyResponseStore surveyResponses;
 
     @BeforeEach
     void clean() {
@@ -232,6 +239,11 @@ class AccountDeletionIT {
                         1));
     }
 
+    /** História 3.10: a resposta da pesquisa, com o comentário, e o {@code SURVEY_ANSWERED}. */
+    private void surveyFor(String userId, String metricsId, String comment) {
+        this.surveys.answer(userId, UUID.fromString(metricsId), new SurveyAnswer(4, 5, comment));
+    }
+
     private static String throttleKey(String email) {
         return OpaqueTokens.hash("fluveny-login-throttle\naccount\n" + email);
     }
@@ -263,9 +275,13 @@ class AccountDeletionIT {
         // Nada liga o deviceId do Visitante à conta (2.6).
         assertThat(stored.containsKey("deviceId")).isFalse();
         progressFor(userId);
+        // O comentário com o nome: some com a conta.
+        surveyFor(userId, metricsId, "Thanks, I am " + NAME);
         String other = signup("bia@example.com");
         String otherId = user("bia@example.com").getObjectId("_id").toHexString();
         progressFor(otherId);
+        surveyFor(otherId, user("bia@example.com").getString("metricsId"), "Nice unit");
+        assertThat(all("survey_responses")).hasSize(2);
 
         assertThat(all("sessions")).hasSize(3);
         assertThat(all("one_time_tokens")).hasSizeGreaterThanOrEqualTo(2);
@@ -351,6 +367,26 @@ class AccountDeletionIT {
         assertThat(this.badges.findByUser(otherId)).hasSize(1);
         assertThat(this.badges.findByUser(userId)).isEmpty();
         assertThat(all("badges")).hasSize(1);
+        assertThat(this.surveyResponses.find(userId)).isEmpty();
+        assertThat(this.surveyResponses.find(otherId)).isPresent();
+        assertThat(all("survey_responses")).hasSize(1);
+        assertThat(
+                        all("events").stream()
+                                .filter(event ->
+                                        metricsId.equals(event.getString("metricsId"))
+                                                && "SURVEY_ANSWERED"
+                                                        .equals(event.getString("type")))
+                                .toList())
+                .singleElement()
+                .satisfies(event ->
+                        assertThat(event.keySet())
+                                .containsExactlyInAnyOrder(
+                                        "_id",
+                                        "type",
+                                        "occurredAt",
+                                        "metricsId",
+                                        "confidence",
+                                        "overall"));
         assertThat(user("bia@example.com")).isNotNull();
         assertThat(
                         this.mongo
@@ -441,6 +477,7 @@ class AccountDeletionIT {
         login("ana@example.com", "errada99").andExpect(status().isUnauthorized());
         String userId = user("ana@example.com").getObjectId("_id").toHexString();
         progressFor(userId);
+        surveyFor(userId, user("ana@example.com").getString("metricsId"), null);
         long mails = all("mail_outbox").size();
         long tokens = all("one_time_tokens").size();
         List<Document> throttle = all("login_throttle");
@@ -458,9 +495,11 @@ class AccountDeletionIT {
         assertThat(this.results.findByUser(userId)).hasSize(1);
         assertThat(this.progress.findByUser(userId)).hasSize(1);
         assertThat(this.badges.findByUser(userId)).hasSize(1);
+        assertThat(this.surveyResponses.find(userId)).isPresent();
         assertThat(all("mail_outbox")).hasSize((int) mails);
         assertThat(all("one_time_tokens")).hasSize((int) tokens);
-        // Os tratadores de auth, mail e learning rodaram antes (HANDLER_ORDER) e foram desfeitos.
+        // Os tratadores de auth, mail, learning e survey rodaram antes (HANDLER_ORDER) e foram
+        // desfeitos.
         assertThat(all("sessions")).hasSize(1);
         assertThat(all("login_throttle")).containsExactlyInAnyOrderElementsOf(throttle);
 

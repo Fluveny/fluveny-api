@@ -53,6 +53,12 @@ class MongoEventStore implements EventStore {
         if (event.studyTimeMs() != null) {
             document.append("studyTimeMs", event.studyTimeMs());
         }
+        if (event.confidence() != null) {
+            document.append("confidence", event.confidence());
+        }
+        if (event.overall() != null) {
+            document.append("overall", event.overall());
+        }
         putIfPresent(document, STAGE_COMPLETION_KEY, event.stageCompletionKey());
         try {
             this.mongo.insert(document, COLLECTION);
