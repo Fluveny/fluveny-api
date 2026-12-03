@@ -93,7 +93,7 @@ class ChoicePersonalizedRulesTest {
                                 ContentRule.CHOICE_VARIANT_MISMATCH));
 
         activity = flags("truefalse");
-        ((ObjectNode) this.bundle.get("media")).removeAll();
+        ((ObjectNode) this.bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
         ObjectNode item = (ObjectNode) activity.get("items").get(0);
         ArrayNode options = item.putArray("options");
         options.addObject().put("optionKey", "true").put("text", "True");

@@ -11,6 +11,8 @@ import com.fluveny.fluveny_backend.LocalMongoContainer;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.student.ActivityResult;
 import com.fluveny.fluveny_backend.learning.student.ActivityResultStore;
+import com.fluveny.fluveny_backend.learning.student.BadgeStore;
+import com.fluveny.fluveny_backend.learning.student.EarnedBadge;
 import com.fluveny.fluveny_backend.learning.student.UnitProgressStore;
 import com.fluveny.fluveny_backend.platform.events.AccountDeletionRequested;
 import com.fluveny.fluveny_backend.platform.security.OpaqueTokens;
@@ -49,8 +51,8 @@ import tools.jackson.databind.json.JsonMapper;
  * A exclusão da conta contra o Mongo (história 2.10, FR-6, NFR7): a matriz da rota e o teste
  * obrigatório de exclusão. Monta um Aluno com tudo o que dá para criar hoje (duas sessões, tokens
  * de confirmação e de troca de e-mail, {@code pendingEmail}, falhas de login, e-mails na fila,
- * Progresso e eventos), exclui e varre todas as coleções do banco: falha se uma coleção não está no
- * {@link AccountDeletionInventory} ou se sobra qualquer dado que leve à pessoa.
+ * Progresso com Badge e eventos), exclui e varre todas as coleções do banco: falha se uma coleção
+ * não está no {@link AccountDeletionInventory} ou se sobra qualquer dado que leve à pessoa.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,6 +76,8 @@ class AccountDeletionIT {
     @Autowired private ActivityResultStore results;
 
     @Autowired private UnitProgressStore progress;
+
+    @Autowired private BadgeStore badges;
 
     @BeforeEach
     void clean() {
@@ -208,6 +212,24 @@ class AccountDeletionIT {
                 "s1-meet-alex",
                 "sha256:" + "a".repeat(64),
                 Instant.parse("2026-11-23T12:01:00Z"));
+        // História 3.9: a conclusão da Unidade e o Badge.
+        this.progress.completeUnit(
+                userId,
+                "unit-1",
+                "sha256:" + "a".repeat(64),
+                Instant.parse("2026-11-23T12:02:00Z"),
+                1);
+        this.badges.insertIfAbsent(
+                new EarnedBadge(
+                        userId,
+                        "campus-explorer",
+                        "unit-1",
+                        "sha256:" + "a".repeat(64),
+                        "Campus Explorer",
+                        "badge-campus-explorer",
+                        "Finish every stage of Unit 1.",
+                        Instant.parse("2026-11-23T12:02:00Z"),
+                        1));
     }
 
     private static String throttleKey(String email) {
@@ -326,6 +348,9 @@ class AccountDeletionIT {
         assertThat(sessionStatus(other)).isEqualTo(200);
         assertThat(this.results.findByUser(otherId)).hasSize(1);
         assertThat(this.progress.findByUser(otherId)).hasSize(1);
+        assertThat(this.badges.findByUser(otherId)).hasSize(1);
+        assertThat(this.badges.findByUser(userId)).isEmpty();
+        assertThat(all("badges")).hasSize(1);
         assertThat(user("bia@example.com")).isNotNull();
         assertThat(
                         this.mongo
@@ -432,6 +457,7 @@ class AccountDeletionIT {
         assertThat(sessionStatus(token)).isEqualTo(200);
         assertThat(this.results.findByUser(userId)).hasSize(1);
         assertThat(this.progress.findByUser(userId)).hasSize(1);
+        assertThat(this.badges.findByUser(userId)).hasSize(1);
         assertThat(all("mail_outbox")).hasSize((int) mails);
         assertThat(all("one_time_tokens")).hasSize((int) tokens);
         // Os tratadores de auth, mail e learning rodaram antes (HANDLER_ORDER) e foram desfeitos.

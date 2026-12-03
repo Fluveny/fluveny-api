@@ -1,1 +1,6 @@
-{}
+{
+  "badge-campus-explorer": {
+    "kind": "image",
+    "source": "bundled"
+  }
+}

@@ -487,7 +487,7 @@ class StudentDashboardTest extends StudentLearningTestSupport {
         stageTwo.put("stageKey", "s2-renamed");
         stageTwo.putArray("activities").add(grammar);
         // Sem s2-flags, as bandeiras saem da mídia do pacote.
-        bundle.putObject("media");
+        ((ObjectNode) bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
         publish(bundle);
         send(ATTEMPTS, attempt("s2-flags", "s2-flags-brazil", "brazil")).andExpect(status().isOk());
         assertThat(this.learning.results)

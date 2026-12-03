@@ -66,9 +66,9 @@ public final class ContentValidator {
     /**
      * Chaves únicas dentro da própria lista (a da opção, a das Expressões Úteis, a da fala, a do
      * bloco de cartões e do Build a Sentence, a da resposta do Associar, a da palavra do banco das
-     * Lacunas, as das três abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code
-     * itemKey}, inclusive o do cartão, já é único na Unidade inteira, menos o do Swipe (veja {@link
-     * #UNIT_SCOPED_KEYS}).
+     * Lacunas, as das três abas do Grammar Time, as do cartaz e do verbete da Leitura e a do Badge
+     * no catálogo da Unidade, história 3.9). O {@code itemKey}, inclusive o do cartão, já é único
+     * na Unidade inteira, menos o do Swipe (veja {@link #UNIT_SCOPED_KEYS}).
      */
     private static final Set<String> LIST_SCOPED_KEYS =
             Set.of(
@@ -82,7 +82,8 @@ public final class ContentValidator {
                     "ruleKey",
                     "exampleKey",
                     "posterKey",
-                    "entryKey");
+                    "entryKey",
+                    "badgeKey");
 
     /**
      * Chaves únicas na Unidade inteira (AD-5), cada uma no próprio espaço. O {@code itemKey} do
@@ -152,6 +153,9 @@ public final class ContentValidator {
 
     /** As três formas da Leitura, na ordem do schema (história 3.3). */
     private static final List<String> READING_SHAPES = List.of("paragraphs", "posters", "entries");
+
+    /** A regra do Badge de conclusão da Unidade (história 3.9). */
+    private static final String UNIT_COMPLETED_RULE = "UNIT_COMPLETED";
 
     /** As opções do V/F, nessa ordem (história 3.1). */
     private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
@@ -569,6 +573,7 @@ public final class ContentValidator {
                 }
             });
             checkDocument(unit, ContentSchemas.UNIT, unitFile, scope, report);
+            checkBadges(unit, unitFile, scope.media, report);
         } else {
             stageOrder.addAll(stageDocs.values());
         }
@@ -639,6 +644,53 @@ public final class ContentValidator {
                     }
                 }));
         return unit;
+    }
+
+    /**
+     * O catálogo de Badges do {@code unit.json} (história 3.9, AD-9): no máximo um Badge {@code
+     * UNIT_COMPLETED} ({@code DUPLICATE_BADGE_RULE}, ponteiro em cada {@code rule} repetida), e a
+     * arte é imagem que vem no App ({@code MEDIA_NOT_BUNDLED_IMAGE}). {@code badgeKey} repetido é
+     * {@code DUPLICATE_KEY} ({@link #LIST_SCOPED_KEYS}); {@code mediaKey} fora do manifesto, {@code
+     * MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema.
+     */
+    private static void checkBadges(
+            JsonNode unit, String unitFile, Map<String, JsonNode> media, Report report) {
+        JsonNode badges = unit.path("badges");
+        if (!badges.isArray()) {
+            // badges fora do formato já é erro de schema.
+            return;
+        }
+        List<Integer> unitCompleted = new ArrayList<>();
+        for (int i = 0; i < badges.size(); i++) {
+            JsonNode badge = badges.get(i);
+            if (UNIT_COMPLETED_RULE.equals(badge.path("rule").path("type").asString(null))) {
+                unitCompleted.add(i);
+            }
+            JsonNode mediaKey = badge.path("mediaKey");
+            JsonNode entry = mediaKey.isString() ? media.get(mediaKey.asString()) : null;
+            if (entry != null
+                    && (!"image".equals(entry.path("kind").asString(null))
+                            || !"bundled".equals(entry.path("source").asString(null)))) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/mediaKey",
+                        mediaKey.asString(),
+                        ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
+                        "A arte do Badge precisa ser kind image e source bundled.");
+            }
+        }
+        if (unitCompleted.size() > 1) {
+            for (int i : unitCompleted) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/rule",
+                        badges.get(i).path("badgeKey").asString(null),
+                        ContentRule.DUPLICATE_BADGE_RULE,
+                        "A Unidade tem "
+                                + unitCompleted.size()
+                                + " Badges UNIT_COMPLETED; ela concede no máximo um.");
+            }
+        }
     }
 
     /**

@@ -94,6 +94,25 @@ public class MetricsPublisher {
     }
 
     /**
+     * A Unidade concluída pelo Aluno (história 3.9, AD-9), publicada só por quem gravou a conclusão
+     * em {@code unit_progress}: só o {@code metricsId}, sem campos próprios (os que a spine lista
+     * para o {@code UNIT_COMPLETED}).
+     */
+    public void studentUnitCompleted(UUID metricsId) {
+        append(
+                new Event(
+                        EventType.UNIT_COMPLETED,
+                        now(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        metricsId(metricsId),
+                        null));
+    }
+
+    /**
      * Uma abertura de Atividade pelo Aluno (história 2.4): o mesmo {@code ACTIVITY_STARTED} do
      * Visitante, com o {@code metricsId} no lugar do {@code deviceId}.
      */

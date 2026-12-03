@@ -42,7 +42,7 @@ class ChoiceVariantRulesTest {
      * as bandeiras, que ficariam sem uso.
      */
     private void trueFalse(ObjectNode activity, String... keys) {
-        ((ObjectNode) this.bundle.get("media")).removeAll();
+        ((ObjectNode) this.bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
         ObjectNode item = (ObjectNode) activity.get("items").get(0);
         ArrayNode options = item.putArray("options");
         for (String key : keys) {
@@ -204,7 +204,7 @@ class ChoiceVariantRulesTest {
                         .putObject("options")
                         .put("optionKey", "brazil");
             }
-            ((ObjectNode) this.bundle.get("media")).removeAll();
+            ((ObjectNode) this.bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
             // Com options fora do formato, o correctOptionKey também não acha a opção (regra da
             // 1.5, anterior à 3.1); nenhuma regra da variante ou da mídia aparece.
             List<ContentRule> expected =
