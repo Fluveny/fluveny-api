@@ -17,7 +17,8 @@ import org.springframework.stereotype.Service;
  * Sessões opacas (AD-12, história 2.1): o token são 32 bytes aleatórios em base64url, e {@code
  * sessions} guarda só o sha256 dele ({@link OpaqueTokens}). A sessão do {@code STUDENT} dura 30
  * dias e desliza: quando passou mais de 1 dia desde a última renovação, o vencimento volta a ser
- * agora + 30 dias.
+ * agora + 30 dias. A sessão da equipe ({@code ADMIN} e {@code CONTENT_CREATOR}, história 4.2) dura
+ * 12 horas absolutas, sem renovação ({@code [ASSUMPTION]}).
  *
  * <p>É a implementação da porta {@link SessionAuthenticator} da {@code platform}: a cada requisição
  * com token, confere a sessão, o vencimento e o {@code status} da conta em {@code account}. O token
@@ -28,6 +29,9 @@ public class Sessions implements SessionAuthenticator {
 
     /** A duração da sessão e do cookie do Aluno. */
     public static final Duration STUDENT_TTL = Duration.ofDays(30);
+
+    /** A duração da sessão e do cookie da equipe, sem renovação ({@code [ASSUMPTION]}). */
+    public static final Duration STAFF_TTL = Duration.ofHours(12);
 
     /** De quanto em quanto tempo a sessão desliza. */
     static final Duration RENEW_EVERY = Duration.ofDays(1);
@@ -52,9 +56,14 @@ public class Sessions implements SessionAuthenticator {
     public NewSession create(String userId, Role role) {
         String token = OpaqueTokens.generate();
         Instant now = now();
-        Instant expiresAt = now.plus(STUDENT_TTL);
+        Instant expiresAt = now.plus(ttl(role));
         this.store.insert(new Session(OpaqueTokens.hash(token), userId, role, now, expiresAt));
         return new NewSession(token, expiresAt);
+    }
+
+    /** Quanto dura a sessão do papel: 30 dias para o Aluno, 12 horas para a equipe. */
+    public static Duration ttl(Role role) {
+        return (role == Role.STUDENT) ? STUDENT_TTL : STAFF_TTL;
     }
 
     /**
@@ -108,7 +117,7 @@ public class Sessions implements SessionAuthenticator {
             return Optional.empty();
         }
         Instant renewedUntil = null;
-        // A última renovação foi em expiresAt - 30 dias.
+        // Só o Aluno desliza; a última renovação foi em expiresAt - 30 dias.
         if (user.get().role() == Role.STUDENT
                 && session.expiresAt().minus(STUDENT_TTL).plus(RENEW_EVERY).isBefore(now)) {
             renewedUntil = now.plus(STUDENT_TTL);
