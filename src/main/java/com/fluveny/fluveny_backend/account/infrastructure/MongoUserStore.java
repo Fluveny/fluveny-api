@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -77,6 +78,45 @@ class MongoUserStore implements UserStore {
                                 Document.class,
                                 COLLECTION))
                 .map(MongoUserStore::toUser);
+    }
+
+    @Override
+    public List<User> findByRole(Role role) {
+        if (role == null) {
+            return List.of();
+        }
+        return this.mongo
+                .find(
+                        Query.query(Criteria.where("role").is(role.name())),
+                        Document.class,
+                        COLLECTION)
+                .stream()
+                .map(MongoUserStore::toUser)
+                .toList();
+    }
+
+    @Override
+    public boolean activateInvited(
+            String id, String email, String passwordHash, Instant verifiedAt) {
+        if (id == null || !ObjectId.isValid(id) || email == null) {
+            return false;
+        }
+        return this.mongo
+                        .updateFirst(
+                                Query.query(
+                                        Criteria.where("_id")
+                                                .is(new ObjectId(id))
+                                                .and("email")
+                                                .is(email)
+                                                .and("status")
+                                                .is(AccountStatus.INVITED.name())),
+                                new Update()
+                                        .set("passwordHash", passwordHash)
+                                        .set("status", AccountStatus.ACTIVE.name())
+                                        .set("emailVerifiedAt", Date.from(verifiedAt)),
+                                COLLECTION)
+                        .getMatchedCount()
+                > 0;
     }
 
     @Override
@@ -286,7 +326,7 @@ class MongoUserStore implements UserStore {
         Update update =
                 new Update()
                         .set("passwordHash", user.passwordHash())
-                        .set("birthDate", user.birthDate().toString())
+                        .set("birthDate", isoDate(user.birthDate()))
                         .set("role", user.role().name())
                         .set("status", user.status().name())
                         .set("name", user.name())
@@ -312,7 +352,7 @@ class MongoUserStore implements UserStore {
         Document document =
                 new Document("email", user.email())
                         .append("passwordHash", user.passwordHash())
-                        .append("birthDate", user.birthDate().toString())
+                        .append("birthDate", isoDate(user.birthDate()))
                         .append("role", user.role().name())
                         .append("status", user.status().name())
                         .append("metricsId", user.metricsId().toString())
@@ -333,11 +373,12 @@ class MongoUserStore implements UserStore {
 
     private static User toUser(Document document) {
         String pronounSet = document.getString("pronounSet");
+        String birthDate = document.getString("birthDate");
         return new User(
                 document.getObjectId("_id").toHexString(),
                 document.getString("email"),
                 document.getString("passwordHash"),
-                LocalDate.parse(document.getString("birthDate")),
+                (birthDate == null) ? null : LocalDate.parse(birthDate),
                 Role.valueOf(document.getString("role")),
                 AccountStatus.valueOf(document.getString("status")),
                 UUID.fromString(document.getString("metricsId")),
@@ -393,6 +434,11 @@ class MongoUserStore implements UserStore {
 
     private static String name(Enum<?> value) {
         return (value == null) ? null : value.name();
+    }
+
+    /** A data de nascimento em ISO; nula na conta da equipe (história 4.1). */
+    private static String isoDate(LocalDate date) {
+        return (date == null) ? null : date.toString();
     }
 
     private static Date date(Instant instant) {

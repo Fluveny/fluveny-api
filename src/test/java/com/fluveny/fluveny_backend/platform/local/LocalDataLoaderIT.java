@@ -112,8 +112,9 @@ class LocalDataLoaderIT {
                 .map(index -> index.getString("name"))
                 .into(surveyIndexes);
         assertThat(surveyIndexes).contains("userId_unique");
-        // E os quatro Alunos de teste voltam (o desativado entrou na 2.3; o atrasado, na 2.8).
-        assertThat(this.mongoTemplate.getCollection("users").countDocuments()).isEqualTo(4);
+        // E os quatro Alunos de teste voltam (o desativado entrou na 2.3; o atrasado, na 2.8), com
+        // o Administrador e o Criador de teste (4.1).
+        assertThat(this.mongoTemplate.getCollection("users").countDocuments()).isEqualTo(6);
     }
 
     private long count() {

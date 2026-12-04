@@ -40,13 +40,16 @@ import org.springframework.stereotype.Component;
  *       #OVERDUE_DAYS} dias atrás, para a faixa {@code emailConfirmationOverdue} (história 2.8). O
  *       {@code createdAt} só é gravado na criação: nos {@code seed} seguintes, a conta fica mais
  *       velha, e a faixa continua.
+ *   <li>{@value #ADMIN}, {@code ADMIN}, e {@value #CONTENT_CREATOR}, {@code CONTENT_CREATOR}, as
+ *       contas da equipe (história 4.1), {@code ACTIVE}, com o e-mail confirmado, sem data de
+ *       nascimento nem consentimento de Aluno.
  * </ul>
  *
  * <p>Cada {@code seed} desfaz a troca de e-mail pendente (história 2.9) e volta nome, país e
  * pronomes aos de cima.
  *
- * <p>Sem {@code LOCAL_SEED_PASSWORD}, ou com ela fora da {@link PasswordPolicy}, os Alunos não são
- * criados, um aviso vai para o log e a API sobe do mesmo jeito.
+ * <p>Sem {@code LOCAL_SEED_PASSWORD}, ou com ela fora da {@link PasswordPolicy}, os Alunos e a
+ * equipe não são criados, um aviso vai para o log e a API sobe do mesmo jeito.
  */
 @Component
 @Profile("local")
@@ -62,6 +65,10 @@ class AccountLocalSeeder implements LocalDataSeeder {
     static final String OVERDUE = "aluno.atrasado@fluveny.local";
 
     static final int OVERDUE_DAYS = 8;
+
+    static final String ADMIN = "admin@fluveny.local";
+
+    static final String CONTENT_CREATOR = "criador@fluveny.local";
 
     /** O país de {@value #WITH_PRONOUNS}, para a tela Conta (história 2.9). */
     static final String COUNTRY = "Brazil";
@@ -114,13 +121,14 @@ class AccountLocalSeeder implements LocalDataSeeder {
         try {
             password = this.seedPassword.value();
         } catch (IllegalStateException ex) {
-            log.warn("Alunos de teste não criados: {}", ex.getMessage());
+            log.warn("Alunos e equipe de teste não criados: {}", ex.getMessage());
             return;
         }
         if (PasswordPolicy.violation(password).isPresent()) {
             // Nunca a senha.
             log.warn(
-                    "Alunos de teste não criados: LOCAL_SEED_PASSWORD fora da regra de senha. {}",
+                    "Alunos e equipe de teste não criados: LOCAL_SEED_PASSWORD fora da regra de"
+                            + " senha. {}",
                     PasswordPolicy.MESSAGE);
             return;
         }
@@ -149,6 +157,8 @@ class AccountLocalSeeder implements LocalDataSeeder {
                         AccountStatus.ACTIVE,
                         Duration.ofDays(OVERDUE_DAYS),
                         null));
+        this.users.upsertByEmail(staff(ADMIN, hash, "Admin", Role.ADMIN));
+        this.users.upsertByEmail(staff(CONTENT_CREATOR, hash, "Criador", Role.CONTENT_CREATOR));
         // A troca de e-mail pendente é desfeita: o link dela não vale mais.
         for (String email : List.of(WITH_PRONOUNS, WITHOUT_PRONOUNS, DEACTIVATED, OVERDUE)) {
             this.users
@@ -156,6 +166,28 @@ class AccountLocalSeeder implements LocalDataSeeder {
                     .ifPresent(
                             user -> this.tokens.deleteByUser(user.id(), TokenPurpose.EMAIL_CHANGE));
         }
+    }
+
+    /** Uma conta da equipe, ativa e confirmada, sem data de nascimento nem termos. */
+    private User staff(String email, String hash, String name, Role role) {
+        Instant now = this.clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        return new User(
+                null,
+                email,
+                hash,
+                null,
+                role,
+                AccountStatus.ACTIVE,
+                UUID.randomUUID(),
+                name,
+                null,
+                null,
+                null,
+                null,
+                now,
+                now,
+                null,
+                null);
     }
 
     private User student(
