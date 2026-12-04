@@ -158,6 +158,25 @@ class VisitorAttemptsMongoIT {
                 .isEmpty();
     }
 
+    /** História 3.16: as primeiras do aparelho dentro de um conjunto, inteiras, para os Badges. */
+    @Test
+    void findByActivityKeysReadsTheDevicesFirstsWithinTheSet() {
+        UUID device = UUID.randomUUID();
+        FirstAttempt greetings = attempt(device, "s1-greetings");
+        FirstAttempt free = attempt(device, "s1-free", true);
+        this.store.insertIfAbsent(greetings);
+        this.store.insertIfAbsent(free);
+        this.store.insertIfAbsent(attempt(device, "s2-flags"));
+        this.store.insertIfAbsent(attempt(UUID.randomUUID(), "s1-hi-alex"));
+
+        assertThat(
+                        this.store.findByActivityKeys(
+                                device, List.of("s1-greetings", "s1-free", "s1-hi-alex")))
+                .containsExactlyInAnyOrder(greetings, free);
+        assertThat(this.store.findByActivityKeys(UUID.randomUUID(), List.of("s1-greetings")))
+                .isEmpty();
+    }
+
     @Test
     void simultaneousFirstWritesStoreExactlyOne() throws Exception {
         UUID device = UUID.randomUUID();

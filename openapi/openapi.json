@@ -418,7 +418,7 @@
             "type" : "array"
           },
           "newBadges" : {
-            "description" : "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira grava); ausente sem Badge novo e no Visitante.",
+            "description" : "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo, no reenvio, sem deviceId e no Ver resposta.",
             "items" : {
               "$ref" : "#/components/schemas/NewBadge"
             },
@@ -1047,7 +1047,7 @@
             "description" : "A resposta-modelo da Resposta Livre, crua (pode ter {name}). Só na conclusão VIEWED de um free, também na repetição."
           },
           "newBadges" : {
-            "description" : "Os Badges que esta conclusão concedeu ao Aluno (só a primeira grava); ausente sem Badge novo e no Visitante.",
+            "description" : "Os Badges que esta conclusão concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo e no reenvio.",
             "items" : {
               "$ref" : "#/components/schemas/NewBadge"
             },

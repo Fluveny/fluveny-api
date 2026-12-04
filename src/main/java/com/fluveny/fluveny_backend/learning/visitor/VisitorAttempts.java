@@ -15,6 +15,7 @@ import io.sentry.Sentry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -38,6 +39,12 @@ import org.springframework.stereotype.Service;
  * aparelho cobrem todas as {@code activityKey}s dele na versão), sai o {@code STAGE_COMPLETED} pelo
  * {@link MetricsPublisher} (AD-14, história 1.20). Uma falha ao publicar vai para o log e o Sentry
  * e não muda a resposta.
+ *
+ * <p>A resposta que gravou a primeira do aparelho numa Atividade leva os Badges novos ({@code
+ * newBadges}, história 3.16), avaliados pelo {@link VisitorBadgeEvaluator} sobre as primeiras do
+ * aparelho; nada é gravado (a migração concede na conta). Sem Badge novo, no reenvio, sem {@code
+ * deviceId} e no "Ver resposta", o campo fica ausente. Uma falha na avaliação vai para o log e o
+ * Sentry e a resposta sai sem {@code newBadges}.
  */
 @Service
 class VisitorAttempts {
@@ -58,6 +65,8 @@ class VisitorAttempts {
 
     private final MetricsPublisher metrics;
 
+    private final VisitorBadgeEvaluator badges;
+
     private final Clock clock;
 
     VisitorAttempts(
@@ -66,12 +75,14 @@ class VisitorAttempts {
             ReceiptSigner signer,
             VisitorDeviceLimit deviceLimit,
             MetricsPublisher metrics,
+            VisitorBadgeEvaluator badges,
             Clock clock) {
         this.activities = activities;
         this.store = store;
         this.signer = signer;
         this.deviceLimit = deviceLimit;
         this.metrics = metrics;
+        this.badges = badges;
         this.clock = clock;
     }
 
@@ -86,7 +97,7 @@ class VisitorAttempts {
         this.deviceLimit.acquire(attempt.deviceId());
         ContentActivities.Found found = open(attempt.versionId(), attempt.activityKey());
         GradeResult result = grade(found, attempt);
-        String receipt =
+        Recorded recorded =
                 receipt(
                         found,
                         attempt.deviceId(),
@@ -95,7 +106,11 @@ class VisitorAttempts {
                         result.resultPct(),
                         result.xpAwarded(),
                         attempt.studyTimeMs());
-        return toResult(found, result, result.isCorrect(), result.xpAwarded(), receipt);
+        AttemptResult graded =
+                toResult(found, result, result.isCorrect(), result.xpAwarded(), recorded.receipt());
+        return recorded.first()
+                ? graded.withNewBadges(newBadges(found, attempt.deviceId()))
+                : graded;
     }
 
     /**
@@ -140,7 +155,7 @@ class VisitorAttempts {
                     COMPLETION_NOT_ALLOWED,
                     "Esta Atividade não pode ser concluída como " + outcome + ".");
         }
-        String receipt =
+        Recorded recorded =
                 receipt(
                         found,
                         completion.deviceId(),
@@ -149,10 +164,27 @@ class VisitorAttempts {
                         0,
                         0,
                         completion.studyTimeMs());
-        if (found.activity() instanceof FreeActivity free) {
-            return new CompletionResult(outcome, 0, receipt, free.modelAnswer());
+        CompletionResult completed =
+                (found.activity() instanceof FreeActivity free)
+                        ? new CompletionResult(outcome, 0, recorded.receipt(), free.modelAnswer())
+                        : new CompletionResult(outcome, 0, recorded.receipt());
+        return recorded.first()
+                ? completed.withNewBadges(newBadges(found, completion.deviceId()))
+                : completed;
+    }
+
+    /**
+     * Os Badges novos da primeira do aparelho na Atividade. Uma falha vai para o log e o Sentry e
+     * devolve nenhum: a tentativa nunca cai por causa dos Badges.
+     */
+    private List<NewBadge> newBadges(ContentActivities.Found found, UUID deviceId) {
+        try {
+            return this.badges.newBadges(deviceId, found.unitKey(), found.activity().activityKey());
+        } catch (RuntimeException ex) {
+            log.error("Falha ao avaliar os Badges do Visitante", ex);
+            Sentry.captureException(ex);
+            return List.of();
         }
-        return new CompletionResult(outcome, 0, receipt);
     }
 
     private ContentActivities.Found open(String versionId, String activityKey) {
@@ -181,11 +213,20 @@ class VisitorAttempts {
     }
 
     /**
+     * O recibo de uma gravação e se foi esta chamada que gravou a primeira do aparelho na
+     * Atividade.
+     *
+     * @param receipt nulo nas Tentativas seguintes
+     * @param first {@code true} só em quem gravou; {@code false} no reenvio da primeira
+     */
+    private record Recorded(String receipt, boolean first) {}
+
+    /**
      * O recibo desta Tentativa: novo se é a primeira do aparelho na Atividade, o mesmo se é um
      * reenvio da primeira, {@code null} nas outras. Duas primeiras ao mesmo tempo esbarram na chave
-     * única, e só a que gravou leva o recibo.
+     * única, e só a que gravou leva o recibo novo.
      */
-    private String receipt(
+    private Recorded receipt(
             ContentActivities.Found found,
             UUID deviceId,
             UUID attemptId,
@@ -195,7 +236,7 @@ class VisitorAttempts {
             long studyTimeMs) {
         Optional<FirstAttempt> existing = this.store.find(deviceId, found.activity().activityKey());
         if (existing.isPresent()) {
-            return sameAttempt(existing.get(), attemptId, outcome, resultPct);
+            return new Recorded(sameAttempt(existing.get(), attemptId, outcome, resultPct), false);
         }
         // O relógio da API: a migração (história 2.6) confere o issuedAt contra o mesmo relógio.
         Instant now = this.clock.instant().truncatedTo(ChronoUnit.MILLIS);
@@ -230,13 +271,15 @@ class VisitorAttempts {
                         outcome == Outcome.GRADED && isExtraHelp(found));
         if (this.store.insertIfAbsent(first)) {
             publishIfStageCovered(found, deviceId);
-            return receipt;
+            return new Recorded(receipt, true);
         }
         // Perdeu a corrida: vale o que a outra gravou.
-        return this.store
-                .find(deviceId, found.activity().activityKey())
-                .map(winner -> sameAttempt(winner, attemptId, outcome, resultPct))
-                .orElse(null);
+        return new Recorded(
+                this.store
+                        .find(deviceId, found.activity().activityKey())
+                        .map(winner -> sameAttempt(winner, attemptId, outcome, resultPct))
+                        .orElse(null),
+                false);
     }
 
     /**

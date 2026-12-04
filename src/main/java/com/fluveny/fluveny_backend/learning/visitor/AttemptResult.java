@@ -16,8 +16,9 @@ import java.util.List;
  *     nas seguintes e no "Ver resposta"
  * @param extraHelp {@code true} nas Tentativas da Resposta Livre (história 1.18), que são do Extra
  *     Help; ausente nos outros Tipos
- * @param newBadges os Badges que a primeira Tentativa do Aluno concedeu (história 3.15); ausente
- *     sem Badge novo, no Visitante, no refazer e no "Ver resposta"
+ * @param newBadges os Badges que a primeira Tentativa concedeu ao Aluno (história 3.15) ou que o
+ *     Visitante ganharia com a conta (história 3.16, só na que gravou a primeira do aparelho);
+ *     ausente sem Badge novo, no reenvio, no refazer, sem {@code deviceId} e no "Ver resposta"
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "AttemptResult")
@@ -36,7 +37,10 @@ public record AttemptResult(
         @Schema(
                         description =
                                 "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira"
-                                        + " grava); ausente sem Badge novo e no Visitante.")
+                                        + " grava) ou, no Visitante, os que a primeira do"
+                                        + " aparelho cumpriu e que só ficam salvos com a conta"
+                                        + " (a migração concede); ausente sem Badge novo, no"
+                                        + " reenvio, sem deviceId e no Ver resposta.")
                 List<NewBadge> newBadges) {
 
     /** Sem Badge novo. */
