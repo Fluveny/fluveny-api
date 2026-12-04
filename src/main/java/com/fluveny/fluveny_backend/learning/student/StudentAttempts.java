@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.learning.student;
 import com.fluveny.fluveny_backend.account.StudentIdentities;
 import com.fluveny.fluveny_backend.account.StudentIdentity;
 import com.fluveny.fluveny_backend.content.ContentActivities;
+import com.fluveny.fluveny_backend.content.activity.ContentText;
 import com.fluveny.fluveny_backend.content.activity.FreeActivity;
 import com.fluveny.fluveny_backend.content.render.PronounSet;
 import com.fluveny.fluveny_backend.learning.LearningActivityTypes;
@@ -12,6 +13,7 @@ import com.fluveny.fluveny_backend.learning.grading.StudentVars;
 import com.fluveny.fluveny_backend.learning.visitor.AttemptGrading;
 import com.fluveny.fluveny_backend.learning.visitor.AttemptResult;
 import com.fluveny.fluveny_backend.learning.visitor.CompletionResult;
+import com.fluveny.fluveny_backend.learning.visitor.NewBadge;
 import com.fluveny.fluveny_backend.metrics.MetricsPublisher;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import io.sentry.Sentry;
@@ -92,7 +94,7 @@ class StudentAttempts {
         StudentIdentity identity = this.identities.get(userId);
         GradeResult result =
                 AttemptGrading.grade(found, attempt.type(), attempt.answer(), vars(identity));
-        int xp =
+        Recorded recorded =
                 record(
                         userId,
                         identity,
@@ -103,7 +105,8 @@ class StudentAttempts {
                         result.xpAwarded(),
                         attempt.studyTimeMs(),
                         attempt.isReplay());
-        return AttemptGrading.toResult(found, result, result.isCorrect(), xp, null);
+        return AttemptGrading.toResult(found, result, result.isCorrect(), recorded.xp(), null)
+                .withNewBadges(recorded.newBadges());
     }
 
     /**
@@ -148,20 +151,21 @@ class StudentAttempts {
                     "Esta Atividade não pode ser concluída como " + outcome + ".");
         }
         StudentIdentity identity = this.identities.get(userId);
-        record(
-                userId,
-                identity,
-                found,
-                completion.attemptId(),
-                outcome,
-                null,
-                0,
-                completion.studyTimeMs(),
-                completion.isReplay());
-        if (found.activity() instanceof FreeActivity free) {
-            return new CompletionResult(outcome, 0, null, free.modelAnswer());
-        }
-        return new CompletionResult(outcome, 0, null);
+        Recorded recorded =
+                record(
+                        userId,
+                        identity,
+                        found,
+                        completion.attemptId(),
+                        outcome,
+                        null,
+                        0,
+                        completion.studyTimeMs(),
+                        completion.isReplay());
+        ContentText modelAnswer =
+                (found.activity() instanceof FreeActivity free) ? free.modelAnswer() : null;
+        return new CompletionResult(outcome, 0, null, modelAnswer)
+                .withNewBadges(recorded.newBadges());
     }
 
     /** O Progresso cru: os registros e o XP total, somado a cada leitura. */
@@ -183,10 +187,21 @@ class StudentAttempts {
     }
 
     /**
-     * Grava a primeira do Aluno na Atividade e devolve o XP desta resposta: o gravado, se é a
-     * primeira ou um reenvio dela; 0 nas outras.
+     * O que a gravação devolve: o XP desta resposta e os Badges que ela concedeu (história 3.15).
      */
-    private int record(
+    private record Recorded(int xp, List<NewBadge> newBadges) {
+
+        static Recorded xpOnly(int xp) {
+            return new Recorded(xp, List.of());
+        }
+    }
+
+    /**
+     * Grava a primeira do Aluno na Atividade e devolve o XP desta resposta (o gravado, se é a
+     * primeira ou um reenvio dela; 0 nas outras) e os Badges que a primeira gravação concedeu. Um
+     * reenvio ou o refazer não concede nem devolve Badge.
+     */
+    private Recorded record(
             String userId,
             StudentIdentity identity,
             ContentActivities.Found found,
@@ -213,7 +228,7 @@ class StudentAttempts {
                         outcome == Outcome.GRADED && AttemptGrading.isExtraHelp(found),
                         studyTimeMs);
             }
-            return xpIfSame(existing.get(), attemptId, outcome, resultPct);
+            return Recorded.xpOnly(xpIfSame(existing.get(), attemptId, outcome, resultPct));
         }
         ActivityResult first =
                 new ActivityResult(
@@ -233,14 +248,29 @@ class StudentAttempts {
                         Instant.now(this.clock).truncatedTo(ChronoUnit.MILLIS));
         if (this.store.insertIfAbsent(first)) {
             publishCompleted(identity, first);
-            this.sequence.afterFirstRecord(userId, found.unitKey(), identity.metricsId());
-            return first.xpAwarded();
+            List<NewBadge> badges =
+                    this.sequence
+                            .afterFirstRecord(userId, found.unitKey(), identity.metricsId())
+                            .stream()
+                            .map(StudentAttempts::newBadge)
+                            .toList();
+            return new Recorded(first.xpAwarded(), badges);
         }
         // Perdeu a corrida: vale o que a outra gravou.
-        return this.store
-                .find(userId, found.unitKey(), activityKey)
-                .map(winner -> xpIfSame(winner, attemptId, outcome, resultPct))
-                .orElse(0);
+        return Recorded.xpOnly(
+                this.store
+                        .find(userId, found.unitKey(), activityKey)
+                        .map(winner -> xpIfSame(winner, attemptId, outcome, resultPct))
+                        .orElse(0));
+    }
+
+    private static NewBadge newBadge(EarnedBadge badge) {
+        return new NewBadge(
+                badge.badgeKey(),
+                badge.unitKey(),
+                badge.name(),
+                badge.mediaKey(),
+                badge.criteria());
     }
 
     /**

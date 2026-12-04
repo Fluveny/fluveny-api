@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fluveny.fluveny_backend.account.infrastructure.User;
+import com.fluveny.fluveny_backend.content.BadgeCatalogFixture;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptPayload;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptSigner;
@@ -647,5 +648,28 @@ class VisitorMigrationTest extends StudentLearningTestSupport {
                     assertThat(badge.skippedCount()).isEqualTo(1);
                 });
         assertThat(eventsOf(user)).extracting(Event::type).doesNotContain(EventType.UNIT_COMPLETED);
+    }
+
+    /**
+     * História 3.15: a migração reavalia o catálogo na transação do cadastro e concede os Badges
+     * que o Estágio 1 do Visitante já garantia; a Fala pulada não conta como respondida.
+     */
+    @Test
+    void theMigrationGrantsTheBadgesTheStageOneAlreadyEarned() throws Exception {
+        this.versionId = publish(BadgeCatalogFixture.withSpineCatalog(validBundle()));
+        signedUp(stageOneReceipts());
+
+        User user = newUser();
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .extracting(EarnedBadge::badgeKey)
+                .containsExactlyInAnyOrder(
+                        BadgeCatalogFixture.STAGE_ONE, BadgeCatalogFixture.SHARP_MIND);
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .allSatisfy(badge -> {
+                    assertThat(badge.versionId()).isEqualTo(this.versionId);
+                    assertThat(badge.skippedCount()).isZero();
+                });
     }
 }

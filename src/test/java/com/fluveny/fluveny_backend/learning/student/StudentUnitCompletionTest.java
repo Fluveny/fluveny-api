@@ -148,7 +148,8 @@ class StudentUnitCompletionTest extends StudentLearningTestSupport {
                                 "badge-campus-explorer",
                                 "Finish every stage of Unit 1.",
                                 NOW,
-                                1));
+                                1,
+                                "UNIT_COMPLETED"));
         List<Event> completed = events(EventType.UNIT_COMPLETED);
         assertThat(completed)
                 .containsExactly(

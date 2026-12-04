@@ -152,6 +152,13 @@ public enum ContentRule {
     DUPLICATE_BADGE_RULE,
 
     /**
+     * O {@code stageKey} da regra de um Badge ({@code STAGE_COMPLETED} ou {@code
+     * STAGE_WITHOUT_FIRST_TRY_ERROR}) que não está em {@code stages} da Unidade (história 3.15).
+     * Ponteiro em {@code /badges/<i>/rule/stageKey}.
+     */
+    BADGE_STAGE_NOT_FOUND,
+
+    /**
      * Mídia de opção da Escolha (história 3.1), de cartaz da Leitura (história 3.3) ou do Badge
      * (história 3.9) que não é imagem que vem no App ({@code kind} diferente de {@code image} ou
      * {@code source} diferente de {@code bundled}).

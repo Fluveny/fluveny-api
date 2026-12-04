@@ -49,7 +49,8 @@ class MongoBadgeStore implements BadgeStore {
                         .setOnInsert("mediaKey", badge.mediaKey())
                         .setOnInsert("criteria", badge.criteria())
                         .setOnInsert("earnedAt", Date.from(badge.earnedAt()))
-                        .setOnInsert("skippedCount", badge.skippedCount());
+                        .setOnInsert("skippedCount", badge.skippedCount())
+                        .setOnInsert("rule", badge.ruleType());
         try {
             return this.mongo.upsert(query, update, COLLECTION).getUpsertedId() != null;
         } catch (DuplicateKeyException ex) {
@@ -89,6 +90,7 @@ class MongoBadgeStore implements BadgeStore {
                 document.getString("mediaKey"),
                 document.getString("criteria"),
                 (earnedAt == null) ? null : earnedAt.toInstant(),
-                document.getInteger("skippedCount", 0));
+                document.getInteger("skippedCount", 0),
+                document.getString("rule"));
     }
 }
