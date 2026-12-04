@@ -239,6 +239,7 @@ public final class ContentValidator {
         Map<String, JsonNode> media = readManifest(contentRoot.resolve(MEDIA_FILE), report);
         Path units = contentRoot.resolve(UNITS_DIR);
         Map<Long, List<Located>> orders = new TreeMap<>();
+        Map<String, List<Located>> badgeKeys = new TreeMap<>();
         if (Files.isDirectory(units)) {
             for (Path entry : list(units)) {
                 if (!Files.isDirectory(entry)) {
@@ -255,6 +256,21 @@ public final class ContentValidator {
                     continue;
                 }
                 JsonNode unit = checkUnitDir(entry, new Scope(media), report);
+                JsonNode badges = (unit == null) ? null : unit.path("badges");
+                if (badges != null && badges.isArray()) {
+                    for (int i = 0; i < badges.size(); i++) {
+                        JsonNode badgeKey = badges.get(i).path("badgeKey");
+                        if (badgeKey.isString()) {
+                            badgeKeys
+                                    .computeIfAbsent(badgeKey.asString(), key -> new ArrayList<>())
+                                    .add(
+                                            new Located(
+                                                    report.name(entry.resolve(UNIT_FILE)),
+                                                    "/badges/" + i + "/badgeKey",
+                                                    unit.path("unitKey").asString(null)));
+                        }
+                    }
+                }
                 if (unit != null && unit.path("order").isIntegralNumber()) {
                     orders.computeIfAbsent(unit.get("order").asLong(), order -> new ArrayList<>())
                             .add(
@@ -278,6 +294,25 @@ public final class ContentValidator {
                                     + " se repete em "
                                     + places.size()
                                     + " Unidades; ele precisa ser único.");
+                }
+            }
+        });
+        // O índice de badges é único por (userId, badgeKey): a chave é única entre Unidades (3.15).
+        badgeKeys.forEach((badgeKey, places) -> {
+            Set<String> files = new HashSet<>();
+            places.forEach(place -> files.add(place.file()));
+            if (files.size() > 1) {
+                for (Located place : places) {
+                    report.add(
+                            place.file(),
+                            place.pointer(),
+                            badgeKey,
+                            ContentRule.DUPLICATE_KEY,
+                            "O badgeKey "
+                                    + badgeKey
+                                    + " se repete em "
+                                    + files.size()
+                                    + " Unidades; ele precisa ser único entre as Unidades.");
                 }
             }
         });
@@ -577,7 +612,7 @@ public final class ContentValidator {
                 }
             });
             checkDocument(unit, ContentSchemas.UNIT, unitFile, scope, report);
-            checkBadges(unit, unitFile, scope.media, report);
+            checkBadges(unit, unitFile, scope.media, listed.keySet(), report);
         } else {
             stageOrder.addAll(stageDocs.values());
         }
@@ -655,10 +690,15 @@ public final class ContentValidator {
      * UNIT_COMPLETED} ({@code DUPLICATE_BADGE_RULE}, ponteiro em cada {@code rule} repetida), e a
      * arte é imagem que vem no App ({@code MEDIA_NOT_BUNDLED_IMAGE}). {@code badgeKey} repetido é
      * {@code DUPLICATE_KEY} ({@link #LIST_SCOPED_KEYS}); {@code mediaKey} fora do manifesto, {@code
-     * MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema.
+     * MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema. O {@code stageKey} da regra
+     * precisa estar em {@code stages} da Unidade ({@code BADGE_STAGE_NOT_FOUND}, história 3.15).
      */
     private static void checkBadges(
-            JsonNode unit, String unitFile, Map<String, JsonNode> media, Report report) {
+            JsonNode unit,
+            String unitFile,
+            Map<String, JsonNode> media,
+            Set<String> stageKeys,
+            Report report) {
         JsonNode badges = unit.path("badges");
         if (!badges.isArray()) {
             // badges fora do formato já é erro de schema.
@@ -669,6 +709,17 @@ public final class ContentValidator {
             JsonNode badge = badges.get(i);
             if (UNIT_COMPLETED_RULE.equals(badge.path("rule").path("type").asString(null))) {
                 unitCompleted.add(i);
+            }
+            JsonNode stageKey = badge.path("rule").path("stageKey");
+            if (stageKey.isString() && !stageKeys.contains(stageKey.asString())) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/rule/stageKey",
+                        stageKey.asString(),
+                        ContentRule.BADGE_STAGE_NOT_FOUND,
+                        "O Estágio "
+                                + stageKey.asString()
+                                + " da regra do Badge não está em stages da Unidade.");
             }
             JsonNode mediaKey = badge.path("mediaKey");
             JsonNode entry = mediaKey.isString() ? media.get(mediaKey.asString()) : null;

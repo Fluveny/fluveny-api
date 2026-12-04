@@ -285,10 +285,13 @@ class StudentLearningController {
     @Operation(
             operationId = "getMyBadges",
             description =
-                    "Os Badges do Aluno da sessão, pela ordem da concessão (história 3.9): badgeKey,"
-                            + " unitKey, nome, mediaKey e critério copiados do catálogo na"
-                            + " concessão, e earnedAt. Nenhum Badge é revogado. Sem Badge, lista"
-                            + " vazia."
+                    "Os Badges do Aluno da sessão (histórias 3.9 e 3.15). badges: os ganhos, pela"
+                            + " ordem da concessão, com badgeKey, unitKey, nome, mediaKey e"
+                            + " critério copiados do catálogo na concessão, e earnedAt. catalog: o"
+                            + " catálogo das Unidades publicadas, na ordem das Unidades e do"
+                            + " catálogo, com earned e earnedAt (ganho) ou earned false (por"
+                            + " ganhar); no fim, os ganhos que saíram do catálogo. Reconcilia"
+                            + " antes, como o painel. Nenhum Badge é revogado."
                             + SESSION)
     @GetMapping("/badges")
     ApiResponse<StudentBadges> badges() {

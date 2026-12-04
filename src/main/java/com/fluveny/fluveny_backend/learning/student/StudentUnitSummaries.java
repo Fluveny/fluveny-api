@@ -3,9 +3,15 @@ package com.fluveny.fluveny_backend.learning.student;
 import com.fluveny.fluveny_backend.content.PublishedStructures;
 import com.fluveny.fluveny_backend.content.UnitStructure;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -82,15 +88,61 @@ class StudentUnitSummaries {
                 badgeOf(userId, unit).map(StudentBadge::of).orElse(null));
     }
 
-    /** Os Badges do Aluno, pela ordem da concessão. */
+    /**
+     * Os Badges do Aluno e o catálogo com o estado de cada um (histórias 3.9 e 3.15). Reconcilia
+     * antes as Unidades publicadas, como o painel, então um Badge que faltou é concedido aqui.
+     */
     StudentBadges badges(String userId) {
-        return new StudentBadges(
-                this.badges.findByUser(userId).stream().map(StudentBadge::of).toList());
+        List<ActivityResult> all = this.results.findByUser(userId);
+        Map<String, UnitProgress> stored = this.sequence.storedByUnit(userId);
+        Supplier<UUID> metricsId = this.sequence.metricsIdOf(userId);
+        List<UnitStructure> units = this.structures.units();
+        for (UnitStructure unit : units) {
+            this.sequence.reconcile(userId, unit, all, stored.get(unit.unitKey()), metricsId);
+        }
+        List<EarnedBadge> earned = this.badges.findByUser(userId);
+        Map<String, EarnedBadge> byKey = new HashMap<>();
+        earned.forEach(badge -> byKey.putIfAbsent(badge.badgeKey(), badge));
+        List<BadgeCatalogEntry> catalog = new ArrayList<>();
+        Set<String> listed = new HashSet<>();
+        for (UnitStructure unit : units) {
+            for (UnitStructure.Badge badge : unit.badges()) {
+                if (!listed.add(badge.badgeKey())) {
+                    continue;
+                }
+                EarnedBadge won = byKey.get(badge.badgeKey());
+                catalog.add(
+                        new BadgeCatalogEntry(
+                                badge.badgeKey(),
+                                unit.unitKey(),
+                                badge.name(),
+                                badge.mediaKey(),
+                                badge.criteria(),
+                                won != null,
+                                (won == null) ? null : won.earnedAt()));
+            }
+        }
+        // Um Badge ganho que saiu do catálogo continua com quem o ganhou (AD-9).
+        for (EarnedBadge won : earned) {
+            if (listed.add(won.badgeKey())) {
+                catalog.add(
+                        new BadgeCatalogEntry(
+                                won.badgeKey(),
+                                won.unitKey(),
+                                won.name(),
+                                won.mediaKey(),
+                                won.criteria(),
+                                true,
+                                won.earnedAt()));
+            }
+        }
+        return new StudentBadges(earned.stream().map(StudentBadge::of).toList(), catalog);
     }
 
     /**
      * O Badge da conclusão da Unidade: o do {@code badgeKey} {@code UNIT_COMPLETED} do catálogo
-     * publicado, ou, se o catálogo mudou, o primeiro Badge do Aluno nessa Unidade.
+     * publicado, ou, se o catálogo mudou, o Badge de conclusão que o Aluno ganhou nessa Unidade (os
+     * outros Badges da Unidade, da 3.15, não contam).
      */
     private Optional<EarnedBadge> badgeOf(String userId, UnitStructure unit) {
         List<EarnedBadge> earned =
@@ -102,6 +154,6 @@ class StudentUnitSummaries {
                 .filter(badge ->
                         catalogKey.isPresent() && badge.badgeKey().equals(catalogKey.get()))
                 .findFirst()
-                .or(() -> earned.stream().findFirst());
+                .or(() -> earned.stream().filter(EarnedBadge::unitCompleted).findFirst());
     }
 }
