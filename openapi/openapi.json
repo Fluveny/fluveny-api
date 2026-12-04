@@ -417,6 +417,13 @@
             },
             "type" : "array"
           },
+          "newBadges" : {
+            "description" : "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira grava); ausente sem Badge novo e no Visitante.",
+            "items" : {
+              "$ref" : "#/components/schemas/NewBadge"
+            },
+            "type" : "array"
+          },
           "outcome" : {
             "enum" : [ "GRADED", "SKIPPED", "VIEWED" ],
             "type" : "string"
@@ -579,6 +586,34 @@
           }
         },
         "required" : [ "text", "title" ],
+        "type" : "object"
+      },
+      "BadgeCatalogEntry" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "earned" : {
+            "type" : "boolean"
+          },
+          "earnedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "earned", "mediaKey", "name", "unitKey" ],
         "type" : "object"
       },
       "BuildActivity" : {
@@ -1010,6 +1045,13 @@
           "modelAnswer" : {
             "$ref" : "#/components/schemas/ContentText",
             "description" : "A resposta-modelo da Resposta Livre, crua (pode ter {name}). Só na conclusão VIEWED de um free, também na repetição."
+          },
+          "newBadges" : {
+            "description" : "Os Badges que esta conclusão concedeu ao Aluno (só a primeira grava); ausente sem Badge novo e no Visitante.",
+            "items" : {
+              "$ref" : "#/components/schemas/NewBadge"
+            },
+            "type" : "array"
           },
           "outcome" : {
             "enum" : [ "GRADED", "SKIPPED", "VIEWED" ],
@@ -1874,6 +1916,27 @@
         "required" : [ "activityTypes", "minAppVersion" ],
         "type" : "object"
       },
+      "NewBadge" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "mediaKey", "name", "unitKey" ],
+        "type" : "object"
+      },
       "PasswordRecoveryRequest" : {
         "additionalProperties" : false,
         "properties" : {
@@ -2507,9 +2570,15 @@
               "$ref" : "#/components/schemas/StudentBadge"
             },
             "type" : "array"
+          },
+          "catalog" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BadgeCatalogEntry"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "badges" ],
+        "required" : [ "badges", "catalog" ],
         "type" : "object"
       },
       "StudentCompletion" : {
@@ -3821,7 +3890,7 @@
     },
     "/api/v1/students/me/badges" : {
       "get" : {
-        "description" : "Os Badges do Aluno da sessão, pela ordem da concessão (história 3.9): badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. Nenhum Badge é revogado. Sem Badge, lista vazia. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "description" : "Os Badges do Aluno da sessão (histórias 3.9 e 3.15). badges: os ganhos, pela ordem da concessão, com badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. catalog: o catálogo das Unidades publicadas, na ordem das Unidades e do catálogo, com earned e earnedAt (ganho) ou earned false (por ganhar); no fim, os ganhos que saíram do catálogo. Reconcilia antes, como o painel. Nenhum Badge é revogado. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
         "operationId" : "getMyBadges",
         "responses" : {
           "200" : {

@@ -3,9 +3,14 @@ package com.fluveny.fluveny_backend.content.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.fluveny.fluveny_backend.content.BadgeCatalogFixture;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -55,10 +60,97 @@ class BadgeRulesTest {
 
     @Test
     void anUnknownRuleIsASchemaViolation() {
-        badge(0).putObject("rule").put("type", "FIRST_TRY_CORRECT_COUNT");
+        badge(0).putObject("rule").put("type", "FASTEST_LEARNER");
+        assertThat(errors())
+                .isNotEmpty()
+                .allSatisfy(error -> {
+                    assertThat(error.file()).isEqualTo(UNIT);
+                    assertThat(error.pointer()).startsWith("/badges/0/rule");
+                    assertThat(error.rule()).isEqualTo(ContentRule.SCHEMA_VIOLATION);
+                });
+    }
+
+    // História 3.15: a lista fechada inteira da AD-9.
+
+    @Test
+    void everyRuleTypeOfTheSpineIsValid() {
+        BadgeCatalogFixture.withSpineCatalog(this.bundle);
+        badges().addObject()
+                .put("badgeKey", "flawless-one")
+                .put("name", "Flawless Stage 1")
+                .put("mediaKey", "badge-campus-explorer")
+                .put("criteria", "Finish stage 1 with no mistakes on the first try.")
+                .putObject("rule")
+                .put("type", "STAGE_WITHOUT_FIRST_TRY_ERROR")
+                .put("stageKey", "s1-meet-alex");
+        assertThat(errors()).isEmpty();
+    }
+
+    @Test
+    void aRuleWithoutItsParameterOrWithAnotherRulesParameterIsASchemaViolation() {
+        BadgeCatalogFixture.withSpineCatalog(this.bundle);
+        ((ObjectNode) badge(1).get("rule")).remove("stageKey");
+        ((ObjectNode) badge(2).get("rule")).remove("n");
+        ((ObjectNode) badge(3).get("rule")).put("n", 0);
+        ((ObjectNode) badge(0).get("rule")).put("n", 1);
+        assertThat(errors())
+                .isNotEmpty()
+                .allSatisfy(
+                        error -> assertThat(error.rule()).isEqualTo(ContentRule.SCHEMA_VIOLATION))
+                .extracting(error -> error.pointer().substring(0, "/badges/0".length()))
+                .contains("/badges/0", "/badges/1", "/badges/2", "/badges/3");
+    }
+
+    @Test
+    void aStageKeyOutsideTheUnitIsBadgeStageNotFound() {
+        BadgeCatalogFixture.withSpineCatalog(this.bundle);
+        ((ObjectNode) badge(1).get("rule")).put("stageKey", "s9-nowhere");
+        badges().addObject()
+                .put("badgeKey", "flawless-nowhere")
+                .put("name", "Flawless")
+                .put("mediaKey", "badge-campus-explorer")
+                .put("criteria", "Finish a stage with no mistakes on the first try.")
+                .putObject("rule")
+                .put("type", "STAGE_WITHOUT_FIRST_TRY_ERROR")
+                .put("stageKey", "s8-nowhere");
         assertThat(errors())
                 .extracting(ContentError::file, ContentError::pointer, ContentError::rule)
-                .containsExactly(tuple(UNIT, "/badges/0/rule/type", ContentRule.SCHEMA_VIOLATION));
+                .containsExactly(
+                        tuple(UNIT, "/badges/1/rule/stageKey", ContentRule.BADGE_STAGE_NOT_FOUND),
+                        tuple(UNIT, "/badges/6/rule/stageKey", ContentRule.BADGE_STAGE_NOT_FOUND));
+    }
+
+    @Test
+    void aBadgeKeyRepeatedInAnotherUnitIsADuplicateKey(@TempDir Path root) throws Exception {
+        Path valid =
+                Path.of(ContentValidatorTest.class.getResource("/content-fixtures/valid").toURI());
+        copy(valid, root);
+        copy(valid.resolve("units/unit-1"), root.resolve("units/unit-2"));
+        Path unitTwo = root.resolve("units/unit-2/unit.json");
+        Files.writeString(
+                unitTwo,
+                Files.readString(unitTwo)
+                        .replace("\"unitKey\": \"unit-1\"", "\"unitKey\": \"unit-2\"")
+                        .replace("\"order\": 1", "\"order\": 2"));
+        assertThat(VALIDATOR.validate(root))
+                .filteredOn(error -> error.rule() == ContentRule.DUPLICATE_KEY)
+                .extracting(ContentError::file, ContentError::pointer)
+                .containsExactlyInAnyOrder(
+                        tuple("units/unit-1/unit.json", "/badges/0/badgeKey"),
+                        tuple("units/unit-2/unit.json", "/badges/0/badgeKey"));
+    }
+
+    private static void copy(Path from, Path to) throws Exception {
+        try (Stream<Path> paths = Files.walk(from)) {
+            for (Path path : paths.toList()) {
+                Path target = to.resolve(from.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(target);
+                } else if (!Files.exists(target)) {
+                    Files.copy(path, target);
+                }
+            }
+        }
     }
 
     @Test
