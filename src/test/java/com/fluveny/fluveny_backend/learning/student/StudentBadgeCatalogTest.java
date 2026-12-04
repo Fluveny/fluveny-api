@@ -95,13 +95,15 @@ class StudentBadgeCatalogTest extends StudentLearningTestSupport {
     }
 
     @Test
-    void aWrongFirstTryNeverCountsEvenIfTheRedoIsRight() throws Exception {
+    void aWrongFirstTryDoesNotCountAndARightRedoGrantsNothingLater() throws Exception {
         send(ATTEMPTS, halfRight())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newBadges").doesNotExist());
         send(ATTEMPTS, allRight().put("replay", true))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.newBadges").doesNotExist());
+        // A reavaliação da leitura conta o registro (a 1ª, errada), não o refazer.
+        read(BADGES).andExpect(jsonPath("$.data.catalog[3].earned").value(false));
         assertThat(earnedKeys()).isEmpty();
     }
 

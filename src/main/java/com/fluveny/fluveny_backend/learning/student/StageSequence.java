@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -48,6 +49,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Mongo, uma vez e para sempre: uma versão nova não reabre nada. Só quem gravou publica o {@code
  * UNIT_COMPLETED}. Toda reconciliação de uma Unidade já concluída reaplica o Badge do catálogo
  * (insert que ignora duplicata), para que um Badge que faltou seja concedido no próximo acesso.
+ *
+ * <p>Os outros Badges do catálogo (história 3.15, {@link BadgeRules}) são reavaliados em toda
+ * reconciliação: os cumpridos e ainda não ganhos são gravados em {@code badges} por inserts
+ * idempotentes, e a primeira gravação de uma tentativa devolve os que ela concedeu ({@link
+ * #afterFirstRecord}). Na migração do Visitante, entram na transação do cadastro (a conta é nova,
+ * então não há Badge a esbarrar na chave única).
  */
 @Component
 class StageSequence {
@@ -324,15 +331,22 @@ class StageSequence {
         if (catalog.isEmpty()) {
             return;
         }
+        // A avaliação é pura: só lê badges se alguma regra é cumprida.
+        List<UnitStructure.Badge> met =
+                catalog.stream()
+                        .filter(badge -> BadgeRules.satisfied(badge, unit, all, completions))
+                        .toList();
+        if (met.isEmpty()) {
+            return;
+        }
         boolean inTransaction = TransactionSynchronizationManager.isActualTransactionActive();
         try {
             Set<String> earned =
                     this.badges.findByUser(userId).stream()
                             .map(EarnedBadge::badgeKey)
                             .collect(Collectors.toSet());
-            for (UnitStructure.Badge badge : catalog) {
-                if (earned.contains(badge.badgeKey())
-                        || !BadgeRules.satisfied(badge, unit, all, completions)) {
+            for (UnitStructure.Badge badge : met) {
+                if (earned.contains(badge.badgeKey())) {
                     continue;
                 }
                 EarnedBadge award = earned(userId, unit, badge, unit.versionId(), now(), 0);
@@ -399,8 +413,9 @@ class StageSequence {
                         completion.completedAt(),
                         completion.skippedCount());
         boolean wrote;
+        AtomicBoolean badgeInserted = new AtomicBoolean();
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            wrote = writeCompletion(userId, unit, completion, earned);
+            wrote = writeCompletion(userId, unit, completion, earned, badgeInserted);
         } else {
             try {
                 wrote =
@@ -413,7 +428,8 @@ class StageSequence {
                                                                 userId,
                                                                 unit,
                                                                 completion,
-                                                                earned))));
+                                                                earned,
+                                                                badgeInserted))));
             } catch (RuntimeException ex) {
                 log.error("Falha ao gravar a conclusão da Unidade", ex);
                 Sentry.captureException(ex);
@@ -424,7 +440,10 @@ class StageSequence {
             // Outra requisição gravou antes (com o Badge, na transação dela): vale a dela.
             return storedCompletion(userId, unit.unitKey());
         }
-        granted.add(earned);
+        if (badgeInserted.get()) {
+            // Só anuncia o Badge que esta conclusão gravou (não um já ganho).
+            granted.add(earned);
+        }
         if (metricsId != null) {
             publishUnitCompleted(metricsId);
         }
@@ -435,7 +454,8 @@ class StageSequence {
             String userId,
             UnitStructure unit,
             UnitProgress.UnitCompletion completion,
-            EarnedBadge earned) {
+            EarnedBadge earned,
+            AtomicBoolean badgeInserted) {
         if (!this.progress.completeUnit(
                 userId,
                 unit.unitKey(),
@@ -444,7 +464,7 @@ class StageSequence {
                 completion.skippedCount())) {
             return false;
         }
-        this.badges.insertIfAbsent(earned);
+        badgeInserted.set(this.badges.insertIfAbsent(earned));
         return true;
     }
 
