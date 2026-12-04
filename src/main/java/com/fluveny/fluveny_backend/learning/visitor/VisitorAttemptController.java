@@ -59,7 +59,7 @@ class VisitorAttemptController {
                             + " sua conclusão: os expositivos dialogue, cards, expression, grammar,"
                             + " avatar, reading e swipe, com"
                             + " VIEWED, e a speech pulada, com SKIPPED. Fora dela (inclusive"
-                            + " nos avaliados choice, match, gaps e build), 409"
+                            + " nos avaliados choice, match, gaps, build e venn), 409"
                             + " COMPLETION_NOT_ALLOWED.")
     @PostMapping("/completions")
     ApiResponse<CompletionResult> complete(@Valid @RequestBody Completion completion) {

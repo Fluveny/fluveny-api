@@ -13,6 +13,7 @@ import com.fluveny.fluveny_backend.content.activity.MatchActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
+import com.fluveny.fluveny_backend.content.activity.VennActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
@@ -48,12 +49,12 @@ public class LearningActivityTypes implements ActivityTypeSource {
     static final String APP_0_2_0 = "0.2.0";
 
     /**
-     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.5).
-     * Os expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar Time,
-     * Avatar, Leitura, Swipe) só são vistos; a Escolha, o Associar, as Lacunas e o Build a Sentence
-     * não se concluem sem Tentativa; a Fala pode ser pulada ("Não posso falar agora"); a Resposta
-     * Livre só é vista (ENVIAR, sem mandar o texto), e o Extra Help dela é Tentativa. Tipo fora do
-     * mapa não aceita nenhuma.
+     * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.5 e
+     * 3.11). Os expositivos (Diálogo, Cartões de expressões, Expressão Útil destacada, Grammar
+     * Time, Avatar, Leitura, Swipe) só são vistos; a Escolha, o Associar, as Lacunas, o Build a
+     * Sentence e o Diagrama de Venn não se concluem sem Tentativa; a Fala pode ser pulada ("Não
+     * posso falar agora"); a Resposta Livre só é vista (ENVIAR, sem mandar o texto), e o Extra Help
+     * dela é Tentativa. Tipo fora do mapa não aceita nenhuma.
      */
     private static final Map<String, Set<Outcome>> COMPLETIONS =
             Map.ofEntries(
@@ -69,7 +70,8 @@ public class LearningActivityTypes implements ActivityTypeSource {
                     Map.entry(AvatarActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(ReadingActivity.TYPE, Set.of(Outcome.VIEWED)),
                     Map.entry(SwipeActivity.TYPE, Set.of(Outcome.VIEWED)),
-                    Map.entry(BuildActivity.TYPE, Set.of()));
+                    Map.entry(BuildActivity.TYPE, Set.of()),
+                    Map.entry(VennActivity.TYPE, Set.of()));
 
     @Override
     public List<ActivityTypeSupport> activityTypes() {
@@ -106,7 +108,9 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null),
                 // História 3.8: a Escolha corrigida pelo gosto do Swipe (personalized), sem a tag
                 // do App que a usa.
-                new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null));
+                new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null),
+                // História 3.11: o Diagrama de Venn, sem a tag do App que o renderiza.
+                new ActivityTypeSupport(VennActivity.TYPE, null));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

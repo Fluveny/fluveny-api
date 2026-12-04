@@ -25,7 +25,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["choice", "dialogue", "cards", "expression", "speech", "match", "gaps", "free", "grammar", "avatar", "reading", "swipe", "build"] }
+        "type": { "enum": ["choice", "dialogue", "cards", "expression", "speech", "match", "gaps", "free", "grammar", "avatar", "reading", "swipe", "build", "venn"] }
       },
       "allOf": [
         {
@@ -79,6 +79,10 @@
         {
           "if": { "properties": { "type": { "const": "build" } }, "required": ["type"] },
           "then": { "$ref": "activities/build.schema.json" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "venn" } }, "required": ["type"] },
+          "then": { "$ref": "activities/venn.schema.json" }
         }
       ]
     }

@@ -113,10 +113,11 @@ public enum ContentRule {
     PERSONALIZED_WITHOUT_CHOICE,
 
     /**
-     * Gosto que não existe (história 3.8): um {@code whenLikes} (Escolha, Fala, Lacunas, Extra
-     * Help) ou um placeholder {@code {likes.<item>}} da gramática, em qualquer texto, com um item
-     * que não é {@code itemKey} de nenhum Swipe da mesma Unidade: o gosto nunca teria valor.
-     * Ponteiro no {@code whenLikes} ou no texto (na variante de pronome).
+     * Gosto que não existe (histórias 3.8 e 3.11): um {@code whenLikes} (Escolha, Fala, Lacunas,
+     * Extra Help), um {@code swipeItemKey} (Diagrama de Venn) ou um placeholder {@code
+     * {likes.<item>}} da gramática, em qualquer texto, com um item que não é {@code itemKey} de
+     * nenhum Swipe da mesma Unidade: o gosto nunca teria valor. Ponteiro no {@code whenLikes}, no
+     * {@code swipeItemKey} ou no texto (na variante de pronome).
      */
     UNKNOWN_SWIPE_ITEM,
 

@@ -1,0 +1,61 @@
+{
+  "activityKey": "s3-venn-diagram",
+  "type": "venn",
+  "title": "Alex and you",
+  "prompt": "Tap an item, then tap the area where it goes.",
+  "items": [
+    {
+      "itemKey": "s3-venn-diagram-coffee",
+      "swipeItemKey": "coffee",
+      "label": "coffee",
+      "alexLikes": true,
+      "sentences": {
+        "both": "We both like coffee.",
+        "student": "I like coffee, but Alex doesn't.",
+        "alex": "Alex likes coffee, but I don't.",
+        "neither": "I don't like coffee, and Alex doesn't either."
+      },
+      "justification": "Alex said: \"I like coffee.\""
+    },
+    {
+      "itemKey": "s3-venn-diagram-tea",
+      "swipeItemKey": "tea",
+      "label": "tea",
+      "alexLikes": false,
+      "sentences": {
+        "both": "We both like tea.",
+        "student": "I like tea, but Alex doesn't.",
+        "alex": "Alex likes tea, but I don't.",
+        "neither": "I don't like tea, and Alex doesn't either."
+      },
+      "justification": "Alex said: \"I don't like tea.\""
+    },
+    {
+      "itemKey": "s3-venn-diagram-cake",
+      "swipeItemKey": "cake",
+      "label": "cake",
+      "alexLikes": true,
+      "sentences": {
+        "both": "We both like cake.",
+        "student": "I like cake, but Alex doesn't.",
+        "alex": "Alex likes cake, but I don't.",
+        "neither": "I don't like cake, and Alex doesn't either."
+      },
+      "justification": "Alex said: \"I like cake.\""
+    },
+    {
+      "itemKey": "s3-venn-diagram-sandwich",
+      "swipeItemKey": "sandwich",
+      "label": "sandwich",
+      "alexLikes": false,
+      "sentences": {
+        "both": "We both like sandwiches.",
+        "student": "I like sandwiches, but Alex doesn't.",
+        "alex": "Alex likes sandwiches, but I don't.",
+        "neither": "I don't like sandwiches, and Alex doesn't either."
+      },
+      "justification": "Alex said: \"I don't like sandwiches.\""
+    }
+  ],
+  "xp": 20
+}

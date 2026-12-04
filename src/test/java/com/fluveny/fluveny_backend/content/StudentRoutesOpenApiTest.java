@@ -170,10 +170,17 @@ class StudentRoutesOpenApiTest {
                                 .getContentAsString(StandardCharsets.UTF_8));
         // História 1.15: as alternativas da Fala ficam na SpeechActivity. História 1.16: o
         // gabarito do Associar fica no MatchItem. História 1.17: o das Lacunas, no GapsItem.
-        // História 1.18: a resposta-modelo, na FreeActivity.
+        // História 1.18: a resposta-modelo, na FreeActivity. História 3.11: o gosto de Alex, no
+        // VennItem.
         Set<String> full = new TreeSet<>();
         for (String name :
-                Set.of("ChoiceItem", "SpeechActivity", "MatchItem", "GapsItem", "FreeActivity")) {
+                Set.of(
+                        "ChoiceItem",
+                        "SpeechActivity",
+                        "MatchItem",
+                        "GapsItem",
+                        "FreeActivity",
+                        "VennItem")) {
             full.addAll(api.at("/components/schemas/" + name + "/properties").propertyNames());
         }
         assertThat(full).containsAll(secretNames());
@@ -198,6 +205,10 @@ class StudentRoutesOpenApiTest {
                                         "/components/schemas/FreeExtraHelpStudentView/properties/items/items/$ref")
                                 .asString())
                 .isEqualTo(COMPONENTS + "GapsItemStudentView");
+        assertThat(api.at("/components/schemas/VennItem/properties").propertyNames())
+                .contains("alexLikes", "justification");
+        assertThat(api.at("/components/schemas/VennItemStudentView/properties").propertyNames())
+                .containsExactlyInAnyOrder("itemKey", "swipeItemKey", "label", "sentences");
     }
 
     /** História 1.20: a frase do fim do Estágio é um texto opcional na visão do aluno. */

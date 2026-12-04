@@ -130,7 +130,7 @@ class StudentLearningController {
                             + " os expositivos dialogue, cards, expression, grammar, avatar, reading,"
                             + " swipe e free com"
                             + " VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive"
-                            + " nos avaliados choice, match, gaps e build, que só terminam"
+                            + " nos avaliados choice, match, gaps, build e venn, que só terminam"
                             + " corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a"
                             + " modelAnswer. replay: true (opcional) marca o refazer, como em"
                             + " /attempts. Versão ou Atividade inexistente: 404. Campo"
