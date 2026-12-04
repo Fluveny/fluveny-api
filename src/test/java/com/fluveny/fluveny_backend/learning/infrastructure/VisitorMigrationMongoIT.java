@@ -520,6 +520,11 @@ class VisitorMigrationMongoIT {
                 }
 
                 @Override
+                public void revokeByUser(String userId, Instant revokedAt) {
+                    real.revokeByUser(userId, revokedAt);
+                }
+
+                @Override
                 public void deleteByUserExcept(String userId, String keptTokenHash) {
                     real.deleteByUserExcept(userId, keptTokenHash);
                 }

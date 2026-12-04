@@ -297,7 +297,10 @@ class RouteAuthorizationTest {
         }
     }
 
-    /** Conta da equipe desativada ou convidada: a sessão não autentica (401). */
+    /**
+     * Conta da equipe desativada ou convidada: a sessão não autentica. Só a desativada ouve {@code
+     * ACCOUNT_DEACTIVATED} (história 4.3); a convidada, {@code UNAUTHENTICATED}, como antes.
+     */
     @ParameterizedTest
     @ValueSource(strings = {"DEACTIVATED", "INVITED"})
     void aStaffSessionOfAnInactiveAccountIsUnauthenticated(String status) throws Exception {
@@ -309,8 +312,18 @@ class RouteAuthorizationTest {
             expectProblem(
                     this.mvc.perform(get(path).header("Authorization", "Bearer " + token)),
                     401,
-                    "UNAUTHENTICATED");
+                    status.equals("DEACTIVATED") ? "ACCOUNT_DEACTIVATED" : "UNAUTHENTICATED");
         }
+        // Rota pública: segue anônima, sem o 401.
+        this.mvc
+                .perform(get("/api/v1/meta").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        // Rota não declarada: continua ACCESS_DENIED.
+        expectProblem(
+                this.mvc.perform(
+                        get("/test/undeclared").header("Authorization", "Bearer " + token)),
+                401,
+                "ACCESS_DENIED");
     }
 
     @Test

@@ -184,6 +184,21 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseListTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TeamAccount"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseListUnitListItemStudentView" : {
         "properties" : {
           "data" : {
@@ -335,6 +350,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SurveyStatus"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TeamAccount"
           },
           "message" : {
             "type" : "string"
@@ -1113,6 +1140,28 @@
         }, {
           "$ref" : "#/components/schemas/PronounVariants"
         } ]
+      },
+      "CreateTeamAccountRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "name", "role" ],
+        "type" : "object"
       },
       "DeleteAccount" : {
         "additionalProperties" : false,
@@ -3124,6 +3173,29 @@
         "required" : [ "dislikeSentence", "itemKey", "label", "likeSentence" ],
         "type" : "object"
       },
+      "TeamAccount" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "INVITED", "ACTIVE", "DEACTIVATED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "id", "role", "status" ],
+        "type" : "object"
+      },
       "UnitBundleContent" : {
         "properties" : {
           "media" : {
@@ -4373,6 +4445,92 @@
           }
         },
         "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/team/accounts" : {
+      "get" : {
+        "description" : "As contas da equipe (ADMIN e CONTENT_CREATOR) em qualquer status, por nome e depois e-mail, sem Alunos e sem paginação. Só ADMIN: sem sessão, 401; outro papel, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "listTeamAccounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTeamAccount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team" ]
+      },
+      "post" : {
+        "description" : "Cria a conta da equipe como INVITED e manda por e-mail o link de definição de senha (7 dias, uso único); nenhuma senha é criada nem exibida. Responde 201 com a conta. E-mail de qualquer conta, inclusive de Aluno: 409 EMAIL_TAKEN, e nada é criado. Campo desconhecido, nome vazio ou com mais de 60 caracteres (sem os espaços das pontas) e papel fora de ADMIN e CONTENT_CREATOR: 400 VALIDATION_FAILED.",
+        "operationId" : "createTeamAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTeamAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTeamAccount"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/deactivate" : {
+      "post" : {
+        "description" : "Desativa a conta: DEACTIVATED, sem nenhum link de uso único e com todas as sessões encerradas na hora (a próxima requisição delas dá 401 ACCOUNT_DEACTIVATED). Responde 204. A própria conta (o id em qualquer grafia): 409 SELF_DEACTIVATION. O último Administrador ativo: 409 LAST_ACTIVE_ADMIN, também com desativações simultâneas. Quem pede foi desativado no meio: 401 ACCOUNT_DEACTIVATED, nada muda. Conta inexistente, de Aluno, já desativada ou id inválido: 404.",
+        "operationId" : "deactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/reactivate" : {
+      "post" : {
+        "description" : "Reativa a conta desativada e responde 204. Com senha, volta a ACTIVE e entra com a mesma senha; desativada antes de definir a senha, volta a INVITED com um link novo por e-mail. Conta que não está desativada ou inexistente: 404.",
+        "operationId" : "reactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
       }
     },
     "/api/v1/units" : {
