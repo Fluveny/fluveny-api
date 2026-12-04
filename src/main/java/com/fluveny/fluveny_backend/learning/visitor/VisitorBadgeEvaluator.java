@@ -8,6 +8,11 @@ import java.util.UUID;
  * chama depois de gravar a primeira do aparelho numa Atividade. Fica aqui para que {@code
  * learning.visitor} não dependa de {@code learning.student}, que a implementa com as mesmas regras
  * do Aluno. Não grava nada: o Visitante não tem {@code badges}; a migração concede na conta.
+ *
+ * <p>Por não gravar, o aviso pode repetir em dois casos raros, aceitos: duas primeiras ao mesmo
+ * tempo nas últimas Atividades de um Estágio (cada uma vê a outra no "antes") e uma versão nova
+ * que acrescenta Atividade a um Estágio já coberto (a cobertura volta quando ela é feita). Nos dois,
+ * a migração concede o Badge uma vez só.
  */
 public interface VisitorBadgeEvaluator {
 
