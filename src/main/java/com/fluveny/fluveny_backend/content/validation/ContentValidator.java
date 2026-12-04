@@ -15,6 +15,7 @@ import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeItem;
+import com.fluveny.fluveny_backend.content.activity.VennActivity;
 import com.networknt.schema.Error;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -110,7 +111,9 @@ public final class ContentValidator {
                     FreeActivity.TYPE,
                     ContentValidator::checkFreeAnswer,
                     BuildActivity.TYPE,
-                    ContentValidator::checkBuildAnswer);
+                    ContentValidator::checkBuildAnswer,
+                    VennActivity.TYPE,
+                    ContentValidator::checkVennAnswer);
 
     /**
      * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2, 3.3 e 3.4): sem Answer, sem regra de
@@ -141,7 +144,8 @@ public final class ContentValidator {
                     Map.entry(AvatarActivity.TYPE, ContentValidator::checkAvatarShape),
                     Map.entry(ReadingActivity.TYPE, ContentValidator::checkReadingShape),
                     Map.entry(SwipeActivity.TYPE, ContentValidator::checkSwipeShape),
-                    Map.entry(BuildActivity.TYPE, ContentValidator::checkBuildShape));
+                    Map.entry(BuildActivity.TYPE, ContentValidator::checkBuildShape),
+                    Map.entry(VennActivity.TYPE, ContentValidator::checkVennShape));
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
@@ -694,11 +698,12 @@ public final class ContentValidator {
     }
 
     /**
-     * Gosto que não existe (história 3.8): todo {@code whenLikes} (Escolha, Fala, Lacunas, Extra
-     * Help) e todo placeholder {@code {likes.<item>}} da gramática, em qualquer texto da Unidade,
-     * aponta para o {@code itemKey} de um cartão de algum Swipe da mesma Unidade; senão o gosto
-     * nunca teria valor e a entrada nunca se aplicaria ({@code UNKNOWN_SWIPE_ITEM}). Valor fora do
-     * formato do {@code itemKey} fica só no erro de schema ou no {@code UNKNOWN_PLACEHOLDER}.
+     * Gosto que não existe (histórias 3.8 e 3.11): todo {@code whenLikes} (Escolha, Fala, Lacunas,
+     * Extra Help), todo {@code swipeItemKey} (Diagrama de Venn) e todo placeholder {@code
+     * {likes.<item>}} da gramática, em qualquer texto da Unidade, aponta para o {@code itemKey} de
+     * um cartão de algum Swipe da mesma Unidade; senão o gosto nunca teria valor e a entrada nunca
+     * se aplicaria ({@code UNKNOWN_SWIPE_ITEM}). Valor fora do formato do {@code itemKey} fica só
+     * no erro de schema ou no {@code UNKNOWN_PLACEHOLDER}.
      */
     private static void checkSwipeItemReferences(
             String unitFile, JsonNode unit, List<StageDoc> stages, Report report) {
@@ -738,7 +743,7 @@ public final class ContentValidator {
             for (var property : node.properties()) {
                 String child = pointer + "/" + JsonPointers.escape(property.getKey());
                 JsonNode value = property.getValue();
-                if ("whenLikes".equals(property.getKey()) && value.isString()) {
+                if (SWIPE_ITEM_REFERENCES.contains(property.getKey()) && value.isString()) {
                     String itemKey = value.asString();
                     if (isSwipeItemKey(itemKey) && !items.contains(itemKey)) {
                         report.add(
@@ -746,7 +751,9 @@ public final class ContentValidator {
                                 child,
                                 JsonPointers.nearestKey(document, child),
                                 ContentRule.UNKNOWN_SWIPE_ITEM,
-                                "O whenLikes "
+                                "O "
+                                        + property.getKey()
+                                        + " "
                                         + itemKey
                                         + " não é itemKey de nenhum Swipe da Unidade.");
                     }
@@ -779,6 +786,13 @@ public final class ContentValidator {
             }
         }
     }
+
+    /**
+     * Os campos que apontam para o {@code itemKey} de um cartão do Swipe: o {@code whenLikes} das
+     * entradas {@code personalized} (história 3.8) e o {@code swipeItemKey} do item do Diagrama de
+     * Venn (história 3.11).
+     */
+    private static final Set<String> SWIPE_ITEM_REFERENCES = Set.of("whenLikes", "swipeItemKey");
 
     /** Se o valor tem o formato do {@code itemKey} do Swipe (o de {@code {likes.<item>}}). */
     private static boolean isSwipeItemKey(String itemKey) {
@@ -1226,6 +1240,68 @@ public final class ContentValidator {
                 }
             }
         });
+    }
+
+    /**
+     * Diagrama de Venn (história 3.11): {@code swipeItemKey} único na Atividade ({@code
+     * DUPLICATE_KEY}), porque cada item lê um gosto do Swipe e dois itens com o mesmo gosto teriam
+     * sempre a mesma área. Que ele aponte para um Swipe da Unidade é de {@link
+     * #checkSwipeItemReferences}; o {@code itemKey} único na Unidade, de {@link #UNIT_SCOPED_KEYS}.
+     * Lista ou chave fora do formato já é erro de schema.
+     */
+    private static void checkVennShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            return;
+        }
+        Map<String, List<Integer>> keys = new LinkedHashMap<>();
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode swipeItemKey = items.get(i).path("swipeItemKey");
+            if (swipeItemKey.isString()) {
+                keys.computeIfAbsent(swipeItemKey.asString(), key -> new ArrayList<>()).add(i);
+            }
+        }
+        keys.forEach((swipeItemKey, positions) -> {
+            if (positions.size() > 1) {
+                for (int i : positions) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/swipeItemKey",
+                            items.get(i).path("itemKey").asString(null),
+                            ContentRule.DUPLICATE_KEY,
+                            "O swipeItemKey "
+                                    + swipeItemKey
+                                    + " se repete em "
+                                    + positions.size()
+                                    + " itens do Diagrama de Venn; ele precisa ser único.");
+                }
+            }
+        });
+    }
+
+    /**
+     * Resposta aceita do Diagrama de Venn (história 3.11): a área certa de cada item sai do {@code
+     * alexLikes} do conteúdo e do gosto do aluno no Swipe, então basta que cada item tenha o {@code
+     * alexLikes} (o schema já o exige). Sem conferência extra.
+     */
+    private static void checkVennAnswer(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            // items fora do formato já é erro de schema.
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (!items.get(i).path("alexLikes").isBoolean()) {
+                report.add(
+                        file,
+                        pointer + "/items/" + i + "/alexLikes",
+                        items.get(i).path("itemKey").asString(null),
+                        ContentRule.MISSING_ACCEPTED_ANSWER,
+                        "O item do Diagrama de Venn não tem alexLikes (o gosto de Alex).");
+            }
+        }
     }
 
     /**
