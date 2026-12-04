@@ -443,6 +443,17 @@ abstract class StudentLearningTestSupport {
                 }
 
                 @Override
+                public List<FirstAttempt> findByActivityKeys(
+                        UUID deviceId, Collection<String> activityKeys) {
+                    return activityKeys.stream()
+                            .map(activityKey ->
+                                    InMemoryLearning.this.visitorAttempts.get(
+                                            visitorKey(deviceId, activityKey)))
+                            .filter(java.util.Objects::nonNull)
+                            .toList();
+                }
+
+                @Override
                 public synchronized boolean consume(
                         UUID deviceId, String activityKey, UUID nonce, Instant consumedAt) {
                     String key = visitorKey(deviceId, activityKey);

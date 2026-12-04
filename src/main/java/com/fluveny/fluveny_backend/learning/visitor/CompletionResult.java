@@ -15,8 +15,9 @@ import java.util.List;
  * @param modelAnswer a resposta-modelo da Resposta Livre (história 1.18), crua: o App renderiza com
  *     as Variáveis do Aluno. Só na conclusão {@code VIEWED} de um {@code free}, inclusive na
  *     repetição, sem recibo
- * @param newBadges os Badges que a primeira conclusão do Aluno concedeu (história 3.15); ausente
- *     sem Badge novo e no Visitante
+ * @param newBadges os Badges que a primeira conclusão concedeu ao Aluno (história 3.15) ou que o
+ *     Visitante ganharia com a conta (história 3.16, só na que gravou a primeira do aparelho);
+ *     ausente sem Badge novo e no reenvio
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "CompletionResult")
@@ -32,7 +33,10 @@ public record CompletionResult(
         @Schema(
                         description =
                                 "Os Badges que esta conclusão concedeu ao Aluno (só a primeira"
-                                        + " grava); ausente sem Badge novo e no Visitante.")
+                                        + " grava) ou, no Visitante, os que a primeira do"
+                                        + " aparelho cumpriu e que só ficam salvos com a conta"
+                                        + " (a migração concede); ausente sem Badge novo e no"
+                                        + " reenvio.")
                 List<NewBadge> newBadges) {
 
     /** Resultado sem resposta-modelo: todo Tipo, menos a Resposta Livre. */

@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.learning.visitor;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +27,12 @@ public interface VisitorAttemptStore {
      * gravada, de qualquer versão (a cobertura do Estágio, história 1.20).
      */
     Set<String> recordedActivityKeys(UUID deviceId, Collection<String> activityKeys);
+
+    /**
+     * As primeiras gravadas do aparelho, dentre {@code activityKeys}, de qualquer versão: a base
+     * dos Badges do Visitante (história 3.16).
+     */
+    List<FirstAttempt> findByActivityKeys(UUID deviceId, Collection<String> activityKeys);
 
     /**
      * Consome o recibo na migração (história 2.6): grava {@code consumedAt} no documento de {@code
