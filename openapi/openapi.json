@@ -184,6 +184,21 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseListPreviewUnit" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewUnit"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseListTeamAccount" : {
         "properties" : {
           "data" : {
@@ -218,6 +233,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/Meta"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponsePreviewVersion" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PreviewVersion"
           },
           "message" : {
             "type" : "string"
@@ -2059,6 +2086,153 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "PreviewAttempt" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "activityKey" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "answer" : {
+            "$ref" : "#/components/schemas/Answer"
+          },
+          "pronounSet" : {
+            "description" : "O Conjunto de pronomes de exemplo; ausente vale THEY.",
+            "enum" : [ "HE", "SHE", "THEY" ],
+            "type" : "string"
+          },
+          "vars" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "As Variáveis de exemplo, por placeholder sem as chaves (name, country, avatar.<campo>, likes.<item>). Até 50 entradas; chave de até 64 caracteres, valor de até 100.",
+            "maxProperties" : 50,
+            "type" : "object"
+          }
+        },
+        "required" : [ "activityKey", "answer" ],
+        "type" : "object"
+      },
+      "PreviewStage" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Activity"
+            },
+            "type" : "array"
+          },
+          "completion" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "stageKey" : {
+            "type" : "string"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "activities", "stageKey", "title" ],
+        "type" : "object"
+      },
+      "PreviewUnit" : {
+        "properties" : {
+          "order" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "versions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewVersionSummary"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "order", "title", "unitKey", "versions" ],
+        "type" : "object"
+      },
+      "PreviewUsefulExpression" : {
+        "properties" : {
+          "examples" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "type" : "array"
+          },
+          "expressionKey" : {
+            "type" : "string"
+          },
+          "meaning" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "term" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "examples", "expressionKey", "meaning", "term" ],
+        "type" : "object"
+      },
+      "PreviewVersion" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "order" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "stages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewStage"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "usefulExpressions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewUsefulExpression"
+            },
+            "type" : "array"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "order", "published", "stages", "title", "unitKey", "usefulExpressions", "versionId" ],
+        "type" : "object"
+      },
+      "PreviewVersionSummary" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "published", "versionId" ],
+        "type" : "object"
+      },
       "PronounVariants" : {
         "properties" : {
           "he" : {
@@ -3744,6 +3918,89 @@
           }
         },
         "tags" : [ "content-admin" ]
+      }
+    },
+    "/api/v1/admin/preview/units" : {
+      "get" : {
+        "description" : "As Unidades com as Versões que a equipe pode ver, por order, cada uma com as versões da mais recente para a mais antiga e a publicada marcada (published). Com fluveny.preview.include-unpublished (homologação e local), todas as versões gravadas; sem ela (produção), só a publicada. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "listPreviewUnits",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListPreviewUnit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
+    "/api/v1/admin/preview/versions/{versionId}" : {
+      "get" : {
+        "description" : "A Versão completa: a Unidade, os Estágios em ordem e as Atividades com todos os campos, inclusive respostas aceitas, justificativas e resposta-modelo. Versão inexistente ou fora do que a lista mostra: 404 UNIT_VERSION_NOT_FOUND. Id fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "getPreviewVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePreviewVersion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
+    "/api/v1/admin/preview/versions/{versionId}/attempts" : {
+      "post" : {
+        "description" : "Corrige a resposta pelo mesmo corretor do Aluno, com as Variáveis (vars) e o Conjunto de pronomes (pronounSet, padrão THEY) enviados; como na Tentativa do Aluno, o nome e o país vêm na resposta como tokens ({name}, {country}) e não vão ao corretor. Devolve o Resultado sempre com expected e as justificativas, e xpAwarded 0. Nada é gravado: sem Progresso, XP, recibo, evento, Badge nem conclusão. Tipo expositivo ou resposta fora do formato: 400 INVALID_ANSWER. Atividade fora da versão: 404 NOT_FOUND. Versão como no GET da versão. Campo desconhecido: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "gradePreviewAttempt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreviewAttempt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAttemptResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
       }
     },
     "/api/v1/auth/login" : {

@@ -135,6 +135,38 @@ class ContentPublicationIT {
                 result.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    // --- versões da prévia (história 4.4) ---
+
+    @Autowired private UnitVersions unitVersions;
+
+    @Test
+    void previewListsEveryStoredVersionNewestFirstWithThePublishedPointer() throws Exception {
+        String published = json(publish(UNIT, validBundle())).at("/data/versionId").asString();
+        Thread.sleep(5);
+        ObjectNode candidate = validBundle();
+        ((ObjectNode) candidate.get("unit")).put("title", "Unit 1, candidate");
+        String candidateId =
+                json(publish(UNIT + "?publish=false", candidate).andExpect(status().isCreated()))
+                        .at("/data/versionId")
+                        .asString();
+        publish(
+                        "/api/v1/admin/content/units/unit-2/versions?publish=false",
+                        comingSoon("unit-2", 2))
+                .andExpect(status().isCreated());
+
+        List<UnitVersions.UnitHistory> units = this.unitVersions.units();
+        assertThat(units)
+                .extracting(UnitVersions.UnitHistory::unitKey)
+                .containsExactly("unit-1", "unit-2");
+        assertThat(units.get(0).publishedVersionId()).isEqualTo(published);
+        assertThat(units.get(0).versions())
+                .extracting(UnitVersions.VersionMeta::versionId)
+                .containsExactly(candidateId, published);
+        assertThat(units.get(1).publishedVersionId()).isNull();
+        assertThat(units.get(1).versions()).hasSize(1);
+        assertThat(this.unitVersions.content(candidateId).orElseThrow().stages()).hasSize(2);
+    }
+
     // --- publicação ---
 
     @Test
