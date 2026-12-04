@@ -28,7 +28,7 @@
       "items": { "$ref": "#/$defs/usefulExpression" }
     },
     "badges": {
-      "description": "Catálogo de Badges da Unidade (AD-9, história 3.9), um por versão publicada: learning reavalia o da versão publicada. badgeKey único na Unidade e no máximo um Badge UNIT_COMPLETED. Sem um Badge UNIT_COMPLETED, a Unidade não conclui.",
+      "description": "Catálogo de Badges da Unidade (AD-9, histórias 3.9 e 3.15), um por versão publicada: learning reavalia o da versão publicada a cada registro ou conclusão. badgeKey único entre todas as Unidades, no máximo um Badge UNIT_COMPLETED e stageKey das regras em stages. Sem um Badge UNIT_COMPLETED, a Unidade não conclui.",
       "type": "array",
       "items": { "$ref": "#/$defs/badge" }
     }
@@ -53,12 +53,51 @@
       }
     },
     "badgeRule": {
-      "description": "A regra de concessão, de lista fechada (AD-9). Por enquanto só UNIT_COMPLETED (todos os Estágios da Unidade concluídos); os outros tipos da spine entram com o código que os avalia (história 3.15).",
+      "description": "A regra de concessão, de lista fechada (AD-9, histórias 3.9 e 3.15). learning avalia só as primeiras tentativas das Atividades da versão publicada; refazer nunca conta. Tipo novo exige mudar a spine e este schema.",
+      "oneOf": [
+        { "$ref": "#/$defs/unitCompletedRule" },
+        { "$ref": "#/$defs/stageCompletedRule" },
+        { "$ref": "#/$defs/stageWithoutFirstTryErrorRule" },
+        { "$ref": "#/$defs/countRule" }
+      ]
+    },
+    "unitCompletedRule": {
+      "description": "Todos os Estágios da Unidade concluídos (FR-28). No máximo um por Unidade; sem ele, a Unidade não conclui.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["UNIT_COMPLETED"] }
+        "type": { "const": "UNIT_COMPLETED" }
+      }
+    },
+    "stageCompletedRule": {
+      "description": "O Estágio stageKey concluído (puladas contam, como na conclusão do Estágio). O stageKey precisa estar em stages da Unidade.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "stageKey"],
+      "properties": {
+        "type": { "const": "STAGE_COMPLETED" },
+        "stageKey": { "$ref": "key.schema.json" }
+      }
+    },
+    "stageWithoutFirstTryErrorRule": {
+      "description": "Um Estágio concluído sem Erro na primeira tentativa: ao menos uma Atividade corrigida, todas as corrigidas com Acerto (resultPct 100) e nenhuma pulada. Com stageKey, só esse Estágio; sem, qualquer um da Unidade.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "STAGE_WITHOUT_FIRST_TRY_ERROR" },
+        "stageKey": { "$ref": "key.schema.json" }
+      }
+    },
+    "countRule": {
+      "description": "Contagem na Unidade, só das primeiras tentativas: FIRST_TRY_CORRECT_COUNT (Atividades com Acerto, resultPct 100), SPEECH_ANSWERED_COUNT (Falas respondidas, não puladas) e EXTRA_HELP_COUNT (Atividades com uso do Extra Help). Concede quando a contagem chega a n.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "n"],
+      "properties": {
+        "type": { "enum": ["FIRST_TRY_CORRECT_COUNT", "SPEECH_ANSWERED_COUNT", "EXTRA_HELP_COUNT"] },
+        "n": { "type": "integer", "minimum": 1, "maximum": 1000 }
       }
     },
     "usefulExpression": {

@@ -11,6 +11,8 @@ import io.sentry.Sentry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -209,30 +211,35 @@ class StageSequence {
 
     /**
      * Depois de uma primeira gravação em {@code activity_results}: grava as conclusões que ela
-     * completou. Uma falha vai para o log e o Sentry e não muda a resposta; a leitura do painel
-     * reconcilia de novo.
+     * completou e os Badges do catálogo que ela cumpriu (história 3.15). Uma falha vai para o log e
+     * o Sentry e não muda a resposta; a leitura do painel reconcilia de novo.
+     *
+     * @return os Badges que esta chamada concedeu, na ordem do catálogo; vazio sem nenhum
      */
-    void afterFirstRecord(String userId, String unitKey, UUID metricsId) {
+    List<EarnedBadge> afterFirstRecord(String userId, String unitKey, UUID metricsId) {
         try {
             Optional<UnitStructure> unit = this.structures.unit(unitKey);
             if (unit.isEmpty()) {
-                return;
+                return List.of();
             }
-            reconcile(
-                    userId,
-                    unit.get(),
-                    this.results.findByUser(userId),
-                    storedByUnit(userId).get(unitKey),
-                    () -> metricsId);
+            return reconcileGranting(
+                            userId,
+                            unit.get(),
+                            this.results.findByUser(userId),
+                            storedByUnit(userId).get(unitKey),
+                            () -> metricsId)
+                    .granted();
         } catch (RuntimeException ex) {
             log.error("Falha ao conferir a conclusão do Estágio", ex);
             Sentry.captureException(ex);
+            return List.of();
         }
     }
 
     /**
      * Grava as conclusões que faltam na versão publicada da Unidade, as de Estágio e a da Unidade
-     * com o Badge, e devolve todas, as gravadas antes e as novas.
+     * com o Badge, concede os Badges do catálogo que o Aluno cumpre (história 3.15) e devolve todas
+     * as conclusões, as gravadas antes e as novas.
      *
      * @param all os registros do Aluno (de todas as Unidades)
      * @param stored as conclusões já gravadas da Unidade; nulo sem nenhuma
@@ -240,6 +247,23 @@ class StageSequence {
      *     STAGE_COMPLETED} nem o {@code UNIT_COMPLETED} (a migração do Visitante)
      */
     UnitProgress reconcile(
+            String userId,
+            UnitStructure unit,
+            List<ActivityResult> all,
+            UnitProgress stored,
+            Supplier<UUID> metricsId) {
+        return reconcileGranting(userId, unit, all, stored, metricsId).progress();
+    }
+
+    /**
+     * O resultado de {@link #reconcileGranting}.
+     *
+     * @param granted os Badges que esta chamada concedeu, na ordem do catálogo
+     */
+    record Reconciled(UnitProgress progress, List<EarnedBadge> granted) {}
+
+    /** Como {@link #reconcile}, e devolve também os Badges que esta chamada concedeu. */
+    Reconciled reconcileGranting(
             String userId,
             UnitStructure unit,
             List<ActivityResult> all,
@@ -264,12 +288,65 @@ class StageSequence {
                     stage.stageKey(), new UnitProgress.StageCompletion(unit.versionId(), now));
         }
         UnitProgress.UnitCompletion completion = (stored == null) ? null : stored.completion();
+        List<EarnedBadge> granted = new ArrayList<>();
         if (completion != null) {
             reapplyBadge(userId, unit, completion);
         } else if (covers(unit, completions)) {
-            completion = completeUnit(userId, unit, all, metricsId);
+            completion = completeUnit(userId, unit, all, metricsId, granted);
         }
-        return new UnitProgress(userId, unit.unitKey(), completions, completion);
+        grantCatalog(userId, unit, all, completions, granted);
+        List<String> order = unit.badges().stream().map(UnitStructure.Badge::badgeKey).toList();
+        granted.sort(Comparator.comparingInt(badge -> order.indexOf(badge.badgeKey())));
+        return new Reconciled(
+                new UnitProgress(userId, unit.unitKey(), completions, completion),
+                List.copyOf(granted));
+    }
+
+    /**
+     * Concede os Badges do catálogo da versão publicada que o Aluno cumpre e ainda não tem, menos o
+     * {@code UNIT_COMPLETED}, que vem com a conclusão (história 3.15, AD-9). Lê antes: sem escrita
+     * no caso comum. Cada Badge é um insert que ignora duplicata, então reavaliar é idempotente e
+     * duas requisições ao mesmo tempo concedem uma vez só (só a que gravou o devolve). Dentro de
+     * uma transação que já existe (a migração do Visitante, no cadastro), junta-se a ela e uma
+     * falha sobe; fora, uma falha vai para o log e o Sentry, e a próxima reconciliação concede.
+     */
+    private void grantCatalog(
+            String userId,
+            UnitStructure unit,
+            List<ActivityResult> all,
+            Map<String, UnitProgress.StageCompletion> completions,
+            List<EarnedBadge> granted) {
+        List<UnitStructure.Badge> catalog =
+                unit.badges().stream()
+                        .filter(badge ->
+                                !UnitStructure.Badge.UNIT_COMPLETED.equals(badge.ruleType()))
+                        .toList();
+        if (catalog.isEmpty()) {
+            return;
+        }
+        boolean inTransaction = TransactionSynchronizationManager.isActualTransactionActive();
+        try {
+            Set<String> earned =
+                    this.badges.findByUser(userId).stream()
+                            .map(EarnedBadge::badgeKey)
+                            .collect(Collectors.toSet());
+            for (UnitStructure.Badge badge : catalog) {
+                if (earned.contains(badge.badgeKey())
+                        || !BadgeRules.satisfied(badge, unit, all, completions)) {
+                    continue;
+                }
+                EarnedBadge award = earned(userId, unit, badge, unit.versionId(), now(), 0);
+                if (this.badges.insertIfAbsent(award)) {
+                    granted.add(award);
+                }
+            }
+        } catch (RuntimeException ex) {
+            if (inTransaction) {
+                throw ex;
+            }
+            log.error("Falha ao conceder os Badges do catálogo", ex);
+            Sentry.captureException(ex);
+        }
     }
 
     /**
@@ -302,7 +379,11 @@ class StageSequence {
      * @return a conclusão gravada, por esta chamada ou por outra; nula se não há
      */
     private UnitProgress.UnitCompletion completeUnit(
-            String userId, UnitStructure unit, List<ActivityResult> all, Supplier<UUID> metricsId) {
+            String userId,
+            UnitStructure unit,
+            List<ActivityResult> all,
+            Supplier<UUID> metricsId,
+            List<EarnedBadge> granted) {
         Optional<UnitStructure.Badge> badge = unit.unitCompletedBadge();
         if (badge.isEmpty()) {
             return null;
@@ -310,7 +391,13 @@ class StageSequence {
         UnitProgress.UnitCompletion completion =
                 new UnitProgress.UnitCompletion(unit.versionId(), now(), skippedCount(all, unit));
         EarnedBadge earned =
-                earned(userId, unit, badge.get(), completion, completion.completedAt());
+                earned(
+                        userId,
+                        unit,
+                        badge.get(),
+                        completion.versionId(),
+                        completion.completedAt(),
+                        completion.skippedCount());
         boolean wrote;
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             wrote = writeCompletion(userId, unit, completion, earned);
@@ -337,6 +424,7 @@ class StageSequence {
             // Outra requisição gravou antes (com o Badge, na transação dela): vale a dela.
             return storedCompletion(userId, unit.unitKey());
         }
+        granted.add(earned);
         if (metricsId != null) {
             publishUnitCompleted(metricsId);
         }
@@ -362,9 +450,9 @@ class StageSequence {
 
     /**
      * Reaplica o Badge {@code UNIT_COMPLETED} do catálogo da versão publicada numa Unidade já
-     * concluída, só se o Aluno não tem nenhum Badge da Unidade (lê antes; sem escrita no caso
-     * comum, e um {@code badgeKey} trocado numa versão nova não concede um segundo). Uma falha vai
-     * para o log e o Sentry.
+     * concluída, só se o Aluno não tem o Badge de conclusão da Unidade (lê antes; sem escrita no
+     * caso comum, e um {@code badgeKey} trocado numa versão nova não concede um segundo; os outros
+     * Badges da Unidade, da 3.15, não contam). Uma falha vai para o log e o Sentry.
      */
     private void reapplyBadge(
             String userId, UnitStructure unit, UnitProgress.UnitCompletion completion) {
@@ -375,11 +463,20 @@ class StageSequence {
         try {
             boolean earned =
                     this.badges.findByUser(userId).stream()
-                            .anyMatch(stored -> stored.unitKey().equals(unit.unitKey()));
+                            .anyMatch(stored ->
+                                    stored.unitKey().equals(unit.unitKey())
+                                            && stored.unitCompleted());
             if (earned) {
                 return;
             }
-            this.badges.insertIfAbsent(earned(userId, unit, badge.get(), completion, now()));
+            this.badges.insertIfAbsent(
+                    earned(
+                            userId,
+                            unit,
+                            badge.get(),
+                            completion.versionId(),
+                            now(),
+                            completion.skippedCount()));
         } catch (RuntimeException ex) {
             log.error("Falha ao reaplicar o Badge da Unidade", ex);
             Sentry.captureException(ex);
@@ -390,18 +487,20 @@ class StageSequence {
             String userId,
             UnitStructure unit,
             UnitStructure.Badge badge,
-            UnitProgress.UnitCompletion completion,
-            Instant earnedAt) {
+            String versionId,
+            Instant earnedAt,
+            int skippedCount) {
         return new EarnedBadge(
                 userId,
                 badge.badgeKey(),
                 unit.unitKey(),
-                completion.versionId(),
+                versionId,
                 badge.name(),
                 badge.mediaKey(),
                 badge.criteria(),
                 earnedAt,
-                completion.skippedCount());
+                skippedCount,
+                badge.ruleType());
     }
 
     private UnitProgress.UnitCompletion storedCompletion(String userId, String unitKey) {

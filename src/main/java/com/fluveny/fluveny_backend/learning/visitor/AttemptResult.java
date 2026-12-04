@@ -16,6 +16,8 @@ import java.util.List;
  *     nas seguintes e no "Ver resposta"
  * @param extraHelp {@code true} nas Tentativas da Resposta Livre (história 1.18), que são do Extra
  *     Help; ausente nos outros Tipos
+ * @param newBadges os Badges que a primeira Tentativa do Aluno concedeu (história 3.15); ausente
+ *     sem Badge novo, no Visitante, no refazer e no "Ver resposta"
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "AttemptResult")
@@ -30,4 +32,35 @@ public record AttemptResult(
                         description =
                                 "true nas Tentativas da Resposta Livre (free), que são sempre do"
                                         + " Extra Help; ausente nos outros Tipos.")
-                Boolean extraHelp) {}
+                Boolean extraHelp,
+        @Schema(
+                        description =
+                                "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira"
+                                        + " grava); ausente sem Badge novo e no Visitante.")
+                List<NewBadge> newBadges) {
+
+    /** Sem Badge novo. */
+    public AttemptResult(
+            Outcome outcome,
+            int resultPct,
+            List<ItemResult> items,
+            int xpAwarded,
+            Answer expected,
+            String receipt,
+            Boolean extraHelp) {
+        this(outcome, resultPct, items, xpAwarded, expected, receipt, extraHelp, null);
+    }
+
+    /** O mesmo Resultado com os Badges novos; lista vazia vira ausente. */
+    public AttemptResult withNewBadges(List<NewBadge> badges) {
+        return new AttemptResult(
+                this.outcome,
+                this.resultPct,
+                this.items,
+                this.xpAwarded,
+                this.expected,
+                this.receipt,
+                this.extraHelp,
+                (badges == null || badges.isEmpty()) ? null : List.copyOf(badges));
+    }
+}

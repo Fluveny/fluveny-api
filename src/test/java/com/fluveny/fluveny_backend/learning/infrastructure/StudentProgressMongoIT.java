@@ -740,7 +740,8 @@ class StudentProgressMongoIT {
                 "badge-campus-explorer",
                 "Finish every stage of Unit 1.",
                 Instant.parse("2026-11-23T12:00:00Z"),
-                1);
+                1,
+                "UNIT_COMPLETED");
     }
 
     @Test
@@ -774,7 +775,8 @@ class StudentProgressMongoIT {
                         "badge-other",
                         "Other.",
                         Instant.parse("2026-11-24T12:00:00Z"),
-                        3);
+                        3,
+                        "UNIT_COMPLETED");
         assertThat(this.badges.insertIfAbsent(other)).isFalse();
         assertThat(this.badges.findByUser(user)).containsExactly(badge(user));
         assertThat(this.badges.findByUser(new ObjectId().toHexString())).isEmpty();

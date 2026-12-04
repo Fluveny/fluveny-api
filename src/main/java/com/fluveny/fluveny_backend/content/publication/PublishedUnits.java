@@ -165,13 +165,18 @@ public class PublishedUnits {
         }
         List<UnitStructure.Badge> badges = new ArrayList<>();
         for (JsonNode badge : unit.unit().path("badges")) {
+            JsonNode rule = badge.get("rule");
             badges.add(
                     new UnitStructure.Badge(
                             badge.get("badgeKey").asString(),
                             badge.get("name").asString(),
                             badge.get("mediaKey").asString(),
                             badge.get("criteria").asString(),
-                            badge.get("rule").get("type").asString()));
+                            rule.get("type").asString(),
+                            rule.path("stageKey").isString()
+                                    ? rule.get("stageKey").asString()
+                                    : null,
+                            rule.path("n").isIntegralNumber() ? rule.get("n").asInt() : null));
         }
         return new UnitStructure(
                 unit.unitKey(), unit.versionId(), unit.order(), title(unit.unit()), stages, badges);

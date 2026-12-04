@@ -236,7 +236,8 @@ class AccountDeletionIT {
                         "badge-campus-explorer",
                         "Finish every stage of Unit 1.",
                         Instant.parse("2026-11-23T12:02:00Z"),
-                        1));
+                        1,
+                        "UNIT_COMPLETED"));
     }
 
     /** História 3.10: a resposta da pesquisa, com o comentário, e o {@code SURVEY_ANSWERED}. */
