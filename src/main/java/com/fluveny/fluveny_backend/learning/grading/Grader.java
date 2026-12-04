@@ -30,6 +30,11 @@ import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechAnswer;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
+import com.fluveny.fluveny_backend.content.activity.VennActivity;
+import com.fluveny.fluveny_backend.content.activity.VennAnswer;
+import com.fluveny.fluveny_backend.content.activity.VennArea;
+import com.fluveny.fluveny_backend.content.activity.VennItem;
+import com.fluveny.fluveny_backend.content.activity.VennPlacement;
 import com.fluveny.fluveny_backend.content.render.ContentRenderer;
 import com.fluveny.fluveny_backend.content.render.PronounSet;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
@@ -58,16 +63,18 @@ public final class Grader {
      * Corrige a resposta contra a Atividade completa.
      *
      * @param studentVars as Variáveis do Aluno; o Associar não usa, a Escolha usa os gostos
-     *     (história 3.8) para a opção certa do item com {@code personalized}, as Lacunas, o Extra
-     *     Help e o Build a Sentence só usam o pronome para escolher a variante do {@code expected},
-     *     e a Fala usa também o avatar e os gostos (história 3.6) para escolher a frase e montar as
+     *     (história 3.8) para a opção certa do item com {@code personalized}, o Diagrama de Venn
+     *     usa os gostos (história 3.11) para a área certa de cada item, as Lacunas, o Extra Help e
+     *     o Build a Sentence só usam o pronome para escolher a variante do {@code expected}, e a
+     *     Fala usa também o avatar e os gostos (história 3.6) para escolher a frase e montar as
      *     formas aceitas
      * @throws ApiException {@code 400 INVALID_ANSWER} se a resposta é de outro Tipo, não cobre
      *     todos os itens, repete item ou usa chave que não existe, se o Associar liga duas falas à
      *     mesma resposta, se a transcrição da Fala está em branco ou passa de 500 caracteres, se o
      *     valor de uma lacuna (das Lacunas ou do Extra Help da Resposta Livre) está em branco ou
      *     passa de 100 caracteres, se o Build a Sentence não tem blocos, repete um bloco ou usa um
-     *     que não existe, ou se a Atividade é de Tipo expositivo (Diálogo, Cartões de expressões,
+     *     que não existe, se o Diagrama de Venn repete um item, usa um que não existe ou uma área
+     *     fora das três, ou se a Atividade é de Tipo expositivo (Diálogo, Cartões de expressões,
      *     Expressão Útil destacada, Grammar Time, Avatar, Leitura, Swipe)
      */
     public static GradeResult grade(Activity activity, Answer answer, StudentVars studentVars) {
@@ -109,6 +116,7 @@ public final class Grader {
             // História 1.18: só o Extra Help é corrigido; a Resposta Livre nunca vem ao servidor.
             case FreeActivity free -> free(free, (FreeAnswer) answer, studentVars);
             case BuildActivity build -> build(build, (BuildAnswer) answer, studentVars);
+            case VennActivity venn -> venn(venn, (VennAnswer) answer, studentVars);
         };
     }
 
@@ -494,6 +502,60 @@ public final class Grader {
         }
         failed.add(state);
         return false;
+    }
+
+    /**
+     * Diagrama de Venn (história 3.11, FR-20): um Item por item, na ordem do conteúdo, com a
+     * justificativa. A área certa sai do gosto do Aluno ({@link StudentChoices#likes} no {@code
+     * swipeItemKey}: só {@code like} conta; {@code dislike}, sem valor e Visitante contam como não
+     * gosta) e do {@code alexLikes}: {@code both}, {@code student}, {@code alex} ou fora das áreas
+     * quando nenhum dos dois gosta. Item fora de {@code placements} está fora. O {@code expected}
+     * traz as áreas certas, sem os itens que ficam fora. XP proporcional, como na Escolha.
+     */
+    private static GradeResult venn(
+            VennActivity activity, VennAnswer answer, StudentVars studentVars) {
+        Set<String> items = new HashSet<>();
+        activity.items().forEach(item -> items.add(item.itemKey()));
+        Map<String, VennArea> placed = new HashMap<>();
+        for (VennPlacement given : answer.placements()) {
+            if (given == null) {
+                throw invalid("A resposta tem um item vazio.");
+            }
+            if (!items.contains(given.itemKey())) {
+                throw invalid("A resposta tem um item que não existe na Atividade.");
+            }
+            VennArea area = VennArea.of(given.area());
+            if (area == null) {
+                throw invalid("A resposta tem uma área que não existe (student, both ou alex).");
+            }
+            if (placed.put(given.itemKey(), area) != null) {
+                throw invalid("A resposta repete um item.");
+            }
+        }
+        List<GradeResult.Item> results = new ArrayList<>();
+        List<VennPlacement> expected = new ArrayList<>();
+        int correct = 0;
+        for (VennItem item : activity.items()) {
+            VennArea right =
+                    VennArea.of(
+                            StudentChoices.likes(item.swipeItemKey(), studentVars),
+                            item.alexLikes());
+            boolean ok = right == placed.get(item.itemKey());
+            if (ok) {
+                correct++;
+            }
+            results.add(new GradeResult.Item(item.itemKey(), ok, item.justification()));
+            if (right != null) {
+                expected.add(new VennPlacement(item.itemKey(), right.value()));
+            }
+        }
+        int pct = percent(correct, activity.items().size());
+        return new GradeResult(
+                Outcome.GRADED,
+                pct,
+                results,
+                (int) Math.round((long) activity.xp() * pct / 100.0),
+                new VennAnswer(VennActivity.TYPE, expected));
     }
 
     private static int percent(int correct, int total) {

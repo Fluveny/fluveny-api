@@ -10,6 +10,7 @@ import com.fluveny.fluveny_backend.content.activity.GapsActivity;
 import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
+import com.fluveny.fluveny_backend.content.activity.VennActivity;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import java.util.List;
@@ -94,13 +95,12 @@ class LearningActivityTypesTest {
     }
 
     /**
-     * História 3.5: o Build a Sentence é o último Tipo, sem a tag do App, e não se conclui sem
-     * Tentativa ({@code 409 COMPLETION_NOT_ALLOWED}).
+     * História 3.5: o Build a Sentence entra sem a tag do App e não se conclui sem Tentativa
+     * ({@code 409 COMPLETION_NOT_ALLOWED}).
      */
     @Test
-    void theBuildComesLastWithoutAppVersionAndHasNoCompletion() {
-        List<ActivityTypeSupport> all = types();
-        assertThat(all.getLast()).isEqualTo(new ActivityTypeSupport(BuildActivity.TYPE, null));
+    void theBuildComesWithoutAppVersionAndHasNoCompletion() {
+        assertThat(types()).contains(new ActivityTypeSupport(BuildActivity.TYPE, null));
         for (Outcome outcome : Outcome.values()) {
             assertThat(LearningActivityTypes.allowsCompletion(BuildActivity.TYPE, outcome))
                     .isFalse();
@@ -154,12 +154,26 @@ class LearningActivityTypesTest {
 
     /**
      * História 3.8: a Escolha com item {@code personalized} (corrigida pelo gosto do Swipe) tem a
-     * entrada {@code choice:personalized}, no fim e sem a tag do App.
+     * entrada {@code choice:personalized}, sem a tag do App.
      */
     @Test
-    void thePersonalizedChoiceComesLastWithoutAppVersion() {
-        assertThat(new LearningActivityTypes().activityTypes().getLast())
-                .isEqualTo(new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null));
+    void thePersonalizedChoiceHasItsEntryWithoutAppVersion() {
+        assertThat(new LearningActivityTypes().activityTypes())
+                .contains(new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null));
         assertThat(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE).isEqualTo("choice:personalized");
+    }
+
+    /**
+     * História 3.11: o Diagrama de Venn entra no fim, sem a tag do App, e não se conclui sem
+     * Tentativa ({@code 409 COMPLETION_NOT_ALLOWED}).
+     */
+    @Test
+    void theVennComesLastWithoutAppVersionAndHasNoCompletion() {
+        assertThat(new LearningActivityTypes().activityTypes().getLast())
+                .isEqualTo(new ActivityTypeSupport(VennActivity.TYPE, null));
+        for (Outcome outcome : Outcome.values()) {
+            assertThat(LearningActivityTypes.allowsCompletion(VennActivity.TYPE, outcome))
+                    .isFalse();
+        }
     }
 }

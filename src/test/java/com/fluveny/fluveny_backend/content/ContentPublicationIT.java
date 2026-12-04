@@ -86,6 +86,8 @@ class ContentPublicationIT {
         Types.FREE_SINCE.set("0.0.0");
         Types.GRAMMAR_SINCE.set("0.0.0");
         Types.BUILD_SINCE.set(null);
+        Types.SWIPE_SINCE.set(null);
+        Types.VENN_SINCE.set(null);
     }
 
     static ObjectNode validBundle() throws Exception {
@@ -698,6 +700,62 @@ class ContentPublicationIT {
         publish(UNIT, withScene).andExpect(status().isCreated());
     }
 
+    /**
+     * História 3.11: o Diagrama de Venn fica no source real do {@code learning} sem {@code
+     * sinceAppVersion} até a tag do App, então a publicação o recusa com o App mínimo (o Swipe dos
+     * gostos aqui tem a tag de teste, para o erro ser só o do Venn).
+     */
+    @Test
+    void aVennWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+        Types.SWIPE_SINCE.set("0.0.0");
+        ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
+        activities.add(vennFixture());
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(
+                        jsonPath("$.errors[0].pointer")
+                                .value("/activities/" + (activities.size() - 1) + "/type"))
+                .andExpect(jsonPath("$.errors[0].key").value("s3-compare"));
+        assertThat(versions()).isZero();
+    }
+
+    /**
+     * História 3.11: com a tag do App, o Diagrama de Venn publica, e a visão do aluno traz os itens
+     * com o {@code swipeItemKey} e as quatro frases, sem o gosto de Alex nem a justificativa.
+     */
+    @Test
+    void theVennStudentViewHasNoAlexLikesNorJustification() throws Exception {
+        Types.SWIPE_SINCE.set("0.0.0");
+        Types.VENN_SINCE.set("0.0.0");
+        ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
+        ArrayNode activities = (ArrayNode) bundle.get("stages").get(0).get("activities");
+        activities.add(vennFixture());
+        publish(UNIT, bundle).andExpect(status().isCreated());
+        String at = "$.data.activities[" + (activities.size() - 1) + "]";
+        this.mvc
+                .perform(get("/api/v1/units/unit-1/stages/s1-meet-alex"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(at + ".type").value("venn"))
+                .andExpect(jsonPath(at + ".items.length()").value(4))
+                .andExpect(jsonPath(at + ".items[0].swipeItemKey").value("coffee"))
+                .andExpect(jsonPath(at + ".items[0].sentences.both").value("We both like coffee."))
+                .andExpect(jsonPath(at + ".items[0].alexLikes").doesNotExist())
+                .andExpect(jsonPath(at + ".items[0].justification").doesNotExist());
+    }
+
+    private static JsonNode vennFixture() throws Exception {
+        try (var in =
+                ContentPublicationIT.class.getResourceAsStream(
+                        "/content-fixtures/activities/venn-activity-full.json")) {
+            return JsonMapper.builder().build().readTree(in);
+        }
+    }
+
     private static JsonNode buildFixture() throws Exception {
         try (var in =
                 ContentPublicationIT.class.getResourceAsStream(
@@ -1029,6 +1087,12 @@ class ContentPublicationIT {
         /** O do Build a Sentence (história 3.5); nulo vale o source real (sem tag). */
         static final AtomicReference<String> BUILD_SINCE = new AtomicReference<>(null);
 
+        /** O do Swipe (história 3.4); nulo vale o source real (sem tag). */
+        static final AtomicReference<String> SWIPE_SINCE = new AtomicReference<>(null);
+
+        /** O do Diagrama de Venn (história 3.11); nulo vale o source real (sem tag). */
+        static final AtomicReference<String> VENN_SINCE = new AtomicReference<>(null);
+
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE)
         ActivityTypeSource testTypes() {
@@ -1062,6 +1126,12 @@ class ContentPublicationIT {
                 }
                 if (BUILD_SINCE.get() != null) {
                     types.add(new ActivityTypeSupport("build", BUILD_SINCE.get()));
+                }
+                if (SWIPE_SINCE.get() != null) {
+                    types.add(new ActivityTypeSupport("swipe", SWIPE_SINCE.get()));
+                }
+                if (VENN_SINCE.get() != null) {
+                    types.add(new ActivityTypeSupport("venn", VENN_SINCE.get()));
                 }
                 return types;
             };
