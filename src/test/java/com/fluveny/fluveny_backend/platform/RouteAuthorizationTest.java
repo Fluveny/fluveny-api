@@ -1,7 +1,6 @@
 package com.fluveny.fluveny_backend.platform;
 
 import static com.fluveny.fluveny_backend.platform.ProblemFormatTest.expectProblem;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -41,34 +40,35 @@ class RouteAuthorizationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.minAppVersion").value("0.0.0"))
                 // Os Tipos do learning (1.11, 1.13 a 1.19), com a tag v0.1.0 do App (1.20), e
-                // as variantes V/F e Guess Who da Escolha, com a tag v0.2.0 (3.1).
+                // as variantes V/F e Guess Who da Escolha, com a tag v0.2.0 (3.1), e os Tipos e
+                // variantes do Épico 3, com a tag v0.3.0.
                 .andExpect(jsonPath("$.data.activityTypes.length()").value(19))
                 .andExpect(jsonPath("$.data.activityTypes[9].type").value("choice:truefalse"))
                 .andExpect(jsonPath("$.data.activityTypes[10].type").value("choice:guesswho"))
-                // História 3.2: o Avatar, no fim, sem tag ainda.
+                // História 3.2: o Avatar, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[11].type").value("avatar"))
-                .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value(nullValue()))
-                // História 3.3: a Leitura, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[11].sinceAppVersion").value("0.3.0"))
+                // História 3.3: a Leitura, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[12].type").value("reading"))
-                .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").value(nullValue()))
-                // História 3.4: o Swipe, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").value("0.3.0"))
+                // História 3.4: o Swipe, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[13].type").value("swipe"))
-                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value(nullValue()))
-                // História 3.5: o Build a Sentence, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value("0.3.0"))
+                // História 3.5: o Build a Sentence, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[14].type").value("build"))
-                .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").value(nullValue()))
-                // História 3.6: a Fala com escolhas, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").value("0.3.0"))
+                // História 3.6: a Fala com escolhas, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[15].type").value("speech:personalized"))
-                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").value(nullValue()))
-                // História 3.7: a ficha do perfil das Lacunas, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").value("0.3.0"))
+                // História 3.7: a ficha do perfil das Lacunas, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[16].type").value("gaps:profile"))
-                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").value(nullValue()))
-                // História 3.8: a Escolha pelo gosto, sem a tag do App.
+                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").value("0.3.0"))
+                // História 3.8: a Escolha pelo gosto, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[17].type").value("choice:personalized"))
-                .andExpect(jsonPath("$.data.activityTypes[17].sinceAppVersion").value(nullValue()))
-                // História 3.11: o Diagrama de Venn, no fim, sem tag ainda.
+                .andExpect(jsonPath("$.data.activityTypes[17].sinceAppVersion").value("0.3.0"))
+                // História 3.11: o Diagrama de Venn, no fim, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[18].type").value("venn"))
-                .andExpect(jsonPath("$.data.activityTypes[18].sinceAppVersion").value(nullValue()))
+                .andExpect(jsonPath("$.data.activityTypes[18].sinceAppVersion").value("0.3.0"))
                 .andExpect(jsonPath("$.data.activityTypes[0].type").value("choice"))
                 .andExpect(jsonPath("$.data.activityTypes[0].sinceAppVersion").value("0.1.0"))
                 .andExpect(jsonPath("$.data.activityTypes[1].type").value("dialogue"))
