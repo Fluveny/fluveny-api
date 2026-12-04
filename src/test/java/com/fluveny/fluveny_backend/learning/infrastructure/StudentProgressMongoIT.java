@@ -887,8 +887,10 @@ class StudentProgressMongoIT {
                         "mediaKey",
                         "criteria",
                         "earnedAt",
-                        "skippedCount");
+                        "skippedCount",
+                        "rule");
         assertThat(stored.getFirst().getInteger("skippedCount")).isEqualTo(1);
+        assertThat(stored.getFirst().getString("rule")).isEqualTo("UNIT_COMPLETED");
         List<Document> completed = documents("events", new Document("type", "UNIT_COMPLETED"));
         assertThat(completed).hasSize(1);
         assertThat(completed.getFirst().keySet())
