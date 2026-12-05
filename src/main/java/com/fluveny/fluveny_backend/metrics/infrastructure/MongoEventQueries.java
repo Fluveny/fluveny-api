@@ -4,19 +4,24 @@ import com.fluveny.fluveny_backend.metrics.EventType;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * {@link EventQueries} sobre {@code events}: todo filtro começa por {@code type} e {@code
- * occurredAt}, o índice {@code type_occurredAt} ({@link MetricsIndexes}).
+ * {@link EventQueries} sobre {@code events}: os filtros por período começam por {@code type} e
+ * {@code occurredAt}, o índice {@code type_occurredAt}; os por Unidade (história 5.2), por {@code
+ * type} e {@code unitKey}, o índice {@code type_unitKey}; o último início por Aluno, o {@code
+ * type_metricsId_occurredAt} ({@link MetricsIndexes}).
  */
 @Repository
 class MongoEventQueries implements EventQueries {
@@ -154,8 +159,208 @@ class MongoEventQueries implements EventQueries {
         return histogram;
     }
 
+    @Override
+    public Map<String, Set<String>> startersByActivity(String unitKey) {
+        List<Document> pipeline =
+                List.of(
+                        new Document("$match", unit(EventType.ACTIVITY_STARTED, unitKey)),
+                        new Document(
+                                "$group",
+                                new Document("_id", "$activityKey")
+                                        .append(
+                                                "ids",
+                                                new Document(
+                                                        "$addToSet",
+                                                        new Document(
+                                                                "$ifNull",
+                                                                Arrays.asList(
+                                                                        "$metricsId", null))))));
+        Map<String, Set<String>> starters = new TreeMap<>();
+        for (Document document : aggregate(pipeline)) {
+            if (!(document.get("_id") instanceof String activityKey)) {
+                continue;
+            }
+            Set<String> ids = new HashSet<>();
+            for (Object id : document.getList("ids", Object.class, List.of())) {
+                if (id instanceof String metricsId) {
+                    ids.add(metricsId);
+                }
+            }
+            starters.put(activityKey, ids);
+        }
+        return starters;
+    }
+
+    @Override
+    public Map<String, Completions> completionsByActivity(String unitKey) {
+        Document first = new Document("$eq", List.of("$firstAttempt", true));
+        Document graded =
+                new Document(
+                        "$and",
+                        List.of(
+                                first,
+                                new Document("$eq", List.of("$outcome", "GRADED")),
+                                new Document("$isNumber", "$resultPct")));
+        List<Document> pipeline =
+                List.of(
+                        new Document(
+                                "$match",
+                                unit(EventType.ACTIVITY_COMPLETED, unitKey)
+                                        .append("metricsId", new Document("$exists", true))),
+                        new Document(
+                                "$group",
+                                new Document("_id", "$activityKey")
+                                        .append(
+                                                "activityType",
+                                                new Document("$max", "$activityType"))
+                                        .append("firsts", countIf(first))
+                                        .append("graded", countIf(graded))
+                                        .append(
+                                                "resultPctSum",
+                                                new Document(
+                                                        "$sum",
+                                                        new Document(
+                                                                "$cond",
+                                                                List.of(graded, "$resultPct", 0))))
+                                        .append(
+                                                "gradedBelow100",
+                                                countIf(
+                                                        new Document(
+                                                                "$and",
+                                                                List.of(
+                                                                        graded,
+                                                                        new Document(
+                                                                                "$lt",
+                                                                                List.of(
+                                                                                        "$resultPct",
+                                                                                        100))))))
+                                        .append(
+                                                "extraHelp",
+                                                countIf(
+                                                        new Document(
+                                                                "$and",
+                                                                List.of(
+                                                                        first,
+                                                                        new Document(
+                                                                                "$eq",
+                                                                                List.of(
+                                                                                        "$extraHelp",
+                                                                                        true))))))
+                                        .append(
+                                                "skipped",
+                                                countIf(
+                                                        new Document(
+                                                                "$and",
+                                                                List.of(
+                                                                        first,
+                                                                        new Document(
+                                                                                "$eq",
+                                                                                List.of(
+                                                                                        "$outcome",
+                                                                                        "SKIPPED"))))))));
+        Map<String, Completions> completions = new TreeMap<>();
+        for (Document document : aggregate(pipeline)) {
+            if (document.get("_id") instanceof String activityKey) {
+                completions.put(
+                        activityKey,
+                        new Completions(
+                                document.getString("activityType"),
+                                number(document.get("firsts")),
+                                number(document.get("graded")),
+                                number(document.get("resultPctSum")),
+                                number(document.get("gradedBelow100")),
+                                number(document.get("extraHelp")),
+                                number(document.get("skipped"))));
+            }
+        }
+        return completions;
+    }
+
+    @Override
+    public Map<String, Start> lastStarts(Collection<String> metricsIds) {
+        Map<String, Start> starts = new HashMap<>();
+        for (List<String> batch : batches(metricsIds)) {
+            List<Document> pipeline =
+                    List.of(
+                            new Document(
+                                    "$match",
+                                    new Document("type", EventType.ACTIVITY_STARTED.name())
+                                            .append("metricsId", new Document("$in", batch))),
+                            new Document("$sort", new Document("occurredAt", -1).append("_id", -1)),
+                            new Document(
+                                    "$group",
+                                    new Document("_id", "$metricsId")
+                                            .append("unitKey", new Document("$first", "$unitKey"))
+                                            .append(
+                                                    "activityKey",
+                                                    new Document("$first", "$activityKey"))
+                                            .append("at", new Document("$first", "$occurredAt"))));
+            for (Document document : aggregate(pipeline)) {
+                starts.put(
+                        document.getString("_id"),
+                        new Start(
+                                document.getString("unitKey"),
+                                document.getString("activityKey"),
+                                document.getDate("at").toInstant()));
+            }
+        }
+        return starts;
+    }
+
+    @Override
+    public Map<String, Map<String, Instant>> lastCompletions(
+            String unitKey, Collection<String> metricsIds) {
+        Map<String, Map<String, Instant>> completions = new HashMap<>();
+        for (List<String> batch : batches(metricsIds)) {
+            List<Document> pipeline =
+                    List.of(
+                            new Document(
+                                    "$match",
+                                    unit(EventType.ACTIVITY_COMPLETED, unitKey)
+                                            .append("metricsId", new Document("$in", batch))),
+                            new Document(
+                                    "$group",
+                                    new Document(
+                                                    "_id",
+                                                    new Document("m", "$metricsId")
+                                                            .append("a", "$activityKey"))
+                                            .append("at", new Document("$max", "$occurredAt"))));
+            for (Document document : aggregate(pipeline)) {
+                Document id = document.get("_id", Document.class);
+                completions
+                        .computeIfAbsent(id.getString("m"), k -> new HashMap<>())
+                        .put(id.getString("a"), document.getDate("at").toInstant());
+            }
+        }
+        return completions;
+    }
+
     private Document first(List<Document> pipeline) {
         return this.mongo.getCollection(MongoEventStore.COLLECTION).aggregate(pipeline).first();
+    }
+
+    private Iterable<Document> aggregate(List<Document> pipeline) {
+        return this.mongo
+                .getCollection(MongoEventStore.COLLECTION)
+                .aggregate(pipeline)
+                .allowDiskUse(true);
+    }
+
+    private static List<List<String>> batches(Collection<String> metricsIds) {
+        List<String> ids = List.copyOf(metricsIds);
+        List<List<String>> batches = new ArrayList<>();
+        for (int start = 0; start < ids.size(); start += BATCH) {
+            batches.add(ids.subList(start, Math.min(ids.size(), start + BATCH)));
+        }
+        return batches;
+    }
+
+    private static Document unit(EventType type, String unitKey) {
+        return new Document("type", type.name()).append("unitKey", unitKey);
+    }
+
+    private static Document countIf(Document condition) {
+        return new Document("$sum", new Document("$cond", List.of(condition, 1, 0)));
     }
 
     private static Document range(EventType type, Instant from, Instant to) {

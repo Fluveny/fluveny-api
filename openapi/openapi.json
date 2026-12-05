@@ -184,6 +184,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseContentIndicators" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ContentIndicators"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseListPreviewUnit" : {
         "properties" : {
           "data" : {
@@ -1169,6 +1181,61 @@
           }
         },
         "required" : [ "token" ],
+        "type" : "object"
+      },
+      "ContentActivityIndicators" : {
+        "properties" : {
+          "abandonmentPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "activityKey" : {
+            "type" : "string"
+          },
+          "activityType" : {
+            "type" : [ "string", "null" ]
+          },
+          "averageResultPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "cantSpeakPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "extraHelpPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "firstAttemptErrorPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "firstCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "started" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "abandonmentPct", "activityKey", "activityType", "averageResultPct", "cantSpeakPct", "extraHelpPct", "firstAttemptErrorPct", "firstCompletions", "started" ],
+        "type" : "object"
+      },
+      "ContentIndicators" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContentActivityIndicators"
+            },
+            "type" : "array"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activities", "unitKey" ],
         "type" : "object"
       },
       "ContentText" : {
@@ -4406,6 +4473,34 @@
           }
         },
         "tags" : [ "meta" ]
+      }
+    },
+    "/api/v1/metrics/content" : {
+      "get" : {
+        "description" : "Os indicadores de conteúdo da Unidade, só de events e sem período: uma linha por activityKey com ACTIVITY_STARTED ou ACTIVITY_COMPLETED na Unidade, de qualquer versão (inclusive Atividades que saíram da publicada), só com eventos de Alunos. Iniciaram (Alunos distintos), primeiras conclusões, Resultado médio e Erro na 1ª tentativa (das primeiras GRADED), abandono (dos que iniciaram, os cuja última Atividade iniciada é esta há 7 dias ou mais, sem concluí-la depois), Extra Help e, só na Fala, \"Não posso falar agora\" (das primeiras). Porcentagens e médias com uma casa, nulas com denominador zero. Unidade sem eventos: lista vazia. unitKey ausente ou vazio: 400 VALIDATION_FAILED. CONTENT_CREATOR ou ADMIN: sem sessão, 401; STUDENT, 403.",
+        "operationId" : "getContentIndicators",
+        "parameters" : [ {
+          "description" : "A Unidade (unitKey).",
+          "in" : "query",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseContentIndicators"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "metrics" ]
       }
     },
     "/api/v1/metrics/usage" : {

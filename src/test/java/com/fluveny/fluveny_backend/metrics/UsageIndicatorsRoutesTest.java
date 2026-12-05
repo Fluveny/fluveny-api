@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -146,6 +147,27 @@ class UsageIndicatorsRoutesTest {
         public Map<Integer, Long> histogram(
                 EventType type, Instant from, Instant to, String field) {
             return Map.of(4, 1L, 2, 1L);
+        }
+
+        @Override
+        public Map<String, Set<String>> startersByActivity(String unitKey) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Completions> completionsByActivity(String unitKey) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Start> lastStarts(Collection<String> metricsIds) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Map<String, Instant>> lastCompletions(
+                String unitKey, Collection<String> metricsIds) {
+            return Map.of();
         }
     }
 
