@@ -113,10 +113,11 @@ public enum ContentRule {
     PERSONALIZED_WITHOUT_CHOICE,
 
     /**
-     * Gosto que não existe (história 3.8): um {@code whenLikes} (Escolha, Fala, Lacunas, Extra
-     * Help) ou um placeholder {@code {likes.<item>}} da gramática, em qualquer texto, com um item
-     * que não é {@code itemKey} de nenhum Swipe da mesma Unidade: o gosto nunca teria valor.
-     * Ponteiro no {@code whenLikes} ou no texto (na variante de pronome).
+     * Gosto que não existe (histórias 3.8 e 3.11): um {@code whenLikes} (Escolha, Fala, Lacunas,
+     * Extra Help), um {@code swipeItemKey} (Diagrama de Venn) ou um placeholder {@code
+     * {likes.<item>}} da gramática, em qualquer texto, com um item que não é {@code itemKey} de
+     * nenhum Swipe da mesma Unidade: o gosto nunca teria valor. Ponteiro no {@code whenLikes}, no
+     * {@code swipeItemKey} ou no texto (na variante de pronome).
      */
     UNKNOWN_SWIPE_ITEM,
 
@@ -145,9 +146,22 @@ public enum ContentRule {
     MISSING_ALT,
 
     /**
-     * Mídia de opção da Escolha (história 3.1) ou de cartaz da Leitura (história 3.3) que não é
-     * imagem que vem no App ({@code kind} diferente de {@code image} ou {@code source} diferente de
-     * {@code bundled}).
+     * Mais de um Badge {@code UNIT_COMPLETED} no catálogo da Unidade (história 3.9): a Unidade
+     * concede no máximo um. Ponteiro em cada {@code /badges/<i>/rule}.
+     */
+    DUPLICATE_BADGE_RULE,
+
+    /**
+     * O {@code stageKey} da regra de um Badge ({@code STAGE_COMPLETED} ou {@code
+     * STAGE_WITHOUT_FIRST_TRY_ERROR}) que não está em {@code stages} da Unidade (história 3.15).
+     * Ponteiro em {@code /badges/<i>/rule/stageKey}.
+     */
+    BADGE_STAGE_NOT_FOUND,
+
+    /**
+     * Mídia de opção da Escolha (história 3.1), de cartaz da Leitura (história 3.3) ou do Badge
+     * (história 3.9) que não é imagem que vem no App ({@code kind} diferente de {@code image} ou
+     * {@code source} diferente de {@code bundled}).
      */
     MEDIA_NOT_BUNDLED_IMAGE,
 

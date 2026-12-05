@@ -25,7 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Entrar e sair (história 2.3, FR-3, AD-12). O login entrega a sessão como o cadastro ({@link
- * SessionResponses}); o logout apaga a sessão no servidor e, no web, o cookie.
+ * SessionResponses}); o logout apaga a sessão no servidor e, no web, o cookie. O login da equipe
+ * (história 4.2) tem as mesmas regras, outra porta e a sessão de 12 horas.
  */
 @RestController
 @Tag(name = "auth")
@@ -50,7 +51,9 @@ class LoginController {
                             + " sessão vai só no cookie fluveny_session; no Android, só no"
                             + " sessionToken do corpo. E-mail desconhecido ou senha errada dão"
                             + " 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada,"
-                            + " só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas,"
+                            + " só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe"
+                            + " (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo"
+                            + " /auth/staff/login. Depois de 3 falhas,"
                             + " a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED"
                             + " com Retry-After, sem conferir a senha. A sessão que a requisição"
                             + " já trazia (cookie ou Bearer) é encerrada.")
@@ -75,6 +78,41 @@ class LoginController {
         this.sessions.revoke(RequestTokens.bearer(request));
         this.sessions.revoke(RequestTokens.cookie(request));
         return SessionResponses.deliver(client, loggedIn.profile(), loggedIn.session(), response);
+    }
+
+    @Operation(
+            operationId = "staffLogin",
+            description =
+                    "Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As"
+                            + " regras são as do login do Aluno: exige X-Fluveny-Client: web ou"
+                            + " android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai"
+                            + " só no cookie fluveny_session; no Android, só no sessionToken do"
+                            + " corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401"
+                            + " INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com"
+                            + " a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo"
+                            + " (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem"
+                            + " renovação. A sessão que a requisição já trazia é encerrada.")
+    @PostMapping("/staff/login")
+    ApiResponse<StaffLoginResponse> staffLogin(
+            @Parameter(
+                            in = ParameterIn.HEADER,
+                            required = true,
+                            schema =
+                                    @Schema(
+                                            type = "string",
+                                            allowableValues = {"web", "android"}))
+                    @RequestHeader(name = ClientHeader.NAME, required = false)
+                    String clientHeader,
+            @Valid @RequestBody LoginRequest body,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        ClientHeader client = SessionResponses.requireClient(clientHeader);
+        Login.StaffLoggedIn loggedIn =
+                this.login.loginStaff(body.email(), body.password(), request.getRemoteAddr());
+        this.sessions.revoke(RequestTokens.bearer(request));
+        this.sessions.revoke(RequestTokens.cookie(request));
+        return SessionResponses.deliverStaff(
+                client, loggedIn.staff(), loggedIn.session(), response);
     }
 
     @Operation(

@@ -5,7 +5,6 @@ import com.fluveny.fluveny_backend.content.PublishedStructures;
 import com.fluveny.fluveny_backend.content.UnitStructure;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,10 +14,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * A leitura do painel do Aluno (história 2.5): XP total, Badges, Estágios n de total, Resultado
- * médio, o estado de cada Estágio, o ponto de retomada e a Atividade opcional de um Estágio
- * concluído (história 3.8), calculados a cada leitura sobre a versão publicada de cada Unidade
- * (AD-9). Reconcilia as conclusões de Estágio antes de montar ({@link StageSequence}). Registro de
- * Atividade fora da versão publicada só conta no XP (FR-29).
+ * médio, o estado de cada Estágio, o ponto de retomada, a Atividade opcional de um Estágio
+ * concluído (história 3.8) e a conclusão e a trava de cada Unidade (história 3.9), calculados a
+ * cada leitura sobre a versão publicada de cada Unidade (AD-9). Reconcilia as conclusões de Estágio
+ * e de Unidade antes de montar ({@link StageSequence}). Registro de Atividade fora da versão
+ * publicada só conta no XP (FR-29).
  */
 @Service
 class StudentDashboards {
@@ -31,50 +31,55 @@ class StudentDashboards {
 
     private final StudentProfiles profiles;
 
+    private final BadgeStore badges;
+
     StudentDashboards(
             PublishedStructures structures,
             ActivityResultStore results,
             StageSequence sequence,
-            StudentProfiles profiles) {
+            StudentProfiles profiles,
+            BadgeStore badges) {
         this.structures = structures;
         this.results = results;
         this.sequence = sequence;
         this.profiles = profiles;
+        this.badges = badges;
     }
 
     StudentDashboard dashboard(String userId) {
         String name = this.profiles.get(userId).name();
         List<ActivityResult> all = this.results.findByUser(userId);
         long xpTotal = all.stream().mapToLong(ActivityResult::xpAwarded).sum();
-        Map<String, Map<String, UnitProgress.StageCompletion>> stored =
-                this.sequence.storedByUnit(userId);
+        Map<String, UnitProgress> stored = this.sequence.storedByUnit(userId);
         Supplier<UUID> metricsId = this.sequence.metricsIdOf(userId);
         List<StudentDashboard.Unit> units = new ArrayList<>();
+        // A trava entre Unidades (3.9): nulo enquanto não houve Unidade que pode concluir antes.
+        Boolean previousCompleted = null;
         for (UnitStructure unit : this.structures.units()) {
-            Set<String> recorded = StageSequence.recordedKeys(all, unit.unitKey());
-            Map<String, UnitProgress.StageCompletion> completions =
+            UnitProgress progress =
                     this.sequence.reconcile(
-                            userId,
-                            unit,
-                            recorded,
-                            stored.getOrDefault(unit.unitKey(), Map.of()),
-                            metricsId);
-            units.add(toUnit(unit, all, recorded, completions));
+                            userId, unit, all, stored.get(unit.unitKey()), metricsId);
+            boolean locked = previousCompleted != null && !previousCompleted;
+            units.add(toUnit(unit, all, progress, locked));
+            // A mesma regra da trava no servidor: só a Unidade que pode concluir trava a seguinte.
+            if (StageSequence.canComplete(unit)) {
+                previousCompleted = progress.completion() != null;
+            }
         }
-        // badgeCount: 0 até a 3.9.
-        return new StudentDashboard(name, xpTotal, 0, units);
+        // Depois da reconciliação: conta o Badge que ela acabou de conceder.
+        int badgeCount = this.badges.findByUser(userId).size();
+        return new StudentDashboard(name, xpTotal, badgeCount, units);
     }
 
     private static StudentDashboard.Unit toUnit(
-            UnitStructure unit,
-            List<ActivityResult> all,
-            Set<String> recorded,
-            Map<String, UnitProgress.StageCompletion> completions) {
-        Set<String> published = new HashSet<>();
-        unit.stages().forEach(stage -> published.addAll(stage.activityKeys()));
+            UnitStructure unit, List<ActivityResult> all, UnitProgress progress, boolean locked) {
+        Set<String> recorded = StageSequence.recordedKeys(all, unit.unitKey());
+        Map<String, UnitProgress.StageCompletion> completions = progress.stages();
+        Set<String> published = StageSequence.publishedKeys(unit);
         List<StudentDashboard.Stage> stages = new ArrayList<>();
         StudentDashboard.Next next = null;
-        boolean currentFound = false;
+        // Na Unidade travada, nenhum Estágio é o atual: os não concluídos ficam LOCKED.
+        boolean currentFound = locked;
         int completed = 0;
         for (UnitStructure.Stage stage : unit.stages()) {
             StudentDashboard.StageState state;
@@ -106,6 +111,8 @@ class StudentDashboards {
                 unit.order(),
                 unit.title(),
                 unit.comingSoon(),
+                progress.completion() != null,
+                locked,
                 started,
                 completed,
                 unit.stages().size(),

@@ -16,7 +16,8 @@
             "match" : "#/components/schemas/MatchActivity",
             "reading" : "#/components/schemas/ReadingActivity",
             "speech" : "#/components/schemas/SpeechActivity",
-            "swipe" : "#/components/schemas/SwipeActivity"
+            "swipe" : "#/components/schemas/SwipeActivity",
+            "venn" : "#/components/schemas/VennActivity"
           },
           "propertyName" : "type"
         },
@@ -46,6 +47,8 @@
           "$ref" : "#/components/schemas/SwipeActivity"
         }, {
           "$ref" : "#/components/schemas/BuildActivity"
+        }, {
+          "$ref" : "#/components/schemas/VennActivity"
         } ],
         "properties" : {
           "type" : {
@@ -69,7 +72,8 @@
             "match" : "#/components/schemas/MatchActivityStudentView",
             "reading" : "#/components/schemas/ReadingActivityStudentView",
             "speech" : "#/components/schemas/SpeechActivityStudentView",
-            "swipe" : "#/components/schemas/SwipeActivityStudentView"
+            "swipe" : "#/components/schemas/SwipeActivityStudentView",
+            "venn" : "#/components/schemas/VennActivityStudentView"
           },
           "propertyName" : "type"
         },
@@ -99,6 +103,8 @@
           "$ref" : "#/components/schemas/SwipeActivityStudentView"
         }, {
           "$ref" : "#/components/schemas/BuildActivityStudentView"
+        }, {
+          "$ref" : "#/components/schemas/VennActivityStudentView"
         } ],
         "properties" : {
           "type" : {
@@ -127,7 +133,8 @@
             "free" : "#/components/schemas/FreeAnswer",
             "gaps" : "#/components/schemas/GapsAnswer",
             "match" : "#/components/schemas/MatchAnswer",
-            "speech" : "#/components/schemas/SpeechAnswer"
+            "speech" : "#/components/schemas/SpeechAnswer",
+            "venn" : "#/components/schemas/VennAnswer"
           },
           "propertyName" : "type"
         },
@@ -143,6 +150,8 @@
           "$ref" : "#/components/schemas/FreeAnswer"
         }, {
           "$ref" : "#/components/schemas/BuildAnswer"
+        }, {
+          "$ref" : "#/components/schemas/VennAnswer"
         } ],
         "properties" : {
           "type" : {
@@ -167,6 +176,48 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/CompletionResult"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseContentIndicators" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ContentIndicators"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseListPreviewUnit" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewUnit"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseListTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TeamAccount"
+            },
+            "type" : "array"
           },
           "message" : {
             "type" : "string"
@@ -202,6 +253,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponsePreviewVersion" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PreviewVersion"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseSignupResponse" : {
         "properties" : {
           "data" : {
@@ -214,10 +277,46 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseStaffLoginResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffLoginResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStaffProfile" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffProfile"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseStageStudentView" : {
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/StageStudentView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStudentBadges" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StudentBadges"
           },
           "message" : {
             "type" : "string"
@@ -274,6 +373,42 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseStudentUnitSummary" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StudentUnitSummary"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseSurveyStatus" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SurveyStatus"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TeamAccount"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseUnitStudentView" : {
         "properties" : {
           "data" : {
@@ -302,6 +437,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/UnitVersionPublication"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseUsageIndicators" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UsageIndicators"
           },
           "message" : {
             "type" : "string"
@@ -369,6 +516,13 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/ItemResult"
+            },
+            "type" : "array"
+          },
+          "newBadges" : {
+            "description" : "Os Badges que esta Tentativa concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo, no reenvio, sem deviceId e no Ver resposta.",
+            "items" : {
+              "$ref" : "#/components/schemas/NewBadge"
             },
             "type" : "array"
           },
@@ -534,6 +688,34 @@
           }
         },
         "required" : [ "text", "title" ],
+        "type" : "object"
+      },
+      "BadgeCatalogEntry" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "earned" : {
+            "type" : "boolean"
+          },
+          "earnedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "earned", "mediaKey", "name", "unitKey" ],
         "type" : "object"
       },
       "BuildActivity" : {
@@ -966,6 +1148,13 @@
             "$ref" : "#/components/schemas/ContentText",
             "description" : "A resposta-modelo da Resposta Livre, crua (pode ter {name}). Só na conclusão VIEWED de um free, também na repetição."
           },
+          "newBadges" : {
+            "description" : "Os Badges que esta conclusão concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo e no reenvio.",
+            "items" : {
+              "$ref" : "#/components/schemas/NewBadge"
+            },
+            "type" : "array"
+          },
           "outcome" : {
             "enum" : [ "GRADED", "SKIPPED", "VIEWED" ],
             "type" : "string"
@@ -994,6 +1183,61 @@
         "required" : [ "token" ],
         "type" : "object"
       },
+      "ContentActivityIndicators" : {
+        "properties" : {
+          "abandonmentPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "activityKey" : {
+            "type" : "string"
+          },
+          "activityType" : {
+            "type" : [ "string", "null" ]
+          },
+          "averageResultPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "cantSpeakPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "extraHelpPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "firstAttemptErrorPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "firstCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "started" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "abandonmentPct", "activityKey", "activityType", "averageResultPct", "cantSpeakPct", "extraHelpPct", "firstAttemptErrorPct", "firstCompletions", "started" ],
+        "type" : "object"
+      },
+      "ContentIndicators" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContentActivityIndicators"
+            },
+            "type" : "array"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activities", "unitKey" ],
+        "type" : "object"
+      },
       "ContentText" : {
         "description" : "Texto do conteúdo: uma string ou as variantes {he, she, they}.",
         "oneOf" : [ {
@@ -1002,6 +1246,28 @@
         }, {
           "$ref" : "#/components/schemas/PronounVariants"
         } ]
+      },
+      "CreateTeamAccountRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "name", "role" ],
+        "type" : "object"
       },
       "DeleteAccount" : {
         "additionalProperties" : false,
@@ -1829,6 +2095,27 @@
         "required" : [ "activityTypes", "minAppVersion" ],
         "type" : "object"
       },
+      "NewBadge" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "mediaKey", "name", "unitKey" ],
+        "type" : "object"
+      },
       "PasswordRecoveryRequest" : {
         "additionalProperties" : false,
         "properties" : {
@@ -1858,6 +2145,171 @@
           }
         },
         "required" : [ "password", "token" ],
+        "type" : "object"
+      },
+      "PasswordSetupRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "password" : {
+            "description" : "De 8 a 64 caracteres, com pelo menos uma letra e um número. Senhas com muitos acentos ou emoji podem precisar ser mais curtas (o limite é de 72 bytes em UTF-8).",
+            "maxLength" : 64,
+            "minLength" : 8,
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 128,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "token" ],
+        "type" : "object"
+      },
+      "PreviewAttempt" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "activityKey" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "answer" : {
+            "$ref" : "#/components/schemas/Answer"
+          },
+          "pronounSet" : {
+            "description" : "O Conjunto de pronomes de exemplo; ausente vale THEY.",
+            "enum" : [ "HE", "SHE", "THEY" ],
+            "type" : "string"
+          },
+          "vars" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "As Variáveis de exemplo, por placeholder sem as chaves (name, country, avatar.<campo>, likes.<item>). Até 50 entradas; chave de até 64 caracteres, valor de até 100.",
+            "maxProperties" : 50,
+            "type" : "object"
+          }
+        },
+        "required" : [ "activityKey", "answer" ],
+        "type" : "object"
+      },
+      "PreviewStage" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Activity"
+            },
+            "type" : "array"
+          },
+          "completion" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "stageKey" : {
+            "type" : "string"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "activities", "stageKey", "title" ],
+        "type" : "object"
+      },
+      "PreviewUnit" : {
+        "properties" : {
+          "order" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "versions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewVersionSummary"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "order", "title", "unitKey", "versions" ],
+        "type" : "object"
+      },
+      "PreviewUsefulExpression" : {
+        "properties" : {
+          "examples" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ContentText"
+            },
+            "type" : "array"
+          },
+          "expressionKey" : {
+            "type" : "string"
+          },
+          "meaning" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "term" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "examples", "expressionKey", "meaning", "term" ],
+        "type" : "object"
+      },
+      "PreviewVersion" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "order" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "stages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewStage"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "usefulExpressions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewUsefulExpression"
+            },
+            "type" : "array"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "order", "published", "stages", "title", "unitKey", "usefulExpressions", "versionId" ],
+        "type" : "object"
+      },
+      "PreviewVersionSummary" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "published", "versionId" ],
         "type" : "object"
       },
       "PronounVariants" : {
@@ -2270,6 +2722,35 @@
         "required" : [ "target" ],
         "type" : "object"
       },
+      "StaffLoginResponse" : {
+        "properties" : {
+          "sessionToken" : {
+            "description" : "Só no Android (X-Fluveny-Client: android). No web, o token vai só no cookie fluveny_session.",
+            "type" : "string"
+          },
+          "staff" : {
+            "$ref" : "#/components/schemas/StaffProfile"
+          }
+        },
+        "required" : [ "staff" ],
+        "type" : "object"
+      },
+      "StaffProfile" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "role" ],
+        "type" : "object"
+      },
       "StageContent" : {
         "properties" : {
           "activities" : {
@@ -2430,6 +2911,49 @@
         },
         "type" : "object"
       },
+      "StudentBadge" : {
+        "properties" : {
+          "badgeKey" : {
+            "type" : "string"
+          },
+          "criteria" : {
+            "type" : "string"
+          },
+          "earnedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "mediaKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unitKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "badgeKey", "criteria", "earnedAt", "mediaKey", "name", "unitKey" ],
+        "type" : "object"
+      },
+      "StudentBadges" : {
+        "properties" : {
+          "badges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StudentBadge"
+            },
+            "type" : "array"
+          },
+          "catalog" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BadgeCatalogEntry"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "badges", "catalog" ],
+        "type" : "object"
+      },
       "StudentCompletion" : {
         "additionalProperties" : false,
         "properties" : {
@@ -2544,6 +3068,14 @@
           "comingSoon" : {
             "type" : "boolean"
           },
+          "completed" : {
+            "description" : "Se o Aluno concluiu a Unidade: todos os Estágios da versão publicada concluídos, com o Badge da conclusão. Gravada uma vez; uma versão nova não reabre.",
+            "type" : "boolean"
+          },
+          "locked" : {
+            "description" : "Se a Unidade está travada: a Unidade anterior (por order) com Estágios ainda não foi concluída. Travada, os Estágios não concluídos ficam LOCKED, sem next, e a escrita neles dá 409 STAGE_LOCKED.",
+            "type" : "boolean"
+          },
           "next" : {
             "$ref" : "#/components/schemas/StudentDashboardNext",
             "description" : "A primeira Atividade sem registro do Estágio CURRENT. Ausente quando não há Estágio CURRENT."
@@ -2581,7 +3113,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "comingSoon", "order", "stages", "stagesCompleted", "stagesTotal", "started", "title", "unitKey", "versionId" ],
+        "required" : [ "comingSoon", "completed", "locked", "order", "stages", "stagesCompleted", "stagesTotal", "started", "title", "unitKey", "versionId" ],
         "type" : "object"
       },
       "StudentEvent" : {
@@ -2706,6 +3238,88 @@
         "required" : [ "skippedCount", "stageKey", "studyTimeMs", "unitKey", "xpAwarded" ],
         "type" : "object"
       },
+      "StudentUnitSummary" : {
+        "properties" : {
+          "averageResultPct" : {
+            "description" : "A média arredondada das Atividades corrigidas da versão publicada. Ausente sem nenhuma.",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "badge" : {
+            "$ref" : "#/components/schemas/StudentBadge",
+            "description" : "O Badge da conclusão da Unidade. Ausente se a gravação dele falhou; a próxima leitura tenta de novo."
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "skippedCount" : {
+            "description" : "As Atividades puladas da Unidade, contadas na conclusão (as mesmas do Badge).",
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "studyTimeMs" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "versionId" : {
+            "type" : "string"
+          },
+          "xpAwarded" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "completedAt", "skippedCount", "studyTimeMs", "unitKey", "versionId", "xpAwarded" ],
+        "type" : "object"
+      },
+      "SurveyAnswer" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "comment" : {
+            "description" : "Texto puro, opcional. Os espaços das pontas saem; vazio vale como ausente. Nunca vai para os eventos.",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "confidence" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "overall" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "confidence", "overall" ],
+        "type" : "object"
+      },
+      "SurveyStatus" : {
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "answeredAt" : {
+            "description" : "Quando a resposta foi gravada. Ausente sem resposta.",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "answered" ],
+        "type" : "object"
+      },
       "SwipeActivity" : {
         "properties" : {
           "activityKey" : {
@@ -2810,6 +3424,29 @@
           }
         },
         "required" : [ "dislikeSentence", "itemKey", "label", "likeSentence" ],
+        "type" : "object"
+      },
+      "TeamAccount" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "INVITED", "ACTIVE", "DEACTIVATED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "id", "role", "status" ],
         "type" : "object"
       },
       "UnitBundleContent" : {
@@ -2985,6 +3622,180 @@
         },
         "type" : "object"
       },
+      "UsageIndicators" : {
+        "properties" : {
+          "activeFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/UsageProgress"
+          },
+          "registrations" : {
+            "$ref" : "#/components/schemas/UsageRegistrations"
+          },
+          "speech" : {
+            "$ref" : "#/components/schemas/UsageSpeech"
+          },
+          "successMetrics" : {
+            "$ref" : "#/components/schemas/UsageSuccessMetrics"
+          },
+          "survey" : {
+            "$ref" : "#/components/schemas/UsageSurvey"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "visitors" : {
+            "$ref" : "#/components/schemas/UsageVisitors"
+          }
+        },
+        "required" : [ "activeFrom", "from", "progress", "registrations", "speech", "successMetrics", "survey", "to", "visitors" ],
+        "type" : "object"
+      },
+      "UsageProgress" : {
+        "properties" : {
+          "activeStudents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "averageActivityDays" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "stageCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "unitCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activeStudents", "averageActivityDays", "stageCompletions", "unitCompletions" ],
+        "type" : "object"
+      },
+      "UsageRegistrations" : {
+        "properties" : {
+          "fromVisitor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "students" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "fromVisitor", "students" ],
+        "type" : "object"
+      },
+      "UsageScoreCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "score" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "count", "score" ],
+        "type" : "object"
+      },
+      "UsageSpeech" : {
+        "properties" : {
+          "answered" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "skipped" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "answered", "skipped" ],
+        "type" : "object"
+      },
+      "UsageSuccessMetrics" : {
+        "properties" : {
+          "sm1UnitWithin30DaysPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm2VisitorConversionPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm3Registrations" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sm4ReturnPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm5SpeechAnsweredPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm6ConfidencePct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        },
+        "required" : [ "sm1UnitWithin30DaysPct", "sm2VisitorConversionPct", "sm3Registrations", "sm4ReturnPct", "sm5SpeechAnsweredPct", "sm6ConfidencePct" ],
+        "type" : "object"
+      },
+      "UsageSurvey" : {
+        "properties" : {
+          "averageConfidence" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "averageOverall" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "confidence" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageScoreCount"
+            },
+            "type" : "array"
+          },
+          "overall" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageScoreCount"
+            },
+            "type" : "array"
+          },
+          "responses" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "averageConfidence", "averageOverall", "confidence", "overall", "responses" ],
+        "type" : "object"
+      },
+      "UsageVisitors" : {
+        "properties" : {
+          "sessions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stage1Completions" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "sessions", "stage1Completions" ],
+        "type" : "object"
+      },
       "UsefulExpressionContent" : {
         "properties" : {
           "examples" : {
@@ -3025,6 +3836,169 @@
           }
         },
         "required" : [ "examples", "expressionKey", "meaning", "term" ],
+        "type" : "object"
+      },
+      "VennActivity" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "items" : {
+            "description" : "Os itens do banco, na ordem do conteúdo (e do resultado).",
+            "items" : {
+              "$ref" : "#/components/schemas/VennItem"
+            },
+            "type" : "array"
+          },
+          "prompt" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "venn" ],
+            "type" : "string"
+          },
+          "xp" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activityKey", "items", "title", "type", "xp" ],
+        "type" : "object"
+      },
+      "VennActivityStudentView" : {
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "items" : {
+            "description" : "Os itens do banco, na ordem do conteúdo (e do resultado).",
+            "items" : {
+              "$ref" : "#/components/schemas/VennItemStudentView"
+            },
+            "type" : "array"
+          },
+          "prompt" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "type" : {
+            "enum" : [ "venn" ],
+            "type" : "string"
+          },
+          "xp" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activityKey", "items", "title", "type", "xp" ],
+        "type" : "object"
+      },
+      "VennAnswer" : {
+        "properties" : {
+          "placements" : {
+            "description" : "Os itens postos e a área de cada um. Item desconhecido ou repetido e área fora do enum são 400 INVALID_ANSWER.",
+            "items" : {
+              "$ref" : "#/components/schemas/VennPlacement"
+            },
+            "maxItems" : 8,
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [ "venn" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "placements", "type" ],
+        "type" : "object"
+      },
+      "VennItem" : {
+        "properties" : {
+          "alexLikes" : {
+            "description" : "Se Alex gosta do item.",
+            "type" : "boolean"
+          },
+          "itemKey" : {
+            "type" : "string"
+          },
+          "justification" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "label" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "sentences" : {
+            "$ref" : "#/components/schemas/VennSentences"
+          },
+          "swipeItemKey" : {
+            "description" : "O itemKey de um cartão do Swipe da Unidade (ex. coffee).",
+            "maxLength" : 40,
+            "pattern" : "^[a-z][a-zA-Z0-9]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "alexLikes", "itemKey", "label", "sentences", "swipeItemKey" ],
+        "type" : "object"
+      },
+      "VennItemStudentView" : {
+        "properties" : {
+          "itemKey" : {
+            "type" : "string"
+          },
+          "label" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "sentences" : {
+            "$ref" : "#/components/schemas/VennSentences"
+          },
+          "swipeItemKey" : {
+            "description" : "O itemKey de um cartão do Swipe da Unidade (ex. coffee).",
+            "maxLength" : 40,
+            "pattern" : "^[a-z][a-zA-Z0-9]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "itemKey", "label", "sentences", "swipeItemKey" ],
+        "type" : "object"
+      },
+      "VennPlacement" : {
+        "properties" : {
+          "area" : {
+            "description" : "student (I like), both (Both) ou alex (Alex likes).",
+            "enum" : [ "student", "both", "alex" ],
+            "type" : "string"
+          },
+          "itemKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "area", "itemKey" ],
+        "type" : "object"
+      },
+      "VennSentences" : {
+        "properties" : {
+          "alex" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "Só Alex gosta."
+          },
+          "both" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "Os dois gostam."
+          },
+          "neither" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "Nenhum dos dois gosta."
+          },
+          "student" : {
+            "$ref" : "#/components/schemas/ContentText",
+            "description" : "Só o aluno gosta."
+          }
+        },
+        "required" : [ "alex", "both", "neither", "student" ],
         "type" : "object"
       },
       "VisitorEvent" : {
@@ -3199,9 +4173,92 @@
         "tags" : [ "content-admin" ]
       }
     },
+    "/api/v1/admin/preview/units" : {
+      "get" : {
+        "description" : "As Unidades com as Versões que a equipe pode ver, por order, cada uma com as versões da mais recente para a mais antiga e a publicada marcada (published). Com fluveny.preview.include-unpublished (homologação e local), todas as versões gravadas; sem ela (produção), só a publicada. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "listPreviewUnits",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListPreviewUnit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
+    "/api/v1/admin/preview/versions/{versionId}" : {
+      "get" : {
+        "description" : "A Versão completa: a Unidade, os Estágios em ordem e as Atividades com todos os campos, inclusive respostas aceitas, justificativas e resposta-modelo. Versão inexistente ou fora do que a lista mostra: 404 UNIT_VERSION_NOT_FOUND. Id fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "getPreviewVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePreviewVersion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
+    "/api/v1/admin/preview/versions/{versionId}/attempts" : {
+      "post" : {
+        "description" : "Corrige a resposta pelo mesmo corretor do Aluno, com as Variáveis (vars) e o Conjunto de pronomes (pronounSet, padrão THEY) enviados; como na Tentativa do Aluno, o nome e o país vêm na resposta como tokens ({name}, {country}) e não vão ao corretor. Devolve o Resultado sempre com expected e as justificativas, e xpAwarded 0. Nada é gravado: sem Progresso, XP, recibo, evento, Badge nem conclusão. Tipo expositivo ou resposta fora do formato: 400 INVALID_ANSWER. Atividade fora da versão: 404 NOT_FOUND. Versão como no GET da versão. Campo desconhecido: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "gradePreviewAttempt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreviewAttempt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAttemptResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
-        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
+        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo /auth/staff/login. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
         "operationId" : "login",
         "parameters" : [ {
           "in" : "header",
@@ -3302,6 +4359,28 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/auth/password-setup" : {
+      "post" : {
+        "description" : "Define a senha da conta convidada da equipe com o token do link (vale 7 dias, uso único) e ativa a conta; o link prova o e-mail. Responde 204 sem corpo e não abre sessão. Senha fora da regra: 400 VALIDATION_FAILED, sem gastar o token. Token desconhecido, vencido, já usado, de outro link (como o de redefinição) ou de conta que não está mais convidada: 410 ACCOUNT_SETUP_LINK_INVALID.",
+        "operationId" : "setUpPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordSetupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/v1/auth/signup" : {
       "post" : {
         "description" : "Cria a conta do Aluno adulto, já ativa, e entra. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). No web, a sessão vai só no cookie fluveny_session (HttpOnly; Secure; SameSite=Lax; Path=/api; 30 dias); no Android, só no sessionToken do corpo. Senha fora da regra, aceite vazio ou data de nascimento inválida dão 400 VALIDATION_FAILED; menor de 18, 422 AGE_BELOW_MINIMUM; e-mail já cadastrado, 409 EMAIL_ALREADY_REGISTERED. country fora de countries.json dá 400 VALIDATION_FAILED no campo country. Vindo do convite do Visitante, visitor leva o deviceId e os recibos das rotas do Visitante: os válidos viram o Progresso e o XP da conta, na mesma transação do cadastro, e os inválidos (adulterados, de outro aparelho, com mais de 90 dias, reemitidos, já usados ou repetidos) são descartados sem erro. A resposta é a mesma com ou sem recibos descartados; o App limpa a loja do Visitante depois do 201.",
@@ -3340,6 +4419,44 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/auth/staff/login" : {
+      "post" : {
+        "description" : "Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As regras são as do login do Aluno: exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem renovação. A sessão que a requisição já trazia é encerrada.",
+        "operationId" : "staffLogin",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Fluveny-Client",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "web", "android" ],
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "operationId" : "getMeta",
@@ -3356,6 +4473,129 @@
           }
         },
         "tags" : [ "meta" ]
+      }
+    },
+    "/api/v1/metrics/content" : {
+      "get" : {
+        "description" : "Os indicadores de conteúdo da Unidade, só de events e sem período: uma linha por activityKey com ACTIVITY_STARTED ou ACTIVITY_COMPLETED na Unidade, de qualquer versão (inclusive Atividades que saíram da publicada), só com eventos de Alunos. Iniciaram (Alunos distintos), primeiras conclusões, Resultado médio e Erro na 1ª tentativa (das primeiras GRADED), abandono (dos que iniciaram, os cuja última Atividade iniciada é esta há 7 dias ou mais, sem concluí-la depois), Extra Help e, só na Fala, \"Não posso falar agora\" (das primeiras). Porcentagens e médias com uma casa, nulas com denominador zero. Unidade sem eventos: lista vazia. unitKey ausente ou vazio: 400 VALIDATION_FAILED. CONTENT_CREATOR ou ADMIN: sem sessão, 401; STUDENT, 403.",
+        "operationId" : "getContentIndicators",
+        "parameters" : [ {
+          "description" : "A Unidade (unitKey).",
+          "in" : "query",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseContentIndicators"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "metrics" ]
+      }
+    },
+    "/api/v1/metrics/usage" : {
+      "get" : {
+        "description" : "Os indicadores de uso do período, só de events: cadastros, Visitantes, Progresso, Fala, pesquisa e as métricas de sucesso SM-1 a SM-6. Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4 olham os eventos até 30 e 7 dias depois de cada cadastro. Porcentagens e médias com uma casa, nulas com denominador zero. Sem eventos, contagens zero e porcentagens e médias nulas. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
+        "operationId" : "getUsageIndicators",
+        "parameters" : [ {
+          "description" : "O primeiro dia (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "O último dia, inclusivo (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUsageIndicators"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "metrics" ]
+      }
+    },
+    "/api/v1/metrics/usage/export" : {
+      "get" : {
+        "description" : "A planilha CSV dos indicadores de uso do período (UTF-8 com BOM, separador ;, vírgula decimal): uma linha com o período e linhas indicador;valor com os rótulos da tela, mais a distribuição das notas da pesquisa. Sem e-mail, nome nem identificador. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
+        "operationId" : "exportUsageIndicators",
+        "parameters" : [ {
+          "description" : "O primeiro dia (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "O último dia, inclusivo (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "A planilha, como anexo."
+          }
+        },
+        "tags" : [ "metrics" ]
+      }
+    },
+    "/api/v1/staff/me" : {
+      "get" : {
+        "description" : "O perfil da conta da equipe da sessão (CONTENT_CREATOR ou ADMIN): nome, e-mail e papel. Sem sessão ou com a sessão vencida (12 horas), 401; com a sessão de um Aluno, 403.",
+        "operationId" : "getMyStaffProfile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff" ]
       }
     },
     "/api/v1/students/me" : {
@@ -3406,7 +4646,7 @@
     },
     "/api/v1/students/me/attempts" : {
       "post" : {
-        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Corrige a Tentativa do Aluno e grava a primeira na Atividade, com o XP dela. expected e as justificativas só voltam no Acerto (100%). Reenviar o mesmo attemptId com o mesmo corpo devolve o XP gravado; outro attemptId (Tentar de novo, refazer) devolve o Feedback com xpAwarded 0, sem gravar. replay: true (opcional) marca o refazer de uma Atividade já concluída e publica o ACTIVITY_COMPLETED com firstAttempt false; sem registro, conta como primeira. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -3435,7 +4675,7 @@
     },
     "/api/v1/students/me/attempts/reveal" : {
       "post" : {
-        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Ver resposta: corrige a mesma Tentativa e devolve o Resultado com expected e as justificativas, sem XP e sem gravar. Exige o registro do Aluno na Atividade (na Resposta Livre, uma Tentativa do Extra Help), senão 409 ATTEMPT_REQUIRED. Tipo divergente ou expositivo: 400 INVALID_ANSWER; versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "revealStudentAttempt",
         "requestBody" : {
           "content" : {
@@ -3484,9 +4724,28 @@
         "tags" : [ "students" ]
       }
     },
+    "/api/v1/students/me/badges" : {
+      "get" : {
+        "description" : "Os Badges do Aluno da sessão (histórias 3.9 e 3.15). badges: os ganhos, pela ordem da concessão, com badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. catalog: o catálogo das Unidades publicadas, na ordem das Unidades e do catálogo, com earned e earnedAt (ganho) ou earned false (por ganhar); no fim, os ganhos que saíram do catálogo. Reconcilia antes, como o painel. Nenhum Badge é revogado. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMyBadges",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStudentBadges"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
     "/api/v1/students/me/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps e build, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
+        "description" : "Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps, build e venn, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído, ou, no primeiro Estágio, a Unidade anterior com Estágios não está concluída): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
         "operationId" : "submitStudentCompletion",
         "requestBody" : {
           "content" : {
@@ -3515,7 +4774,7 @@
     },
     "/api/v1/students/me/dashboard" : {
       "get" : {
-        "description" : "O painel do Aluno da sessão, calculado a cada leitura sobre a versão publicada de cada Unidade: XP total (o mesmo do /progress), Badges, Estágios concluídos de total, Resultado médio, o estado de cada Estágio (COMPLETED, CURRENT, LOCKED) e onde retomar (next). Atividade removida do conteúdo só conta no XP. name ausente se o Aluno não informou. A leitura reconcilia as conclusões: um Estágio coberto e ainda não gravado (por exemplo, porque uma versão nova removeu a Atividade pendente) é gravado nela, com completedAt na hora da leitura, e publica o STAGE_COMPLETED. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "description" : "O painel do Aluno da sessão, calculado a cada leitura sobre a versão publicada de cada Unidade: XP total (o mesmo do /progress), Badges, Estágios concluídos de total, Resultado médio, o estado de cada Estágio (COMPLETED, CURRENT, LOCKED), onde retomar (next) e, por Unidade, se está concluída (completed) e travada (locked, a Unidade anterior com Estágios não concluída). Atividade removida do conteúdo só conta no XP. name ausente se o Aluno não informou. A leitura reconcilia as conclusões: um Estágio coberto e ainda não gravado (por exemplo, porque uma versão nova removeu a Atividade pendente) é gravado nela, com completedAt na hora da leitura, e publica o STAGE_COMPLETED; a Unidade coberta, com o Badge, publica o UNIT_COMPLETED. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
         "operationId" : "getMyDashboard",
         "responses" : {
           "200" : {
@@ -3673,6 +4932,52 @@
         "tags" : [ "students" ]
       }
     },
+    "/api/v1/students/me/survey" : {
+      "get" : {
+        "description" : "Se o Aluno já respondeu a pesquisa de satisfação: {answered: false} ou {answered: true, answeredAt}. O App oferece a pesquisa só depois de concluir a Unidade e enquanto answered for false. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMySurvey",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSurveyStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      },
+      "post" : {
+        "description" : "Grava a resposta da pesquisa: confidence e overall de 1 a 5 e comment opcional (texto puro, até 1000 caracteres; os espaços das pontas saem e vazio vale como ausente). Responde 201 com {answered: true, answeredAt}. Publica o SURVEY_ANSWERED só com as duas notas, na mesma transação: uma falha responde 500 sem gravar nada, e o App pode repetir. Uma resposta por Aluno: a segunda (inclusive simultânea) dá 409 SURVEY_ALREADY_ANSWERED, sem gravar nem publicar: a resposta já está gravada, e o App trata como sucesso (por exemplo, ao repetir depois de perder o 201). Nota fora de 1 a 5 ou ausente, comentário longo demais ou campo desconhecido: 400 VALIDATION_FAILED. Não confere a conclusão da Unidade. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED.",
+        "operationId" : "answerMySurvey",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SurveyAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSurveyStatus"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
     "/api/v1/students/me/swipe-choices" : {
       "put" : {
         "description" : "Grava no perfil as escolhas do Aluno num Swipe, as mesmas que o GET /students/me devolve em likes (merge por item: os itens que o Swipe não tem ficam como estavam). choices traz exatamente os itemKey dos cartões do Swipe daquela versão, cada um com like ou dislike. Atividade inexistente, que não é Swipe, cartão faltando, itemKey que o Swipe não tem, valor fora de like e dislike ou campo desconhecido: 400 VALIDATION_FAILED, sem gravar nada. Não conclui a Atividade: a conclusão é VIEWED, pela rota completions. Responde 204 sem corpo. Conta no limite de escritas do Aluno. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After.",
@@ -3727,6 +5032,119 @@
           }
         },
         "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/students/me/units/{unitKey}/summary" : {
+      "get" : {
+        "description" : "O resumo da Unidade concluída (a tela de conclusão, história 3.9): versionId e completedAt da conclusão, a soma do XP, o Resultado médio das Atividades corrigidas (ausente sem nenhuma), as puladas contadas na conclusão, a soma do tempo de estudo, em milissegundos, e o Badge da conclusão (ausente se ainda não foi gravado). XP, média e tempo somam os registros das Atividades da versão publicada, gravados em qualquer versão. A leitura reconcilia as conclusões da Unidade como o /dashboard. A Unidade conclui quando todos os Estágios da versão publicada estão concluídos e o catálogo dela tem o Badge de conclusão; a Unidade em breve nunca conclui. Unidade não concluída: 409 UNIT_NOT_COMPLETED. Unidade fora do publicado: 404 NOT_FOUND. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate.",
+        "operationId" : "getMyUnitSummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStudentUnitSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/team/accounts" : {
+      "get" : {
+        "description" : "As contas da equipe (ADMIN e CONTENT_CREATOR) em qualquer status, por nome e depois e-mail, sem Alunos e sem paginação. Só ADMIN: sem sessão, 401; outro papel, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "listTeamAccounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTeamAccount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team" ]
+      },
+      "post" : {
+        "description" : "Cria a conta da equipe como INVITED e manda por e-mail o link de definição de senha (7 dias, uso único); nenhuma senha é criada nem exibida. Responde 201 com a conta. E-mail de qualquer conta, inclusive de Aluno: 409 EMAIL_TAKEN, e nada é criado. Campo desconhecido, nome vazio ou com mais de 60 caracteres (sem os espaços das pontas) e papel fora de ADMIN e CONTENT_CREATOR: 400 VALIDATION_FAILED.",
+        "operationId" : "createTeamAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTeamAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTeamAccount"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/deactivate" : {
+      "post" : {
+        "description" : "Desativa a conta: DEACTIVATED, sem nenhum link de uso único e com todas as sessões encerradas na hora (a próxima requisição delas dá 401 ACCOUNT_DEACTIVATED). Responde 204. A própria conta (o id em qualquer grafia): 409 SELF_DEACTIVATION. O último Administrador ativo: 409 LAST_ACTIVE_ADMIN, também com desativações simultâneas. Quem pede foi desativado no meio: 401 ACCOUNT_DEACTIVATED, nada muda. Conta inexistente, de Aluno, já desativada ou id inválido: 404.",
+        "operationId" : "deactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/reactivate" : {
+      "post" : {
+        "description" : "Reativa a conta desativada e responde 204. Com senha, volta a ACTIVE e entra com a mesma senha; desativada antes de definir a senha, volta a INVITED com um link novo por e-mail. Conta que não está desativada ou inexistente: 404.",
+        "operationId" : "reactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
       }
     },
     "/api/v1/units" : {
@@ -3867,7 +5285,7 @@
     },
     "/api/v1/visitor/completions" : {
       "post" : {
-        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela (inclusive nos avaliados choice, match, gaps e build), 409 COMPLETION_NOT_ALLOWED.",
+        "description" : "Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela (inclusive nos avaliados choice, match, gaps, build e venn), 409 COMPLETION_NOT_ALLOWED.",
         "operationId" : "completeVisitorActivity",
         "requestBody" : {
           "content" : {

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluveny.github.io/content-schema/v1/activities/venn.schema.json",
+  "title": "Diagrama de Venn",
+  "description": "Tipo Diagrama de Venn (FR-20, UX-DR92, história 3.11): o aluno toca um item do banco e depois uma das três áreas (student \"I like\", both \"Both\", alex \"Alex likes\"); tocar um item posto o devolve ao banco, e o item que fica no banco é o de que nenhum dos dois gosta. Um Item por item. A área certa sai do gosto do aluno no Swipe ({likes.<swipeItemKey>} é like; dislike, sem valor e Visitante contam como não gosta) e de alexLikes. swipeItemKey único na Atividade (DUPLICATE_KEY) e apontando para um cartão de Swipe da Unidade (UNKNOWN_SWIPE_ITEM); itemKey único na Unidade. As frases de comparação vêm do conteúdo, todas visíveis (o código não conjuga). Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activityKey", "type", "title", "items", "xp"],
+  "properties": {
+    "activityKey": { "$ref": "../key.schema.json" },
+    "type": { "const": "venn" },
+    "title": { "$ref": "../text.schema.json" },
+    "prompt": { "$ref": "../text.schema.json" },
+    "items": {
+      "description": "Os itens do banco, na ordem do conteúdo (e do resultado).",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "xp": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemKey", "swipeItemKey", "label", "alexLikes", "sentences"],
+      "properties": {
+        "itemKey": { "$ref": "../key.schema.json" },
+        "swipeItemKey": {
+          "description": "O itemKey de um cartão do Swipe da Unidade, no formato de {likes.<item>} (ex. coffee): o gosto do aluno que a correção lê. Único na Atividade.",
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$",
+          "maxLength": 40
+        },
+        "label": {
+          "description": "O nome do item no banco (ex. coffee).",
+          "$ref": "../text.schema.json"
+        },
+        "alexLikes": {
+          "description": "Se Alex gosta do item.",
+          "type": "boolean",
+          "x-fluveny-secret": true
+        },
+        "sentences": { "$ref": "#/$defs/sentences" },
+        "justification": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-secret": true
+        }
+      }
+    },
+    "sentences": {
+      "description": "A frase de comparação do item para cada área certa (\"Your comparison\"). As quatro vêm juntas, então não entregam a resposta.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["both", "student", "alex", "neither"],
+      "properties": {
+        "both": {
+          "description": "Os dois gostam (ex. We both like coffee.).",
+          "$ref": "../text.schema.json"
+        },
+        "student": {
+          "description": "Só o aluno gosta (ex. I like coffee, but Alex doesn't.).",
+          "$ref": "../text.schema.json"
+        },
+        "alex": {
+          "description": "Só Alex gosta (ex. Alex likes coffee, but I don't.).",
+          "$ref": "../text.schema.json"
+        },
+        "neither": {
+          "description": "Nenhum dos dois gosta (ex. I don't like coffee, and Alex doesn't either.).",
+          "$ref": "../text.schema.json"
+        }
+      }
+    },
+    "answer": {
+      "description": "Answer do Diagrama de Venn (AD-6): a área de cada item posto. Item fora de placements está fora das áreas (nenhum dos dois gosta); lista vazia vale. Item desconhecido ou repetido e área fora do enum são 400 INVALID_ANSWER. No expected, as áreas certas, sem os itens que ficam fora.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "placements"],
+      "properties": {
+        "type": { "const": "venn" },
+        "placements": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/placement" }
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemKey", "area"],
+      "properties": {
+        "itemKey": { "$ref": "../key.schema.json" },
+        "area": {
+          "description": "student (I like), both (Both) ou alex (Alex likes).",
+          "enum": ["student", "both", "alex"]
+        }
+      }
+    }
+  }
+}

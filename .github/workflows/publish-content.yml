@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # Só o conteúdo aprovado na main é publicado; candidata de PR é a 4.4.
+      # Só o conteúdo aprovado na main é publicado; a candidata de PR é o preview-candidate.yml (4.4).
       - name: Só da main
         if: github.ref != 'refs/heads/main'
         run: |

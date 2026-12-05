@@ -1,0 +1,8 @@
+{
+  "type": "venn",
+  "placements": [
+    { "itemKey": "s3-cmp-coffee", "area": "both" },
+    { "itemKey": "s3-cmp-tea", "area": "student" },
+    { "itemKey": "s3-cmp-cake", "area": "alex" }
+  ]
+}

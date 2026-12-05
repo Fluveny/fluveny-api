@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Carregador local de {@code learning} (AD-18). Não grava dados: {@code visitor_attempts}, {@code
- * activity_results} e {@code unit_progress} nascem das Tentativas do App (sem Progresso de exemplo,
- * histórias 2.4 e 2.5). Só recria os índices, que o {@code mise run reset} apaga com o banco.
+ * activity_results}, {@code unit_progress} e {@code badges} nascem das Tentativas do App (sem
+ * Progresso de exemplo, histórias 2.4, 2.5 e 3.9). Só recria os índices, que o {@code mise run
+ * reset} apaga com o banco.
  */
 @Component
 @Profile("local")

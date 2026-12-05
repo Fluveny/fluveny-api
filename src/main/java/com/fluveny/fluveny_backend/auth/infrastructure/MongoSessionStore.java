@@ -15,7 +15,8 @@ import org.springframework.stereotype.Repository;
 /**
  * {@code sessions} no Mongo, com o índice único do {@code tokenHash} e o TTL do {@code expiresAt}
  * ({@link AuthIndexes}). O {@code userId} fica como {@code ObjectId}, o mesmo {@code _id} de {@code
- * users}, com índice (a redefinição de senha apaga as sessões da conta, história 2.8).
+ * users}, com índice (a redefinição de senha apaga as sessões da conta, história 2.8). A
+ * desativação da conta (história 4.3) não apaga: grava o {@code revokedAt}.
  */
 @Repository
 class MongoSessionStore implements SessionStore {
@@ -49,7 +50,8 @@ class MongoSessionStore implements SessionStore {
                                 document.getObjectId("userId").toHexString(),
                                 Role.valueOf(document.getString("role")),
                                 instant(document.getDate("createdAt")),
-                                instant(document.getDate("expiresAt"))));
+                                instant(document.getDate("expiresAt")),
+                                instant(document.getDate("revokedAt"))));
     }
 
     @Override
@@ -70,6 +72,21 @@ class MongoSessionStore implements SessionStore {
         }
         this.mongo.remove(
                 Query.query(Criteria.where("userId").is(new ObjectId(userId))), COLLECTION);
+    }
+
+    @Override
+    public void revokeByUser(String userId, Instant revokedAt) {
+        if (userId == null || !ObjectId.isValid(userId)) {
+            return;
+        }
+        this.mongo.updateMulti(
+                Query.query(
+                        Criteria.where("userId")
+                                .is(new ObjectId(userId))
+                                .and("revokedAt")
+                                .is(null)),
+                Update.update("revokedAt", Date.from(revokedAt)),
+                COLLECTION);
     }
 
     @Override

@@ -21,7 +21,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
             MatchAnswer.class,
             GapsAnswer.class,
             FreeAnswer.class,
-            BuildAnswer.class
+            BuildAnswer.class,
+            VennAnswer.class
         },
         discriminatorProperty = "type",
         discriminatorMapping = {
@@ -30,10 +31,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
             @DiscriminatorMapping(value = MatchActivity.TYPE, schema = MatchAnswer.class),
             @DiscriminatorMapping(value = GapsActivity.TYPE, schema = GapsAnswer.class),
             @DiscriminatorMapping(value = FreeActivity.TYPE, schema = FreeAnswer.class),
-            @DiscriminatorMapping(value = BuildActivity.TYPE, schema = BuildAnswer.class)
+            @DiscriminatorMapping(value = BuildActivity.TYPE, schema = BuildAnswer.class),
+            @DiscriminatorMapping(value = VennActivity.TYPE, schema = VennAnswer.class)
         })
 public sealed interface Answer
-        permits ChoiceAnswer, SpeechAnswer, MatchAnswer, GapsAnswer, FreeAnswer, BuildAnswer {
+        permits ChoiceAnswer,
+                SpeechAnswer,
+                MatchAnswer,
+                GapsAnswer,
+                FreeAnswer,
+                BuildAnswer,
+                VennAnswer {
 
     String type();
 }

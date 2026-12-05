@@ -6,6 +6,9 @@ import com.fluveny.fluveny_backend.auth.infrastructure.SessionStore;
 import com.fluveny.fluveny_backend.platform.security.OpaqueTokens;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import com.fluveny.fluveny_backend.platform.security.SessionAuthenticator;
+import com.fluveny.fluveny_backend.platform.security.SessionAuthenticator.AuthenticatedSession;
+import com.fluveny.fluveny_backend.platform.security.SessionAuthenticator.Rejected;
+import com.fluveny.fluveny_backend.platform.security.SessionAuthenticator.Result;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,17 +20,22 @@ import org.springframework.stereotype.Service;
  * Sessões opacas (AD-12, história 2.1): o token são 32 bytes aleatórios em base64url, e {@code
  * sessions} guarda só o sha256 dele ({@link OpaqueTokens}). A sessão do {@code STUDENT} dura 30
  * dias e desliza: quando passou mais de 1 dia desde a última renovação, o vencimento volta a ser
- * agora + 30 dias.
+ * agora + 30 dias. A sessão da equipe ({@code ADMIN} e {@code CONTENT_CREATOR}, história 4.2) dura
+ * 12 horas absolutas, sem renovação ({@code [ASSUMPTION]}).
  *
  * <p>É a implementação da porta {@link SessionAuthenticator} da {@code platform}: a cada requisição
- * com token, confere a sessão, o vencimento e o {@code status} da conta em {@code account}. O token
- * nunca vai para o log.
+ * com token, confere a sessão, o vencimento e o {@code status} da conta em {@code account}. A
+ * sessão de conta fora de {@code ACTIVE}, ou encerrada pela desativação (história 4.3), é recusada
+ * como {@link Rejected#ACCOUNT_DEACTIVATED}. O token nunca vai para o log.
  */
 @Service
 public class Sessions implements SessionAuthenticator {
 
     /** A duração da sessão e do cookie do Aluno. */
     public static final Duration STUDENT_TTL = Duration.ofDays(30);
+
+    /** A duração da sessão e do cookie da equipe, sem renovação ({@code [ASSUMPTION]}). */
+    public static final Duration STAFF_TTL = Duration.ofHours(12);
 
     /** De quanto em quanto tempo a sessão desliza. */
     static final Duration RENEW_EVERY = Duration.ofDays(1);
@@ -52,9 +60,14 @@ public class Sessions implements SessionAuthenticator {
     public NewSession create(String userId, Role role) {
         String token = OpaqueTokens.generate();
         Instant now = now();
-        Instant expiresAt = now.plus(STUDENT_TTL);
+        Instant expiresAt = now.plus(ttl(role));
         this.store.insert(new Session(OpaqueTokens.hash(token), userId, role, now, expiresAt));
         return new NewSession(token, expiresAt);
+    }
+
+    /** Quanto dura a sessão do papel: 30 dias para o Aluno, 12 horas para a equipe. */
+    public static Duration ttl(Role role) {
+        return (role == Role.STUDENT) ? STUDENT_TTL : STAFF_TTL;
     }
 
     /**
@@ -88,34 +101,50 @@ public class Sessions implements SessionAuthenticator {
         this.store.deleteByUserExcept(userId, OpaqueTokens.hash(keptToken));
     }
 
+    /**
+     * Encerra todas as sessões vivas da conta desativada (história 4.3): elas nunca mais
+     * autenticam, e a próxima requisição com uma delas responde {@code 401 ACCOUNT_DEACTIVATED} até
+     * o vencimento de sempre, quando o TTL as apaga.
+     */
+    public void revokeForDeactivation(String userId) {
+        this.store.revokeByUser(userId, now());
+    }
+
     @Override
-    public Optional<AuthenticatedSession> authenticate(String token) {
+    public Result authenticate(String token) {
         if (token == null || token.isEmpty()) {
-            return Optional.empty();
+            return Rejected.UNKNOWN;
         }
         String tokenHash = OpaqueTokens.hash(token);
         Optional<Session> found = this.store.findByTokenHash(tokenHash);
         if (found.isEmpty()) {
-            return Optional.empty();
+            return Rejected.UNKNOWN;
         }
         Session session = found.get();
         Instant now = now();
         if (!session.expiresAt().isAfter(now)) {
-            return Optional.empty();
+            return Rejected.UNKNOWN;
         }
-        Optional<ActiveUsers.ActiveUser> user = this.users.find(session.userId());
+        Optional<ActiveUsers.ActiveUser> user =
+                (session.revokedAt() == null)
+                        ? this.users.find(session.userId())
+                        : Optional.empty();
         if (user.isEmpty()) {
-            return Optional.empty();
+            // Só a conta da equipe desativada ouve "desativada", enquanto continua DEACTIVATED
+            // (reativada, a sessão antiga é só desconhecida). Aluno ou outro status: desconhecida.
+            return this.users.isDeactivatedStaff(session.userId())
+                    ? Rejected.ACCOUNT_DEACTIVATED
+                    : Rejected.UNKNOWN;
         }
         Instant renewedUntil = null;
-        // A última renovação foi em expiresAt - 30 dias.
+        // Só o Aluno desliza; a última renovação foi em expiresAt - 30 dias.
         if (user.get().role() == Role.STUDENT
                 && session.expiresAt().minus(STUDENT_TTL).plus(RENEW_EVERY).isBefore(now)) {
             renewedUntil = now.plus(STUDENT_TTL);
             this.store.renew(tokenHash, renewedUntil);
         }
-        return Optional.of(
-                new AuthenticatedSession(user.get().userId(), user.get().role(), renewedUntil));
+        return new AuthenticatedSession(
+                user.get().userId(), user.get().role(), renewedUntil, user.get().metricsId());
     }
 
     private Instant now() {

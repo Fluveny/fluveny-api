@@ -1679,6 +1679,12 @@ class VisitorAttemptsTest {
         volatile boolean failEvents;
 
         /**
+         * Quando ligado, a leitura das primeiras do aparelho para os Badges (história 3.16) lança,
+         * como um Mongo fora do ar.
+         */
+        volatile boolean failBadgeReads;
+
+        /**
          * Relógio parado para os limites de taxa: a janela nunca vira no meio de uma rajada. Cada
          * teste usa IP e aparelho próprios, então a contagem não vaza entre testes.
          */
@@ -1695,6 +1701,7 @@ class VisitorAttemptsTest {
             this.events.clear();
             this.stageCompletionKeys.clear();
             this.failEvents = false;
+            this.failBadgeReads = false;
         }
 
         /** Como o Mongo com o índice único parcial: um {@code STAGE_COMPLETED} por chave. */
@@ -1749,6 +1756,19 @@ class VisitorAttemptsTest {
                 }
 
                 @Override
+                public List<FirstAttempt> findByActivityKeys(
+                        UUID deviceId, Collection<String> activityKeys) {
+                    if (InMemoryContent.this.failBadgeReads) {
+                        throw new IllegalStateException("visitor_attempts fora do ar");
+                    }
+                    return activityKeys.stream()
+                            .map(activityKey ->
+                                    InMemoryContent.this.attempts.get(key(deviceId, activityKey)))
+                            .filter(java.util.Objects::nonNull)
+                            .toList();
+                }
+
+                @Override
                 public boolean consume(
                         UUID deviceId, String activityKey, UUID nonce, Instant consumedAt) {
                     throw new UnsupportedOperationException("O Visitante não consome recibos.");
@@ -1776,6 +1796,12 @@ class VisitorAttemptsTest {
                             .map(InMemoryContent.this.versions::get)
                             .filter(java.util.Objects::nonNull)
                             .toList();
+                }
+
+                @Override
+                public List<com.fluveny.fluveny_backend.content.publication.UnitVersionMeta>
+                        findAllMeta() {
+                    throw new UnsupportedOperationException("Só a prévia (4.4) lista as versões.");
                 }
             };
         }

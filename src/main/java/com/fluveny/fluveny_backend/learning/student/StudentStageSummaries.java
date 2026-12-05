@@ -6,7 +6,6 @@ import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -43,14 +42,14 @@ class StudentStageSummaries {
                         .findFirst()
                         .orElseThrow(StudentStageSummaries::notFound);
         List<ActivityResult> all = this.results.findByUser(userId);
-        Map<String, UnitProgress.StageCompletion> completions =
+        UnitProgress progress =
                 this.sequence.reconcile(
                         userId,
                         unit,
-                        StageSequence.recordedKeys(all, unitKey),
-                        this.sequence.storedByUnit(userId).getOrDefault(unitKey, Map.of()),
+                        all,
+                        this.sequence.storedByUnit(userId).get(unitKey),
                         this.sequence.metricsIdOf(userId));
-        if (!completions.containsKey(stageKey)) {
+        if (!progress.stages().containsKey(stageKey)) {
             throw new ApiException(
                     HttpStatus.CONFLICT, STAGE_NOT_COMPLETED, "O Estágio ainda não foi concluído.");
         }

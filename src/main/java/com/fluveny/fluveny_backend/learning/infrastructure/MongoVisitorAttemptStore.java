@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -84,6 +85,19 @@ class MongoVisitorAttemptStore implements VisitorAttemptStore {
                 .find(query, Document.class, COLLECTION)
                 .forEach(document -> recorded.add(document.getString("activityKey")));
         return recorded;
+    }
+
+    @Override
+    public List<FirstAttempt> findByActivityKeys(UUID deviceId, Collection<String> activityKeys) {
+        Query query =
+                Query.query(
+                        Criteria.where("deviceId")
+                                .is(deviceId.toString())
+                                .and("activityKey")
+                                .in(activityKeys));
+        return this.mongo.find(query, Document.class, COLLECTION).stream()
+                .map(MongoVisitorAttemptStore::toAttempt)
+                .toList();
     }
 
     @Override

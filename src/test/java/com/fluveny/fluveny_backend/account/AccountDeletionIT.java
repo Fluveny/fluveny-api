@@ -11,9 +11,14 @@ import com.fluveny.fluveny_backend.LocalMongoContainer;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.student.ActivityResult;
 import com.fluveny.fluveny_backend.learning.student.ActivityResultStore;
+import com.fluveny.fluveny_backend.learning.student.BadgeStore;
+import com.fluveny.fluveny_backend.learning.student.EarnedBadge;
 import com.fluveny.fluveny_backend.learning.student.UnitProgressStore;
 import com.fluveny.fluveny_backend.platform.events.AccountDeletionRequested;
 import com.fluveny.fluveny_backend.platform.security.OpaqueTokens;
+import com.fluveny.fluveny_backend.survey.SurveyAnswer;
+import com.fluveny.fluveny_backend.survey.SurveyResponses;
+import com.fluveny.fluveny_backend.survey.infrastructure.SurveyResponseStore;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -49,8 +54,8 @@ import tools.jackson.databind.json.JsonMapper;
  * A exclusão da conta contra o Mongo (história 2.10, FR-6, NFR7): a matriz da rota e o teste
  * obrigatório de exclusão. Monta um Aluno com tudo o que dá para criar hoje (duas sessões, tokens
  * de confirmação e de troca de e-mail, {@code pendingEmail}, falhas de login, e-mails na fila,
- * Progresso e eventos), exclui e varre todas as coleções do banco: falha se uma coleção não está no
- * {@link AccountDeletionInventory} ou se sobra qualquer dado que leve à pessoa.
+ * Progresso com Badge e eventos), exclui e varre todas as coleções do banco: falha se uma coleção
+ * não está no {@link AccountDeletionInventory} ou se sobra qualquer dado que leve à pessoa.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,6 +79,12 @@ class AccountDeletionIT {
     @Autowired private ActivityResultStore results;
 
     @Autowired private UnitProgressStore progress;
+
+    @Autowired private BadgeStore badges;
+
+    @Autowired private SurveyResponses surveys;
+
+    @Autowired private SurveyResponseStore surveyResponses;
 
     @BeforeEach
     void clean() {
@@ -208,6 +219,30 @@ class AccountDeletionIT {
                 "s1-meet-alex",
                 "sha256:" + "a".repeat(64),
                 Instant.parse("2026-11-23T12:01:00Z"));
+        // História 3.9: a conclusão da Unidade e o Badge.
+        this.progress.completeUnit(
+                userId,
+                "unit-1",
+                "sha256:" + "a".repeat(64),
+                Instant.parse("2026-11-23T12:02:00Z"),
+                1);
+        this.badges.insertIfAbsent(
+                new EarnedBadge(
+                        userId,
+                        "campus-explorer",
+                        "unit-1",
+                        "sha256:" + "a".repeat(64),
+                        "Campus Explorer",
+                        "badge-campus-explorer",
+                        "Finish every stage of Unit 1.",
+                        Instant.parse("2026-11-23T12:02:00Z"),
+                        1,
+                        "UNIT_COMPLETED"));
+    }
+
+    /** História 3.10: a resposta da pesquisa, com o comentário, e o {@code SURVEY_ANSWERED}. */
+    private void surveyFor(String userId, String metricsId, String comment) {
+        this.surveys.answer(userId, UUID.fromString(metricsId), new SurveyAnswer(4, 5, comment));
     }
 
     private static String throttleKey(String email) {
@@ -241,9 +276,13 @@ class AccountDeletionIT {
         // Nada liga o deviceId do Visitante à conta (2.6).
         assertThat(stored.containsKey("deviceId")).isFalse();
         progressFor(userId);
+        // O comentário com o nome: some com a conta.
+        surveyFor(userId, metricsId, "Thanks, I am " + NAME);
         String other = signup("bia@example.com");
         String otherId = user("bia@example.com").getObjectId("_id").toHexString();
         progressFor(otherId);
+        surveyFor(otherId, user("bia@example.com").getString("metricsId"), "Nice unit");
+        assertThat(all("survey_responses")).hasSize(2);
 
         assertThat(all("sessions")).hasSize(3);
         assertThat(all("one_time_tokens")).hasSizeGreaterThanOrEqualTo(2);
@@ -326,6 +365,29 @@ class AccountDeletionIT {
         assertThat(sessionStatus(other)).isEqualTo(200);
         assertThat(this.results.findByUser(otherId)).hasSize(1);
         assertThat(this.progress.findByUser(otherId)).hasSize(1);
+        assertThat(this.badges.findByUser(otherId)).hasSize(1);
+        assertThat(this.badges.findByUser(userId)).isEmpty();
+        assertThat(all("badges")).hasSize(1);
+        assertThat(this.surveyResponses.find(userId)).isEmpty();
+        assertThat(this.surveyResponses.find(otherId)).isPresent();
+        assertThat(all("survey_responses")).hasSize(1);
+        assertThat(
+                        all("events").stream()
+                                .filter(event ->
+                                        metricsId.equals(event.getString("metricsId"))
+                                                && "SURVEY_ANSWERED"
+                                                        .equals(event.getString("type")))
+                                .toList())
+                .singleElement()
+                .satisfies(event ->
+                        assertThat(event.keySet())
+                                .containsExactlyInAnyOrder(
+                                        "_id",
+                                        "type",
+                                        "occurredAt",
+                                        "metricsId",
+                                        "confidence",
+                                        "overall"));
         assertThat(user("bia@example.com")).isNotNull();
         assertThat(
                         this.mongo
@@ -416,6 +478,7 @@ class AccountDeletionIT {
         login("ana@example.com", "errada99").andExpect(status().isUnauthorized());
         String userId = user("ana@example.com").getObjectId("_id").toHexString();
         progressFor(userId);
+        surveyFor(userId, user("ana@example.com").getString("metricsId"), null);
         long mails = all("mail_outbox").size();
         long tokens = all("one_time_tokens").size();
         List<Document> throttle = all("login_throttle");
@@ -432,9 +495,12 @@ class AccountDeletionIT {
         assertThat(sessionStatus(token)).isEqualTo(200);
         assertThat(this.results.findByUser(userId)).hasSize(1);
         assertThat(this.progress.findByUser(userId)).hasSize(1);
+        assertThat(this.badges.findByUser(userId)).hasSize(1);
+        assertThat(this.surveyResponses.find(userId)).isPresent();
         assertThat(all("mail_outbox")).hasSize((int) mails);
         assertThat(all("one_time_tokens")).hasSize((int) tokens);
-        // Os tratadores de auth, mail e learning rodaram antes (HANDLER_ORDER) e foram desfeitos.
+        // Os tratadores de auth, mail, learning e survey rodaram antes (HANDLER_ORDER) e foram
+        // desfeitos.
         assertThat(all("sessions")).hasSize(1);
         assertThat(all("login_throttle")).containsExactlyInAnyOrderElementsOf(throttle);
 

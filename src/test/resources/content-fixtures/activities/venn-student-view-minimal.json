@@ -1,0 +1,30 @@
+{
+  "activityKey": "s3-venn",
+  "type": "venn",
+  "title": "Venn",
+  "items": [
+    {
+      "itemKey": "s3-venn-coffee",
+      "swipeItemKey": "coffee",
+      "label": "coffee",
+      "sentences": {
+        "both": "We both like coffee.",
+        "student": "I like coffee, but Alex doesn't.",
+        "alex": "Alex likes coffee, but I don't.",
+        "neither": "I don't like coffee, and Alex doesn't either."
+      }
+    },
+    {
+      "itemKey": "s3-venn-tea",
+      "swipeItemKey": "tea",
+      "label": "tea",
+      "sentences": {
+        "both": "We both like tea.",
+        "student": "I like tea, but Alex doesn't.",
+        "alex": "Alex likes tea, but I don't.",
+        "neither": "I don't like tea, and Alex doesn't either."
+      }
+    }
+  ],
+  "xp": 5
+}

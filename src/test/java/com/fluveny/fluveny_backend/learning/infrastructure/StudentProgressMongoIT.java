@@ -14,6 +14,8 @@ import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.student.ActivityResult;
 import com.fluveny.fluveny_backend.learning.student.ActivityResultStore;
+import com.fluveny.fluveny_backend.learning.student.BadgeStore;
+import com.fluveny.fluveny_backend.learning.student.EarnedBadge;
 import com.fluveny.fluveny_backend.learning.student.UnitProgress;
 import com.fluveny.fluveny_backend.learning.student.UnitProgressStore;
 import java.nio.charset.StandardCharsets;
@@ -52,7 +54,9 @@ import tools.jackson.databind.node.ObjectNode;
  * rota), os campos gravados, os do {@code ACTIVITY_COMPLETED} em {@code events} (com {@code
  * metricsId} e sem dado pessoal) e o {@code getStage} do Estágio 2 com sessão. Da história 2.5: o
  * índice único {@code userId_unitKey} de {@code unit_progress}, a gravação condicional da conclusão
- * sob corrida, o painel e o {@code STAGE_COMPLETED} do Aluno em {@code events}.
+ * sob corrida, o painel e o {@code STAGE_COMPLETED} do Aluno em {@code events}. Da história 3.9: o
+ * índice único {@code userId_badgeKey} de {@code badges}, o Badge e a conclusão da Unidade gravados
+ * uma vez (também sob corrida, na transação) e o {@code UNIT_COMPLETED} só com o {@code metricsId}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -76,6 +80,8 @@ class StudentProgressMongoIT {
 
     @Autowired private UnitProgressStore unitProgress;
 
+    @Autowired private BadgeStore badges;
+
     @Autowired private PublishUnitVersion publisher;
 
     private String versionId;
@@ -96,7 +102,8 @@ class StudentProgressMongoIT {
                         "one_time_tokens",
                         "mail_outbox",
                         MongoActivityResultStore.COLLECTION,
-                        MongoUnitProgressStore.COLLECTION)) {
+                        MongoUnitProgressStore.COLLECTION,
+                        MongoBadgeStore.COLLECTION)) {
             this.mongo.remove(new Query(), collection);
         }
         this.mongo.dropCollection("unit_versions");
@@ -719,5 +726,229 @@ class StudentProgressMongoIT {
                 .isEqualTo(1);
         assertThat(this.unitProgress.findByUser(this.userId).getFirst().stages())
                 .containsOnlyKeys("s1-meet-alex");
+    }
+
+    // História 3.9: a conclusão da Unidade e o Badge.
+
+    private static EarnedBadge badge(String userId) {
+        return new EarnedBadge(
+                userId,
+                "campus-explorer",
+                "unit-1",
+                "v1",
+                "Campus Explorer",
+                "badge-campus-explorer",
+                "Finish every stage of Unit 1.",
+                Instant.parse("2026-11-23T12:00:00Z"),
+                1,
+                "UNIT_COMPLETED");
+    }
+
+    @Test
+    void theBadgesUniqueIndexExistsWithoutTtl() {
+        this.indexes.ensure();
+        List<Document> indexes = new ArrayList<>();
+        this.mongo.getCollection(MongoBadgeStore.COLLECTION).listIndexes().into(indexes);
+        Document unique =
+                indexes.stream()
+                        .filter(index ->
+                                LearningIndexes.BADGES_UNIQUE_INDEX.equals(index.getString("name")))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Índice ausente"));
+        assertThat(unique.getBoolean("unique")).isTrue();
+        assertThat(unique.get("key", Document.class).keySet())
+                .containsExactly("userId", "badgeKey");
+        assertThat(indexes).noneMatch(index -> index.containsKey("expireAfterSeconds"));
+    }
+
+    @Test
+    void aBadgeIsWrittenOnceAndReadBack() {
+        String user = new ObjectId().toHexString();
+        assertThat(this.badges.insertIfAbsent(badge(user))).isTrue();
+        EarnedBadge other =
+                new EarnedBadge(
+                        user,
+                        "campus-explorer",
+                        "unit-1",
+                        "v2",
+                        "Other",
+                        "badge-other",
+                        "Other.",
+                        Instant.parse("2026-11-24T12:00:00Z"),
+                        3,
+                        "UNIT_COMPLETED");
+        assertThat(this.badges.insertIfAbsent(other)).isFalse();
+        assertThat(this.badges.findByUser(user)).containsExactly(badge(user));
+        assertThat(this.badges.findByUser(new ObjectId().toHexString())).isEmpty();
+        this.badges.deleteAllFor(user);
+        assertThat(this.badges.findByUser(user)).isEmpty();
+    }
+
+    @Test
+    void sixteenSimultaneousBadgeInsertsWriteOne() throws Exception {
+        String user = new ObjectId().toHexString();
+        int threads = 16;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(
+                        pool.submit(() -> {
+                            start.await();
+                            return this.badges.insertIfAbsent(badge(user));
+                        }));
+            }
+            start.countDown();
+            int written = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get()) {
+                    written++;
+                }
+            }
+            assertThat(written).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(
+                        this.mongo
+                                .getCollection(MongoBadgeStore.COLLECTION)
+                                .countDocuments(new Document("userId", user)))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void theUnitCompletionIsWrittenOnceOverTheStageCompletions() {
+        String user = new ObjectId().toHexString();
+        Instant first = Instant.parse("2026-11-23T12:00:00Z");
+        assertThat(this.unitProgress.completeUnit(user, "unit-1", "v1", first, 1)).isFalse();
+        this.unitProgress.completeStage(user, "unit-1", "s1-meet-alex", "v1", first);
+        assertThat(this.unitProgress.completeUnit(user, "unit-1", "v1", first, 1)).isTrue();
+        assertThat(this.unitProgress.completeUnit(user, "unit-1", "v2", first.plusSeconds(9), 4))
+                .isFalse();
+        assertThat(this.unitProgress.findByUser(user).getFirst().completion())
+                .isEqualTo(new UnitProgress.UnitCompletion("v1", first, 1));
+    }
+
+    private void storeAllButTheFlags() throws Exception {
+        send("/api/v1/students/me/attempts", halfRight()).andExpect(status().isOk());
+        for (String key :
+                List.of(
+                        "s1-hi-alex",
+                        "s1-greeting-cards",
+                        "s1-nice-to-meet-you",
+                        "s1-speech-bubbles",
+                        "s1-gaps-bank",
+                        "s1-gaps-typed",
+                        "s1-about-you",
+                        "s1-grammar-time")) {
+            storeViewed(key);
+        }
+        send("/api/v1/students/me/completions", skipSpeech()).andExpect(status().isOk());
+    }
+
+    /**
+     * O critério de aceite da 3.9: o último Estágio grava a conclusão da Unidade e o Badge (com a
+     * pulada) numa transação, e um único {@code UNIT_COMPLETED} só com o {@code metricsId}, mesmo
+     * com leituras repetidas.
+     */
+    @Test
+    void theLastStageCompletesTheUnitWithTheBadgeAndOneUnitCompleted() throws Exception {
+        storeAllButTheFlags();
+        send("/api/v1/students/me/attempts", flags()).andExpect(status().isOk());
+        for (int i = 0; i < 3; i++) {
+            this.mvc
+                    .perform(
+                            get("/api/v1/students/me/dashboard")
+                                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + this.token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.badgeCount").value(1))
+                    .andExpect(jsonPath("$.data.units[0].completed").value(true));
+        }
+
+        Document completion =
+                documents(MongoUnitProgressStore.COLLECTION, new Document("userId", this.userId))
+                        .getFirst()
+                        .get("completion", Document.class);
+        assertThat(completion.getString("versionId")).isEqualTo(this.versionId);
+        assertThat(completion.getInteger("skippedCount")).isEqualTo(1);
+        assertThat(completion.getDate("completedAt")).isNotNull();
+        List<Document> stored =
+                documents(MongoBadgeStore.COLLECTION, new Document("userId", this.userId));
+        assertThat(stored).hasSize(1);
+        assertThat(stored.getFirst().keySet())
+                .containsExactlyInAnyOrder(
+                        "_id",
+                        "userId",
+                        "badgeKey",
+                        "unitKey",
+                        "versionId",
+                        "name",
+                        "mediaKey",
+                        "criteria",
+                        "earnedAt",
+                        "skippedCount",
+                        "rule");
+        assertThat(stored.getFirst().getInteger("skippedCount")).isEqualTo(1);
+        assertThat(stored.getFirst().getString("rule")).isEqualTo("UNIT_COMPLETED");
+        List<Document> completed = documents("events", new Document("type", "UNIT_COMPLETED"));
+        assertThat(completed).hasSize(1);
+        assertThat(completed.getFirst().keySet())
+                .containsExactlyInAnyOrder("_id", "type", "occurredAt", "metricsId");
+        assertThat(completed.getFirst().getString("metricsId")).isEqualTo(this.metricsId);
+    }
+
+    /** 16 leituras do painel ao mesmo tempo concluem a Unidade uma vez, pela transação. */
+    @Test
+    void sixteenSimultaneousReadsCompleteTheUnitOnce() throws Exception {
+        storeAllButTheFlags();
+        this.store.insertIfAbsent(
+                new ActivityResult(
+                        this.userId,
+                        "unit-1",
+                        "s2-flags",
+                        "s2-where-from",
+                        this.versionId,
+                        "choice",
+                        UUID.randomUUID(),
+                        Outcome.GRADED,
+                        100,
+                        5,
+                        1200,
+                        false,
+                        Instant.now().truncatedTo(ChronoUnit.MILLIS)));
+        int threads = 16;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<?>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(
+                        pool.submit(() -> {
+                            start.await();
+                            this.mvc
+                                    .perform(
+                                            get("/api/v1/students/me/dashboard")
+                                                    .header(
+                                                            HttpHeaders.AUTHORIZATION,
+                                                            "Bearer " + this.token))
+                                    .andExpect(status().isOk());
+                            return null;
+                        }));
+            }
+            start.countDown();
+            for (Future<?> result : results) {
+                result.get();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(this.unitProgress.findByUser(this.userId).getFirst().completion()).isNotNull();
+        assertThat(this.badges.findByUser(this.userId)).hasSize(1);
+        assertThat(
+                        this.mongo
+                                .getCollection("events")
+                                .countDocuments(new Document("type", "UNIT_COMPLETED")))
+                .isEqualTo(1);
     }
 }

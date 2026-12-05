@@ -15,6 +15,7 @@ import com.fluveny.fluveny_backend.content.activity.ReadingActivity;
 import com.fluveny.fluveny_backend.content.activity.SpeechActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeActivity;
 import com.fluveny.fluveny_backend.content.activity.SwipeItem;
+import com.fluveny.fluveny_backend.content.activity.VennActivity;
 import com.networknt.schema.Error;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -66,9 +67,9 @@ public final class ContentValidator {
     /**
      * Chaves únicas dentro da própria lista (a da opção, a das Expressões Úteis, a da fala, a do
      * bloco de cartões e do Build a Sentence, a da resposta do Associar, a da palavra do banco das
-     * Lacunas, as das três abas do Grammar Time e as do cartaz e do verbete da Leitura). O {@code
-     * itemKey}, inclusive o do cartão, já é único na Unidade inteira, menos o do Swipe (veja {@link
-     * #UNIT_SCOPED_KEYS}).
+     * Lacunas, as das três abas do Grammar Time, as do cartaz e do verbete da Leitura e a do Badge
+     * no catálogo da Unidade, história 3.9). O {@code itemKey}, inclusive o do cartão, já é único
+     * na Unidade inteira, menos o do Swipe (veja {@link #UNIT_SCOPED_KEYS}).
      */
     private static final Set<String> LIST_SCOPED_KEYS =
             Set.of(
@@ -82,7 +83,8 @@ public final class ContentValidator {
                     "ruleKey",
                     "exampleKey",
                     "posterKey",
-                    "entryKey");
+                    "entryKey",
+                    "badgeKey");
 
     /**
      * Chaves únicas na Unidade inteira (AD-5), cada uma no próprio espaço. O {@code itemKey} do
@@ -109,7 +111,9 @@ public final class ContentValidator {
                     FreeActivity.TYPE,
                     ContentValidator::checkFreeAnswer,
                     BuildActivity.TYPE,
-                    ContentValidator::checkBuildAnswer);
+                    ContentValidator::checkBuildAnswer,
+                    VennActivity.TYPE,
+                    ContentValidator::checkVennAnswer);
 
     /**
      * Os Tipos expositivos (histórias 1.13, 1.14, 1.19, 3.2, 3.3 e 3.4): sem Answer, sem regra de
@@ -140,7 +144,8 @@ public final class ContentValidator {
                     Map.entry(AvatarActivity.TYPE, ContentValidator::checkAvatarShape),
                     Map.entry(ReadingActivity.TYPE, ContentValidator::checkReadingShape),
                     Map.entry(SwipeActivity.TYPE, ContentValidator::checkSwipeShape),
-                    Map.entry(BuildActivity.TYPE, ContentValidator::checkBuildShape));
+                    Map.entry(BuildActivity.TYPE, ContentValidator::checkBuildShape),
+                    Map.entry(VennActivity.TYPE, ContentValidator::checkVennShape));
 
     /** Regras de um Tipo que dependem do manifesto de mídia ({@code kind}, {@code source}). */
     private static final Map<String, MediaRule> MEDIA_RULES =
@@ -152,6 +157,9 @@ public final class ContentValidator {
 
     /** As três formas da Leitura, na ordem do schema (história 3.3). */
     private static final List<String> READING_SHAPES = List.of("paragraphs", "posters", "entries");
+
+    /** A regra do Badge de conclusão da Unidade (história 3.9). */
+    private static final String UNIT_COMPLETED_RULE = "UNIT_COMPLETED";
 
     /** As opções do V/F, nessa ordem (história 3.1). */
     private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
@@ -231,6 +239,7 @@ public final class ContentValidator {
         Map<String, JsonNode> media = readManifest(contentRoot.resolve(MEDIA_FILE), report);
         Path units = contentRoot.resolve(UNITS_DIR);
         Map<Long, List<Located>> orders = new TreeMap<>();
+        Map<String, List<Located>> badgeKeys = new TreeMap<>();
         if (Files.isDirectory(units)) {
             for (Path entry : list(units)) {
                 if (!Files.isDirectory(entry)) {
@@ -247,6 +256,21 @@ public final class ContentValidator {
                     continue;
                 }
                 JsonNode unit = checkUnitDir(entry, new Scope(media), report);
+                JsonNode badges = (unit == null) ? null : unit.path("badges");
+                if (badges != null && badges.isArray()) {
+                    for (int i = 0; i < badges.size(); i++) {
+                        JsonNode badgeKey = badges.get(i).path("badgeKey");
+                        if (badgeKey.isString()) {
+                            badgeKeys
+                                    .computeIfAbsent(badgeKey.asString(), key -> new ArrayList<>())
+                                    .add(
+                                            new Located(
+                                                    report.name(entry.resolve(UNIT_FILE)),
+                                                    "/badges/" + i + "/badgeKey",
+                                                    unit.path("unitKey").asString(null)));
+                        }
+                    }
+                }
                 if (unit != null && unit.path("order").isIntegralNumber()) {
                     orders.computeIfAbsent(unit.get("order").asLong(), order -> new ArrayList<>())
                             .add(
@@ -270,6 +294,25 @@ public final class ContentValidator {
                                     + " se repete em "
                                     + places.size()
                                     + " Unidades; ele precisa ser único.");
+                }
+            }
+        });
+        // O índice de badges é único por (userId, badgeKey): a chave é única entre Unidades (3.15).
+        badgeKeys.forEach((badgeKey, places) -> {
+            Set<String> files = new HashSet<>();
+            places.forEach(place -> files.add(place.file()));
+            if (files.size() > 1) {
+                for (Located place : places) {
+                    report.add(
+                            place.file(),
+                            place.pointer(),
+                            badgeKey,
+                            ContentRule.DUPLICATE_KEY,
+                            "O badgeKey "
+                                    + badgeKey
+                                    + " se repete em "
+                                    + files.size()
+                                    + " Unidades; ele precisa ser único entre as Unidades.");
                 }
             }
         });
@@ -569,6 +612,7 @@ public final class ContentValidator {
                 }
             });
             checkDocument(unit, ContentSchemas.UNIT, unitFile, scope, report);
+            checkBadges(unit, unitFile, scope.media, listed.keySet(), report);
         } else {
             stageOrder.addAll(stageDocs.values());
         }
@@ -642,11 +686,75 @@ public final class ContentValidator {
     }
 
     /**
-     * Gosto que não existe (história 3.8): todo {@code whenLikes} (Escolha, Fala, Lacunas, Extra
-     * Help) e todo placeholder {@code {likes.<item>}} da gramática, em qualquer texto da Unidade,
-     * aponta para o {@code itemKey} de um cartão de algum Swipe da mesma Unidade; senão o gosto
-     * nunca teria valor e a entrada nunca se aplicaria ({@code UNKNOWN_SWIPE_ITEM}). Valor fora do
-     * formato do {@code itemKey} fica só no erro de schema ou no {@code UNKNOWN_PLACEHOLDER}.
+     * O catálogo de Badges do {@code unit.json} (história 3.9, AD-9): no máximo um Badge {@code
+     * UNIT_COMPLETED} ({@code DUPLICATE_BADGE_RULE}, ponteiro em cada {@code rule} repetida), e a
+     * arte é imagem que vem no App ({@code MEDIA_NOT_BUNDLED_IMAGE}). {@code badgeKey} repetido é
+     * {@code DUPLICATE_KEY} ({@link #LIST_SCOPED_KEYS}); {@code mediaKey} fora do manifesto, {@code
+     * MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema. O {@code stageKey} da regra
+     * precisa estar em {@code stages} da Unidade ({@code BADGE_STAGE_NOT_FOUND}, história 3.15).
+     */
+    private static void checkBadges(
+            JsonNode unit,
+            String unitFile,
+            Map<String, JsonNode> media,
+            Set<String> stageKeys,
+            Report report) {
+        JsonNode badges = unit.path("badges");
+        if (!badges.isArray()) {
+            // badges fora do formato já é erro de schema.
+            return;
+        }
+        List<Integer> unitCompleted = new ArrayList<>();
+        for (int i = 0; i < badges.size(); i++) {
+            JsonNode badge = badges.get(i);
+            if (UNIT_COMPLETED_RULE.equals(badge.path("rule").path("type").asString(null))) {
+                unitCompleted.add(i);
+            }
+            JsonNode stageKey = badge.path("rule").path("stageKey");
+            if (stageKey.isString() && !stageKeys.contains(stageKey.asString())) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/rule/stageKey",
+                        stageKey.asString(),
+                        ContentRule.BADGE_STAGE_NOT_FOUND,
+                        "O Estágio "
+                                + stageKey.asString()
+                                + " da regra do Badge não está em stages da Unidade.");
+            }
+            JsonNode mediaKey = badge.path("mediaKey");
+            JsonNode entry = mediaKey.isString() ? media.get(mediaKey.asString()) : null;
+            if (entry != null
+                    && (!"image".equals(entry.path("kind").asString(null))
+                            || !"bundled".equals(entry.path("source").asString(null)))) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/mediaKey",
+                        mediaKey.asString(),
+                        ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
+                        "A arte do Badge precisa ser kind image e source bundled.");
+            }
+        }
+        if (unitCompleted.size() > 1) {
+            for (int i : unitCompleted) {
+                report.add(
+                        unitFile,
+                        "/badges/" + i + "/rule",
+                        badges.get(i).path("badgeKey").asString(null),
+                        ContentRule.DUPLICATE_BADGE_RULE,
+                        "A Unidade tem "
+                                + unitCompleted.size()
+                                + " Badges UNIT_COMPLETED; ela concede no máximo um.");
+            }
+        }
+    }
+
+    /**
+     * Gosto que não existe (histórias 3.8 e 3.11): todo {@code whenLikes} (Escolha, Fala, Lacunas,
+     * Extra Help), todo {@code swipeItemKey} (Diagrama de Venn) e todo placeholder {@code
+     * {likes.<item>}} da gramática, em qualquer texto da Unidade, aponta para o {@code itemKey} de
+     * um cartão de algum Swipe da mesma Unidade; senão o gosto nunca teria valor e a entrada nunca
+     * se aplicaria ({@code UNKNOWN_SWIPE_ITEM}). Valor fora do formato do {@code itemKey} fica só
+     * no erro de schema ou no {@code UNKNOWN_PLACEHOLDER}.
      */
     private static void checkSwipeItemReferences(
             String unitFile, JsonNode unit, List<StageDoc> stages, Report report) {
@@ -686,7 +794,7 @@ public final class ContentValidator {
             for (var property : node.properties()) {
                 String child = pointer + "/" + JsonPointers.escape(property.getKey());
                 JsonNode value = property.getValue();
-                if ("whenLikes".equals(property.getKey()) && value.isString()) {
+                if (SWIPE_ITEM_REFERENCES.contains(property.getKey()) && value.isString()) {
                     String itemKey = value.asString();
                     if (isSwipeItemKey(itemKey) && !items.contains(itemKey)) {
                         report.add(
@@ -694,7 +802,9 @@ public final class ContentValidator {
                                 child,
                                 JsonPointers.nearestKey(document, child),
                                 ContentRule.UNKNOWN_SWIPE_ITEM,
-                                "O whenLikes "
+                                "O "
+                                        + property.getKey()
+                                        + " "
                                         + itemKey
                                         + " não é itemKey de nenhum Swipe da Unidade.");
                     }
@@ -727,6 +837,13 @@ public final class ContentValidator {
             }
         }
     }
+
+    /**
+     * Os campos que apontam para o {@code itemKey} de um cartão do Swipe: o {@code whenLikes} das
+     * entradas {@code personalized} (história 3.8) e o {@code swipeItemKey} do item do Diagrama de
+     * Venn (história 3.11).
+     */
+    private static final Set<String> SWIPE_ITEM_REFERENCES = Set.of("whenLikes", "swipeItemKey");
 
     /** Se o valor tem o formato do {@code itemKey} do Swipe (o de {@code {likes.<item>}}). */
     private static boolean isSwipeItemKey(String itemKey) {
@@ -1174,6 +1291,68 @@ public final class ContentValidator {
                 }
             }
         });
+    }
+
+    /**
+     * Diagrama de Venn (história 3.11): {@code swipeItemKey} único na Atividade ({@code
+     * DUPLICATE_KEY}), porque cada item lê um gosto do Swipe e dois itens com o mesmo gosto teriam
+     * sempre a mesma área. Que ele aponte para um Swipe da Unidade é de {@link
+     * #checkSwipeItemReferences}; o {@code itemKey} único na Unidade, de {@link #UNIT_SCOPED_KEYS}.
+     * Lista ou chave fora do formato já é erro de schema.
+     */
+    private static void checkVennShape(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            return;
+        }
+        Map<String, List<Integer>> keys = new LinkedHashMap<>();
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode swipeItemKey = items.get(i).path("swipeItemKey");
+            if (swipeItemKey.isString()) {
+                keys.computeIfAbsent(swipeItemKey.asString(), key -> new ArrayList<>()).add(i);
+            }
+        }
+        keys.forEach((swipeItemKey, positions) -> {
+            if (positions.size() > 1) {
+                for (int i : positions) {
+                    report.add(
+                            file,
+                            pointer + "/items/" + i + "/swipeItemKey",
+                            items.get(i).path("itemKey").asString(null),
+                            ContentRule.DUPLICATE_KEY,
+                            "O swipeItemKey "
+                                    + swipeItemKey
+                                    + " se repete em "
+                                    + positions.size()
+                                    + " itens do Diagrama de Venn; ele precisa ser único.");
+                }
+            }
+        });
+    }
+
+    /**
+     * Resposta aceita do Diagrama de Venn (história 3.11): a área certa de cada item sai do {@code
+     * alexLikes} do conteúdo e do gosto do aluno no Swipe, então basta que cada item tenha o {@code
+     * alexLikes} (o schema já o exige). Sem conferência extra.
+     */
+    private static void checkVennAnswer(
+            JsonNode activity, String pointer, String file, Report report) {
+        JsonNode items = activity.path("items");
+        if (!items.isArray()) {
+            // items fora do formato já é erro de schema.
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (!items.get(i).path("alexLikes").isBoolean()) {
+                report.add(
+                        file,
+                        pointer + "/items/" + i + "/alexLikes",
+                        items.get(i).path("itemKey").asString(null),
+                        ContentRule.MISSING_ACCEPTED_ANSWER,
+                        "O item do Diagrama de Venn não tem alexLikes (o gosto de Alex).");
+            }
+        }
     }
 
     /**

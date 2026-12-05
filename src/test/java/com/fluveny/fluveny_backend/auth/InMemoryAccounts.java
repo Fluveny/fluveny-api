@@ -125,6 +125,74 @@ public class InMemoryAccounts {
             }
 
             @Override
+            public List<User> findByRole(Role role) {
+                return InMemoryAccounts.this.users.values().stream()
+                        .filter(user -> user.role() == role)
+                        .toList();
+            }
+
+            @Override
+            public List<User> findStaff() {
+                return InMemoryAccounts.this.users.values().stream()
+                        .filter(user ->
+                                user.role() == Role.ADMIN || user.role() == Role.CONTENT_CREATOR)
+                        .toList();
+            }
+
+            @Override
+            public synchronized long guardActiveAdmins() {
+                return InMemoryAccounts.this.users.values().stream()
+                        .filter(user ->
+                                user.role() == Role.ADMIN && user.status() == AccountStatus.ACTIVE)
+                        .count();
+            }
+
+            @Override
+            public synchronized boolean changeStaffStatus(
+                    String id, AccountStatus from, AccountStatus to) {
+                boolean[] updated = new boolean[1];
+                if (id == null) {
+                    return false;
+                }
+                InMemoryAccounts.this.users.computeIfPresent(
+                        id,
+                        (key, current) -> {
+                            if ((current.role() == Role.ADMIN
+                                            || current.role() == Role.CONTENT_CREATOR)
+                                    && current.status() == from) {
+                                updated[0] = true;
+                                return withStatus(current, to);
+                            }
+                            return current;
+                        });
+                return updated[0];
+            }
+
+            @Override
+            public boolean activateInvited(
+                    String id, String email, String passwordHash, Instant verifiedAt) {
+                boolean[] updated = new boolean[1];
+                if (id == null) {
+                    return false;
+                }
+                InMemoryAccounts.this.users.computeIfPresent(
+                        id,
+                        (key, current) -> {
+                            if (current.email().equals(email)
+                                    && current.status() == AccountStatus.INVITED) {
+                                updated[0] = true;
+                                return withStatus(
+                                        withEmailVerifiedAt(
+                                                withPasswordHash(current, passwordHash),
+                                                verifiedAt),
+                                        AccountStatus.ACTIVE);
+                            }
+                            return current;
+                        });
+                return updated[0];
+            }
+
+            @Override
             public boolean markEmailVerified(String id, String email, Instant verifiedAt) {
                 User user =
                         InMemoryAccounts.this.users.computeIfPresent(
@@ -366,7 +434,8 @@ public class InMemoryAccounts {
                                         session.userId(),
                                         session.role(),
                                         session.createdAt(),
-                                        expiresAt));
+                                        expiresAt,
+                                        session.revokedAt()));
             }
 
             @Override
@@ -380,6 +449,20 @@ public class InMemoryAccounts {
                         .sessions
                         .values()
                         .removeIf(session -> session.userId().equals(userId));
+            }
+
+            @Override
+            public void revokeByUser(String userId, Instant revokedAt) {
+                InMemoryAccounts.this.sessions.replaceAll((hash, session) ->
+                        (session.userId().equals(userId) && session.revokedAt() == null)
+                                ? new Session(
+                                        hash,
+                                        session.userId(),
+                                        session.role(),
+                                        session.createdAt(),
+                                        session.expiresAt(),
+                                        revokedAt)
+                                : session);
             }
 
             @Override
@@ -476,6 +559,15 @@ public class InMemoryAccounts {
                             return token;
                         });
                 return Optional.ofNullable(consumed[0]);
+            }
+
+            @Override
+            public boolean existsValid(String userId, TokenPurpose purpose, Instant now) {
+                return InMemoryAccounts.this.tokens.values().stream()
+                        .anyMatch(token ->
+                                token.userId().equals(userId)
+                                        && token.purpose() == purpose
+                                        && token.expiresAt().isAfter(now));
             }
 
             @Override
@@ -602,6 +694,29 @@ public class InMemoryAccounts {
                 user.metricsId(),
                 user.name(),
                 pronounSet,
+                user.termsVersion(),
+                user.privacyVersion(),
+                user.termsAcceptedAt(),
+                user.createdAt(),
+                user.emailVerifiedAt(),
+                user.pendingEmail(),
+                user.deletionRequestedAt(),
+                user.country(),
+                user.avatar(),
+                user.likes());
+    }
+
+    static User withStatus(User user, AccountStatus status) {
+        return new User(
+                user.id(),
+                user.email(),
+                user.passwordHash(),
+                user.birthDate(),
+                user.role(),
+                status,
+                user.metricsId(),
+                user.name(),
+                user.pronounSet(),
                 user.termsVersion(),
                 user.privacyVersion(),
                 user.termsAcceptedAt(),

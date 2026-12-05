@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -53,6 +54,10 @@ class PasswordResetTextTest {
             };
 
     private void request(String appUrl, String name) {
+        request(appUrl, name, Role.STUDENT);
+    }
+
+    private void request(String appUrl, String name, Role role) {
         UserStore users = mock(UserStore.class);
         when(users.findByEmail("ana@example.com"))
                 .thenReturn(
@@ -62,7 +67,7 @@ class PasswordResetTextTest {
                                         "ana@example.com",
                                         "hash",
                                         LocalDate.of(1995, 5, 20),
-                                        Role.STUDENT,
+                                        role,
                                         AccountStatus.ACTIVE,
                                         UUID.randomUUID(),
                                         name,
@@ -97,6 +102,22 @@ class PasswordResetTextTest {
                 .contains(
                         "If you didn't ask for this, you can ignore this email. Your password stays the same.")
                 .doesNotContain("<");
+    }
+
+    /** A equipe (história 4.2): a página "Definir senha" do Painel em modo de redefinição. */
+    @ParameterizedTest
+    @EnumSource(
+            value = Role.class,
+            names = {"ADMIN", "CONTENT_CREATOR"})
+    void theStaffLinkOpensDefinirSenhaInResetMode(Role role) {
+        request("https://app.fluveny.test/", "Ana", role);
+        assertThat(this.subjects).containsExactly("Reset your Fluveny password");
+        assertThat(this.texts.getFirst())
+                .startsWith("Hi, Ana!\n")
+                .containsPattern(
+                        "\nhttps://app\\.fluveny\\.test/definir-senha\\?token=[A-Za-z0-9_-]{43}&tipo=redefinicao\n")
+                .contains("The link works for 1 hour and only once.")
+                .doesNotContain("redefinir-senha");
     }
 
     @ParameterizedTest

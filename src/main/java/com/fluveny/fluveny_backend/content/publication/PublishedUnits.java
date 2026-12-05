@@ -146,7 +146,8 @@ public class PublishedUnits {
 
     /**
      * A estrutura ordenada das Unidades publicadas, por {@code order} (história 2.5): a mesma
-     * versão e ordem do {@link #list()}, com as {@code activityKey}s de cada Estágio.
+     * versão e ordem do {@link #list()}, com as {@code activityKey}s de cada Estágio e o catálogo
+     * de Badges da versão (história 3.9).
      */
     public List<UnitStructure> structures() {
         return published().stream().map(this::toStructure).toList();
@@ -162,8 +163,23 @@ public class PublishedUnits {
                     new UnitStructure.Stage(
                             stage.get("stageKey").asString(), title(stage), activityKeys));
         }
+        List<UnitStructure.Badge> badges = new ArrayList<>();
+        for (JsonNode badge : unit.unit().path("badges")) {
+            JsonNode rule = badge.get("rule");
+            badges.add(
+                    new UnitStructure.Badge(
+                            badge.get("badgeKey").asString(),
+                            badge.get("name").asString(),
+                            badge.get("mediaKey").asString(),
+                            badge.get("criteria").asString(),
+                            rule.get("type").asString(),
+                            rule.path("stageKey").isString()
+                                    ? rule.get("stageKey").asString()
+                                    : null,
+                            rule.path("n").isIntegralNumber() ? rule.get("n").asInt() : null));
+        }
         return new UnitStructure(
-                unit.unitKey(), unit.versionId(), unit.order(), title(unit.unit()), stages);
+                unit.unitKey(), unit.versionId(), unit.order(), title(unit.unit()), stages, badges);
     }
 
     /** Sem sessão: só o primeiro Estágio da Unidade publicada de menor {@code order}. */

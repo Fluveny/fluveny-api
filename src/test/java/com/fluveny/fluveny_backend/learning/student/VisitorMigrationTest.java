@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fluveny.fluveny_backend.account.infrastructure.User;
+import com.fluveny.fluveny_backend.content.BadgeCatalogFixture;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptPayload;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptSigner;
@@ -622,5 +623,53 @@ class VisitorMigrationTest extends StudentLearningTestSupport {
         int second = results(user(emails.get(1)).id()).size();
         assertThat(first + second).isEqualTo(10);
         assertThat(this.learning.consumed).hasSize(10);
+    }
+
+    /**
+     * História 3.9: numa Unidade de um Estágio com catálogo, a migração conclui a Unidade e grava o
+     * Badge na transação do cadastro, sem publicar o {@code UNIT_COMPLETED}.
+     */
+    @Test
+    void theMigrationCompletesAOneStageUnitWithoutUnitCompleted() throws Exception {
+        ObjectNode bundle = validBundle();
+        ((ArrayNode) bundle.at("/unit/stages")).remove(1);
+        ((ArrayNode) bundle.get("stages")).remove(1);
+        ((ObjectNode) bundle.get("media")).remove(List.of("flag-brazil", "flag-japan"));
+        this.versionId = publish(bundle);
+        signedUp(stageOneReceipts());
+
+        User user = newUser();
+        assertThat(this.learning.unitCompletions.get(user.id() + "|unit-1")).isNotNull();
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .singleElement()
+                .satisfies(badge -> {
+                    assertThat(badge.badgeKey()).isEqualTo("campus-explorer");
+                    assertThat(badge.skippedCount()).isEqualTo(1);
+                });
+        assertThat(eventsOf(user)).extracting(Event::type).doesNotContain(EventType.UNIT_COMPLETED);
+    }
+
+    /**
+     * História 3.15: a migração reavalia o catálogo na transação do cadastro e concede os Badges
+     * que o Estágio 1 do Visitante já garantia; a Fala pulada não conta como respondida.
+     */
+    @Test
+    void theMigrationGrantsTheBadgesTheStageOneAlreadyEarned() throws Exception {
+        this.versionId = publish(BadgeCatalogFixture.withSpineCatalog(validBundle()));
+        signedUp(stageOneReceipts());
+
+        User user = newUser();
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .extracting(EarnedBadge::badgeKey)
+                .containsExactlyInAnyOrder(
+                        BadgeCatalogFixture.STAGE_ONE, BadgeCatalogFixture.SHARP_MIND);
+        assertThat(this.learning.badges.values())
+                .filteredOn(badge -> badge.userId().equals(user.id()))
+                .allSatisfy(badge -> {
+                    assertThat(badge.versionId()).isEqualTo(this.versionId);
+                    assertThat(badge.skippedCount()).isZero();
+                });
     }
 }

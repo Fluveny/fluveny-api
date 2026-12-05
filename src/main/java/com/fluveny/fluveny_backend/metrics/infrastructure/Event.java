@@ -20,6 +20,8 @@ import java.util.Objects;
  * @param firstAttempt só no {@code ACTIVITY_COMPLETED}: se é a primeira conclusão da Atividade
  * @param extraHelp só no {@code ACTIVITY_COMPLETED}: se é uma Tentativa do Extra Help
  * @param studyTimeMs só no {@code ACTIVITY_COMPLETED}: o tempo na Atividade, medido no App
+ * @param confidence só no {@code SURVEY_ANSWERED}: a nota de confiança, de 1 a 5 (história 3.10)
+ * @param overall só no {@code SURVEY_ANSWERED}: a nota geral da Unidade, de 1 a 5
  */
 public record Event(
         EventType type,
@@ -36,7 +38,9 @@ public record Event(
         Integer resultPct,
         Boolean firstAttempt,
         Boolean extraHelp,
-        Long studyTimeMs) {
+        Long studyTimeMs,
+        Integer confidence,
+        Integer overall) {
 
     public Event {
         Objects.requireNonNull(type, "type");
@@ -83,6 +87,43 @@ public record Event(
                 null,
                 null,
                 null,
+                null,
+                null);
+    }
+
+    /** Um evento sem os campos do {@code SURVEY_ANSWERED}. */
+    public Event(
+            EventType type,
+            Instant occurredAt,
+            String deviceId,
+            String unitKey,
+            String versionId,
+            String activityKey,
+            String stageKey,
+            String metricsId,
+            Boolean fromVisitor,
+            String outcome,
+            String activityType,
+            Integer resultPct,
+            Boolean firstAttempt,
+            Boolean extraHelp,
+            Long studyTimeMs) {
+        this(
+                type,
+                occurredAt,
+                deviceId,
+                unitKey,
+                versionId,
+                activityKey,
+                stageKey,
+                metricsId,
+                fromVisitor,
+                outcome,
+                activityType,
+                resultPct,
+                firstAttempt,
+                extraHelp,
+                studyTimeMs,
                 null,
                 null);
     }

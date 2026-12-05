@@ -8,11 +8,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fluveny.fluveny_backend.LocalMongoContainer;
+import com.fluveny.fluveny_backend.account.AccountStatus;
+import com.fluveny.fluveny_backend.account.Passwords;
+import com.fluveny.fluveny_backend.account.infrastructure.User;
+import com.fluveny.fluveny_backend.account.infrastructure.UserStore;
 import com.fluveny.fluveny_backend.auth.infrastructure.AuthIndexes;
+import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +60,10 @@ class LoginIT {
     @Autowired private MongoTemplate mongo;
 
     @Autowired private AuthIndexes indexes;
+
+    @Autowired private UserStore users;
+
+    @Autowired private Passwords passwords;
 
     @BeforeEach
     void cleanCollections() {
@@ -279,5 +290,57 @@ class LoginIT {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DEACTIVATED"));
         assertThat(this.mongo.getCollection("sessions").countDocuments()).isZero();
+    }
+
+    /** A equipe (história 4.2): a sessão de 12 horas em {@code sessions} e o "quem sou eu". */
+    @Test
+    void anAdminEntersThePanelWithATwelveHourSession() throws Exception {
+        Instant now = Instant.now();
+        this.users.insert(
+                new User(
+                        null,
+                        "admin@example.com",
+                        this.passwords.hash("senha123"),
+                        null,
+                        Role.ADMIN,
+                        AccountStatus.ACTIVE,
+                        UUID.randomUUID(),
+                        "Admin",
+                        null,
+                        null,
+                        null,
+                        null,
+                        now,
+                        now,
+                        null,
+                        null));
+        String setCookie =
+                this.mvc
+                        .perform(
+                                post("/api/v1/auth/staff/login")
+                                        .header("X-Fluveny-Client", "web")
+                                        .header("X-Fluveny-Client-IP", IP)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"email\":\"admin@example.com\",\"password\":\"senha123\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.staff.role").value("ADMIN"))
+                        .andReturn()
+                        .getResponse()
+                        .getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).contains("Max-Age=43200");
+        Document session = this.mongo.getCollection("sessions").find().first();
+        assertThat(session).isNotNull();
+        assertThat(session.getString("role")).isEqualTo("ADMIN");
+        assertThat(
+                        Duration.between(
+                                session.getDate("createdAt").toInstant(),
+                                session.getDate("expiresAt").toInstant()))
+                .isEqualTo(Duration.ofHours(12));
+        String token = setCookie.substring("fluveny_session=".length(), setCookie.indexOf(';'));
+        this.mvc
+                .perform(get("/api/v1/staff/me").cookie(new Cookie("fluveny_session", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Admin"));
     }
 }

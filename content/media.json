@@ -42,5 +42,9 @@
   "poster-engineering-fair": {
     "kind": "image",
     "source": "bundled"
+  },
+  "badge-campus-explorer": {
+    "kind": "image",
+    "source": "bundled"
   }
 }

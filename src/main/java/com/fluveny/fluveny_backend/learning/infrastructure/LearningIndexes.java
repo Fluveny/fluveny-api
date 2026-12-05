@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
  * {@code visitor_attempts}, o índice único por {@code (deviceId, activityKey)} e o TTL de 90 dias
  * em {@code createdAt} (história 1.12); em {@code activity_results}, o índice único por {@code
  * (userId, unitKey, activityKey)}, sem TTL (história 2.4); em {@code unit_progress}, o índice único
- * por {@code (userId, unitKey)}, sem TTL (história 2.5).
+ * por {@code (userId, unitKey)}, sem TTL (história 2.5); em {@code badges}, o índice único por
+ * {@code (userId, badgeKey)}, sem TTL (história 3.9).
  *
  * <p>Testes {@code @SpringBootTest} sem Mongo desligam com {@code
  * fluveny.mongo.indexes-on-startup=false}; o carregador local chama {@link #ensure()} de novo,
@@ -34,6 +35,8 @@ public class LearningIndexes {
 
     static final String UNIT_PROGRESS_UNIQUE_INDEX = "userId_unitKey";
 
+    static final String BADGES_UNIQUE_INDEX = "userId_badgeKey";
+
     private final MongoTemplate mongo;
 
     LearningIndexes(MongoTemplate mongo) {
@@ -45,6 +48,22 @@ public class LearningIndexes {
         ensureVisitorAttempts();
         ensureActivityResults();
         ensureUnitProgress();
+        ensureBadges();
+    }
+
+    private void ensureBadges() {
+        String collection = MongoBadgeStore.COLLECTION;
+        if (!this.mongo.collectionExists(collection)) {
+            this.mongo.createCollection(collection);
+        }
+        this.mongo
+                .indexOps(collection)
+                .createIndex(
+                        new Index()
+                                .on("userId", Sort.Direction.ASC)
+                                .on("badgeKey", Sort.Direction.ASC)
+                                .unique()
+                                .named(BADGES_UNIQUE_INDEX));
     }
 
     private void ensureUnitProgress() {

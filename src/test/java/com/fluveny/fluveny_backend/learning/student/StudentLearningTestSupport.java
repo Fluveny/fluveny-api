@@ -58,7 +58,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Base dos testes de rota do Aluno (história 2.4), sem Mongo: {@code users}, {@code sessions} e
  * {@code events} em memória ({@link InMemoryAccounts}); {@code unit_versions}, {@code
- * unit_pointers}, {@code activity_results} e {@code unit_progress} também ({@link
+ * unit_pointers}, {@code activity_results}, {@code unit_progress} e {@code badges} também ({@link
  * InMemoryLearning}), e {@code visitor_attempts} para a migração da história 2.6. O conteúdo entra
  * pelo mesmo {@link PublishUnitVersion} da rota admin; a fixture {@code unit-1} tem {@code
  * s1-greetings} (2 itens, xp 10), o Diálogo {@code s1-hi-alex}, a Fala {@code s1-your-turn}, a
@@ -359,6 +359,17 @@ abstract class StudentLearningTestSupport {
         final Map<String, Map<String, UnitProgress.StageCompletion>> progress =
                 new ConcurrentHashMap<>();
 
+        /** A conclusão da Unidade em {@code unit_progress}, por {@code userId|unitKey} (3.9). */
+        final Map<String, UnitProgress.UnitCompletion> unitCompletions = new ConcurrentHashMap<>();
+
+        /** {@code badges} por {@code userId|badgeKey} (história 3.9), na ordem da concessão. */
+        final Map<String, EarnedBadge> badges =
+                java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+
+        /** Quando ligado, toda gravação em {@code badges} lança, como um Mongo fora do ar. */
+        final java.util.concurrent.atomic.AtomicBoolean failBadges =
+                new java.util.concurrent.atomic.AtomicBoolean();
+
         /**
          * Quando ligado, o próximo {@code find} responde vazio e desliga: simula a corrida em que
          * outra requisição grava entre a leitura e o {@code insertIfAbsent}.
@@ -386,6 +397,9 @@ abstract class StudentLearningTestSupport {
             this.pointers.clear();
             this.results.clear();
             this.progress.clear();
+            this.unitCompletions.clear();
+            this.badges.clear();
+            this.failBadges.set(false);
             this.hideNextFind.set(false);
             this.visitorAttempts.clear();
             this.consumed.clear();
@@ -426,6 +440,17 @@ abstract class StudentLearningTestSupport {
                         }
                     }
                     return recorded;
+                }
+
+                @Override
+                public List<FirstAttempt> findByActivityKeys(
+                        UUID deviceId, Collection<String> activityKeys) {
+                    return activityKeys.stream()
+                            .map(activityKey ->
+                                    InMemoryLearning.this.visitorAttempts.get(
+                                            visitorKey(deviceId, activityKey)))
+                            .filter(java.util.Objects::nonNull)
+                            .toList();
                 }
 
                 @Override
@@ -535,9 +560,31 @@ abstract class StudentLearningTestSupport {
                 }
 
                 @Override
+                public boolean completeUnit(
+                        String userId,
+                        String unitKey,
+                        String versionId,
+                        Instant completedAt,
+                        int skippedCount) {
+                    String key = userId + "|" + unitKey;
+                    if (!InMemoryLearning.this.progress.containsKey(key)) {
+                        return false;
+                    }
+                    return InMemoryLearning.this.unitCompletions.putIfAbsent(
+                                    key,
+                                    new UnitProgress.UnitCompletion(
+                                            versionId, completedAt, skippedCount))
+                            == null;
+                }
+
+                @Override
                 public void deleteAllFor(String userId) {
                     InMemoryLearning.this
                             .progress
+                            .keySet()
+                            .removeIf(key -> key.startsWith(userId + "|"));
+                    InMemoryLearning.this
+                            .unitCompletions
                             .keySet()
                             .removeIf(key -> key.startsWith(userId + "|"));
                 }
@@ -551,10 +598,47 @@ abstract class StudentLearningTestSupport {
                                     new UnitProgress(
                                             userId,
                                             key.substring(userId.length() + 1),
-                                            Map.copyOf(stages)));
+                                            Map.copyOf(stages),
+                                            InMemoryLearning.this.unitCompletions.get(key)));
                         }
                     });
                     return found;
+                }
+            };
+        }
+
+        /** Como o Mongo: um Badge por {@code (userId, badgeKey)}, sem revogar. */
+        @Bean
+        @Primary
+        BadgeStore inMemoryBadges() {
+            return new BadgeStore() {
+                @Override
+                public boolean insertIfAbsent(EarnedBadge badge) {
+                    if (InMemoryLearning.this.failBadges.get()) {
+                        throw new IllegalStateException("badges fora do ar");
+                    }
+                    return InMemoryLearning.this.badges.putIfAbsent(
+                                    badge.userId() + "|" + badge.badgeKey(), badge)
+                            == null;
+                }
+
+                @Override
+                public List<EarnedBadge> findByUser(String userId) {
+                    synchronized (InMemoryLearning.this.badges) {
+                        return InMemoryLearning.this.badges.values().stream()
+                                .filter(badge -> badge.userId().equals(userId))
+                                .toList();
+                    }
+                }
+
+                @Override
+                public void deleteAllFor(String userId) {
+                    synchronized (InMemoryLearning.this.badges) {
+                        InMemoryLearning.this
+                                .badges
+                                .values()
+                                .removeIf(badge -> badge.userId().equals(userId));
+                    }
                 }
             };
         }
@@ -580,6 +664,12 @@ abstract class StudentLearningTestSupport {
                             .map(InMemoryLearning.this.versions::get)
                             .filter(java.util.Objects::nonNull)
                             .toList();
+                }
+
+                @Override
+                public List<com.fluveny.fluveny_backend.content.publication.UnitVersionMeta>
+                        findAllMeta() {
+                    throw new UnsupportedOperationException("Só a prévia (4.4) lista as versões.");
                 }
             };
         }
