@@ -7,6 +7,7 @@ import com.fluveny.fluveny_backend.LocalMongoContainer;
 import com.fluveny.fluveny_backend.metrics.infrastructure.Event;
 import com.fluveny.fluveny_backend.metrics.infrastructure.EventStore;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,8 +24,9 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Indicadores de conteúdo contra o Mongo 8 (história 5.2): um conjunto de eventos de exemplo da
- * {@code unit-1} com a contagem feita à mão, a Unidade sem eventos, o {@code unitKey} vazio e o
- * índice {@code type_unitKey}. As horas são relativas a agora (o relógio da aplicação).
+ * {@code unit-1} com a contagem feita à mão, a Unidade sem eventos, o {@code unitKey} vazio e o os
+ * índices {@code type_unitKey} e {@code type_metricsId_occurredAt}. As horas são relativas ao
+ * {@link Clock} da aplicação, o mesmo do {@link ContentReports}.
  *
  * <p>Alunos:
  *
@@ -40,6 +42,11 @@ import org.springframework.test.context.ActiveProfiles;
  *       old-key} (fora da Versão publicada) há 15 dias e a conclui com 50.
  *   <li>E: inicia {@code gaps-1} há 30 dias e depois uma Atividade da {@code unit-2} há 25 dias: a
  *       última iniciada é de outra Unidade, não conta.
+ *   <li>F: inicia {@code choice-1} há 12 dias e a conclui com 100 (primeira); inicia {@code
+ *       choice-1} de novo há 9 dias e para: a última conclusão vem antes do último início, abandono
+ *       em {@code choice-1}.
+ *   <li>G: inicia {@code speech-1} há exatamente 7 dias e para: conta (a fronteira).
+ *   <li>H: inicia {@code speech-1} há 7 dias menos 1 minuto e para: não conta.
  *   <li>Visitante V: inicia {@code choice-1} e {@code visitor-only}: a linha existe, sem números.
  * </ul>
  *
@@ -66,6 +73,12 @@ class ContentIndicatorsMongoIT {
 
     private static final String E = "eeeeeeee-0000-4000-8000-00000000000e";
 
+    private static final String F = "ffffffff-0000-4000-8000-00000000000f";
+
+    private static final String G = "99999999-0000-4000-8000-000000000009";
+
+    private static final String H = "88888888-0000-4000-8000-000000000008";
+
     private static final String V = "11111111-0000-4000-8000-000000000001";
 
     @Autowired private MongoTemplate mongo;
@@ -74,12 +87,14 @@ class ContentIndicatorsMongoIT {
 
     @Autowired private ContentReports reports;
 
+    @Autowired private Clock clock;
+
     private Instant now;
 
     @BeforeEach
     void cleanCollection() {
         this.mongo.remove(new Query(), "events");
-        this.now = Instant.now();
+        this.now = this.clock.instant();
     }
 
     @Test
@@ -92,13 +107,13 @@ class ContentIndicatorsMongoIT {
         assertThat(indicators.activities())
                 .containsExactly(
                         new ContentIndicators.Activity(
-                                "choice-1", "choice", 3, 2, 90.0, 50.0, 0.0, 50.0, null),
+                                "choice-1", "choice", 4, 3, 93.3, 33.3, 25.0, 33.3, null),
                         new ContentIndicators.Activity(
                                 "gaps-1", null, 3, 0, null, null, 33.3, null, null),
                         new ContentIndicators.Activity(
                                 "old-key", "choice", 1, 1, 50.0, 100.0, 0.0, 0.0, null),
                         new ContentIndicators.Activity(
-                                "speech-1", "speech", 2, 2, 100.0, 0.0, 0.0, 0.0, 50.0),
+                                "speech-1", "speech", 4, 2, 100.0, 0.0, 25.0, 0.0, 50.0),
                         new ContentIndicators.Activity(
                                 "visitor-only", null, 0, 0, null, null, null, null, null));
     }
@@ -124,7 +139,7 @@ class ContentIndicatorsMongoIT {
     }
 
     @Test
-    void theTypeUnitKeyIndexExists() {
+    void theContentIndexesExist() {
         List<Document> indexes = new ArrayList<>();
         this.mongo.getCollection("events").listIndexes().into(indexes);
         assertThat(indexes)
@@ -132,6 +147,14 @@ class ContentIndicatorsMongoIT {
                     assertThat(index.getString("name")).isEqualTo("type_unitKey");
                     assertThat(index.get("key", Document.class))
                             .isEqualTo(new Document("type", 1).append("unitKey", 1));
+                })
+                .anySatisfy(index -> {
+                    assertThat(index.getString("name")).isEqualTo("type_metricsId_occurredAt");
+                    assertThat(index.get("key", Document.class))
+                            .isEqualTo(
+                                    new Document("type", 1)
+                                            .append("metricsId", 1)
+                                            .append("occurredAt", -1));
                 });
     }
 
@@ -156,6 +179,13 @@ class ContentIndicatorsMongoIT {
 
         started(E, "unit-1", "gaps-1", 30 * 24 * 60);
         started(E, "unit-2", "other", 25 * 24 * 60);
+
+        started(F, "unit-1", "choice-1", 12 * 24 * 60);
+        completed(F, "choice-1", 12 * 24 * 60 - 1, "choice", "GRADED", 100, true, false);
+        started(F, "unit-1", "choice-1", 9 * 24 * 60);
+
+        started(G, "unit-1", "speech-1", 7 * 24 * 60);
+        started(H, "unit-1", "speech-1", 7 * 24 * 60 - 1);
 
         visitorStarted("choice-1", 5 * 24 * 60);
         visitorStarted("visitor-only", 5 * 24 * 60);

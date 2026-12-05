@@ -80,6 +80,7 @@ class ContentIndicatorsRoutesTest {
     void reset() {
         this.accounts.clear();
         this.queries.units.clear();
+        this.queries.completionRequests.clear();
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -106,6 +107,9 @@ class ContentIndicatorsRoutesTest {
     static class FixedQueries implements EventQueries {
 
         final List<String> units = new ArrayList<>();
+
+        /** Os Alunos pedidos ao {@link #lastCompletions}, conferidos no teste. */
+        final List<Collection<String>> completionRequests = new ArrayList<>();
 
         @Override
         public long count(EventType type, Instant from, Instant to, Map<String, Object> equals) {
@@ -178,7 +182,7 @@ class ContentIndicatorsRoutesTest {
         @Override
         public Map<String, Map<String, Instant>> lastCompletions(
                 String unitKey, Collection<String> metricsIds) {
-            assertThat(metricsIds).containsExactly("S1");
+            this.completionRequests.add(List.copyOf(metricsIds));
             return Map.of();
         }
     }
@@ -269,6 +273,12 @@ class ContentIndicatorsRoutesTest {
                 .andExpect(jsonPath("$.data.activities[2].started").value(0))
                 .andExpect(jsonPath("$.data.activities[2].averageResultPct").isEmpty())
                 .andExpect(jsonPath("$.data.activities[2].abandonmentPct").isEmpty());
+        // Só S1 (o último início é desta Unidade, há 8 dias) é candidato ao abandono.
+        assertThat(this.queries.completionRequests)
+                .singleElement()
+                .satisfies(ids -> {
+                    assertThat(ids).containsExactly("S1");
+                });
     }
 
     @Test

@@ -20,7 +20,8 @@ import org.springframework.stereotype.Repository;
 /**
  * {@link EventQueries} sobre {@code events}: os filtros por período começam por {@code type} e
  * {@code occurredAt}, o índice {@code type_occurredAt}; os por Unidade (história 5.2), por {@code
- * type} e {@code unitKey}, o índice {@code type_unitKey} ({@link MetricsIndexes}).
+ * type} e {@code unitKey}, o índice {@code type_unitKey}; o último início por Aluno, o {@code
+ * type_metricsId_occurredAt} ({@link MetricsIndexes}).
  */
 @Repository
 class MongoEventQueries implements EventQueries {
