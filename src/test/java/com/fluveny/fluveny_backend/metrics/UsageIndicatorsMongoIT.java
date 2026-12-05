@@ -32,25 +32,30 @@ import org.springframework.test.context.ActiveProfiles;
  * <ul>
  *   <li>A: cadastro do Visitante em 01/11; Fala respondida em 01/11, Fala pulada e Escolha em
  *       02/11, Estágio em 02/11, Unidade em 05/11, pesquisa (5, 4) em 05/11.
- *   <li>B: cadastro em 03/11; Fala respondida duas vezes em 03/11 (refazer), Escolha em 08/11,
- *       Estágio em 08/11, pesquisa (3, 5) em 08/11, Unidade em 20/11 (fora do período, dentro dos
- *       30 dias).
+ *   <li>B: cadastro em 03/11; Fala respondida duas vezes em 03/11 (refazer), Escolha em 08/11 e em
+ *       09/11 (duas na janela de ativos), Estágio em 08/11, pesquisa (3, 5) em 08/11, Unidade em
+ *       20/11 (fora do período, dentro dos 30 dias).
  *   <li>C: cadastro do Visitante às 02:30Z de 11/11 (23:30 de 10/11 em SP); Escolha às 02:40Z de
- *       11/11 (10/11 em SP) e às 12:00Z de 11/11 (fora do período, dentro dos 7 dias).
- *   <li>D: cadastro em 31/10 (fora); Fala pulada em 02/11, Unidade em 04/11, pesquisa em 15/11
+ *       11/11 (10/11 em SP) e em 16/11 (fora do período, no 6º dia depois do cadastro: conta na
+ *       SM-4).
+ *   <li>D: cadastro em 31/10 (fora); Fala pulada às 12:00Z de 02/11 e Escolha às 01:00Z de 03/11
+ *       (22:00 de 02/11 em SP: um dia só em SP, dois em UTC), Unidade em 04/11, pesquisa em 15/11
  *       (fora).
- *   <li>E: cadastro em 09/11, nada mais. F: cadastro às 03:00Z de 01/11 (meia-noite em SP). G:
- *       cadastro às 02:59:59Z de 01/11 (31/10 em SP, fora).
+ *   <li>E: cadastro às 12:00Z de 09/11; Escolha em 11/11 e em 16/11 (o 7º dia depois do cadastro,
+ *       fora da SM-4: só um dia na janela) e Unidade às 12:00:01Z de 09/12 (um segundo depois dos
+ *       30 dias, fora da SM-1, dentro da busca). F: cadastro às 03:00Z de 01/11 (meia-noite em SP).
+ *       G: cadastro às 02:59:59Z de 01/11 (31/10 em SP, fora).
  * </ul>
  *
- * Visitantes: V1 com duas sessões e o Estágio 1; V2 com sessão e o Estágio 1; V4 só com o Estágio
- * 1; V3 com sessão em 12/11 (fora).
+ * Visitantes: V1 com duas sessões e o Estágio 1 de duas Unidades; V2 com sessão e o Estágio 1; V4
+ * só com o Estágio 1; V3 com sessão em 12/11 (fora).
  *
  * <p>À mão: cadastrados 5 (A, B, C, E, F), do Visitante 2 (A, C); sessões 3; Visitantes com o
- * Estágio 1: 3; ativos (04/11 a 10/11) 2 (B, C); Estágios de Alunos 2; Unidades 2 (A, D); dias por
- * Aluno (A 2, B 2, C 1, D 1) 6 ÷ 4 = 1,5; Falas 3 respondidas e 2 puladas; pesquisa 2 respostas,
- * confiança 4,0, geral 4,5. SM-1 2 ÷ 5 (A, B) = 40,0; SM-2 2 ÷ 3 = 66,7; SM-3 5; SM-4 3 ÷ 5 (A, B,
- * C) = 60,0; SM-5 3 ÷ 5 = 60,0; SM-6 1 ÷ 2 = 50,0.
+ * Estágio 1: 3 (V1 conta uma vez); ativos (04/11 a 10/11) 2 (B, C; B conta uma vez); Estágios de
+ * Alunos 2; Unidades 2 (A, D); dias por Aluno (A 2, B 3, C 1, D 1) 7 ÷ 4 = 1,75 → 1,8 (sem o fuso,
+ * D teria 2 e daria 2,0); Falas 3 respondidas e 2 puladas; pesquisa 2 respostas, confiança 4,0,
+ * geral 4,5. SM-1 2 ÷ 5 (A, B) = 40,0; SM-2 2 ÷ 3 = 66,7; SM-3 5; SM-4 3 ÷ 5 (A, B, C) = 60,0; SM-5
+ * 3 ÷ 5 = 60,0; SM-6 1 ÷ 2 = 50,0.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -81,6 +86,44 @@ class UsageIndicatorsMongoIT {
 
     private static final String V4 = "44444444-0000-4000-8000-000000000004";
 
+    /**
+     * As linhas da planilha, na ordem, escritas à mão: a mesma lista literal do {@code
+     * usage-indicators.test.tsx} do App (a tela mostra as linhas 1 a 19). Mudou um rótulo, mude os
+     * dois testes.
+     */
+    private static final List<String> CSV_LABELS =
+            List.of(
+                    "Período",
+                    "SM-1 Concluíram uma Unidade em até 30 dias (aproximação, %)",
+                    "SM-2 Conversão de Visitante (%)",
+                    "SM-3 Alcance (Alunos cadastrados)",
+                    "SM-4 Voltaram em 2 dias na primeira semana (%)",
+                    "SM-5 Falas respondidas (%)",
+                    "SM-6 Confiança 4 ou 5 (%)",
+                    "Alunos cadastrados",
+                    "Cadastros vindos do Visitante",
+                    "Sessões de Visitante",
+                    "Visitantes que concluíram o Estágio 1",
+                    "Alunos ativos (7 dias até o fim do período)",
+                    "Estágios concluídos por Alunos",
+                    "Unidades concluídas",
+                    "Dias com Atividade concluída por Aluno (média)",
+                    "Falas respondidas",
+                    "Falas puladas",
+                    "Respostas da pesquisa",
+                    "Confiança (média)",
+                    "Nota geral (média)",
+                    "Confiança: respostas com nota 1",
+                    "Confiança: respostas com nota 2",
+                    "Confiança: respostas com nota 3",
+                    "Confiança: respostas com nota 4",
+                    "Confiança: respostas com nota 5",
+                    "Nota geral: respostas com nota 1",
+                    "Nota geral: respostas com nota 2",
+                    "Nota geral: respostas com nota 3",
+                    "Nota geral: respostas com nota 4",
+                    "Nota geral: respostas com nota 5");
+
     private static final LocalDate FROM = LocalDate.of(2026, 11, 1);
 
     private static final LocalDate TO = LocalDate.of(2026, 11, 10);
@@ -107,7 +150,7 @@ class UsageIndicatorsMongoIT {
         assertThat(indicators.activeFrom()).isEqualTo(LocalDate.of(2026, 11, 4));
         assertThat(indicators.registrations()).isEqualTo(new UsageIndicators.Registrations(5, 2));
         assertThat(indicators.visitors()).isEqualTo(new UsageIndicators.Visitors(3, 3));
-        assertThat(indicators.progress()).isEqualTo(new UsageIndicators.Progress(2, 2, 2, 1.5));
+        assertThat(indicators.progress()).isEqualTo(new UsageIndicators.Progress(2, 2, 2, 1.8));
         assertThat(indicators.speech()).isEqualTo(new UsageIndicators.Speech(3, 2));
         assertThat(indicators.survey().responses()).isEqualTo(2);
         assertThat(indicators.survey().averageConfidence()).isEqualTo(4.0);
@@ -198,7 +241,7 @@ class UsageIndicatorsMongoIT {
                         UsageLabels.ACTIVE_STUDENTS + ";2\r\n",
                         UsageLabels.STAGES + ";2\r\n",
                         UsageLabels.UNITS + ";2\r\n",
-                        UsageLabels.ACTIVITY_DAYS + ";1,5\r\n",
+                        UsageLabels.ACTIVITY_DAYS + ";1,8\r\n",
                         UsageLabels.SPEECH_ANSWERED + ";3\r\n",
                         UsageLabels.SPEECH_SKIPPED + ";2\r\n",
                         UsageLabels.SURVEY_RESPONSES + ";2\r\n",
@@ -207,6 +250,8 @@ class UsageIndicatorsMongoIT {
                         UsageLabels.confidenceScore(3) + ";1\r\n",
                         UsageLabels.overallScore(4) + ";1\r\n");
         assertThat(csv.lines()).hasSize(30).allMatch(line -> line.split(";", -1).length == 2);
+        assertThat(csv.substring(1).lines().map(line -> line.split(";", -1)[0]).toList())
+                .containsExactlyElementsOf(CSV_LABELS);
         for (String id : List.of(A, B, C, D, E, F, G, V1, V2, V3, V4)) {
             assertThat(csv).doesNotContain(id);
         }
@@ -248,26 +293,32 @@ class UsageIndicatorsMongoIT {
         activity(B, "2026-11-03T12:30:00Z", "speech", "GRADED");
         activity(B, "2026-11-03T12:40:00Z", "speech", "GRADED");
         activity(B, "2026-11-08T12:00:00Z", "choice", "GRADED");
+        activity(B, "2026-11-09T12:00:00Z", "choice", "GRADED");
         studentStage(B, "2026-11-08T12:01:00Z");
         survey(B, "2026-11-08T12:05:00Z", 3, 5);
         unit(B, "2026-11-20T12:00:00Z");
 
         registered(C, "2026-11-11T02:30:00Z", true);
         activity(C, "2026-11-11T02:40:00Z", "choice", "GRADED");
-        activity(C, "2026-11-11T12:00:00Z", "choice", "GRADED");
+        activity(C, "2026-11-16T12:00:00Z", "choice", "GRADED");
 
         registered(D, "2026-10-31T12:00:00Z", false);
         activity(D, "2026-11-02T12:00:00Z", "speech", "SKIPPED");
+        activity(D, "2026-11-03T01:00:00Z", "choice", "GRADED");
         unit(D, "2026-11-04T12:00:00Z");
         survey(D, "2026-11-15T12:00:00Z", 1, 1);
 
         registered(E, "2026-11-09T12:00:00Z", false);
+        activity(E, "2026-11-11T12:00:00Z", "choice", "GRADED");
+        activity(E, "2026-11-16T12:00:00Z", "choice", "GRADED");
+        unit(E, "2026-12-09T12:00:01Z");
         registered(F, "2026-11-01T03:00:00Z", false);
         registered(G, "2026-11-01T02:59:59Z", false);
 
         visitor(EventType.VISITOR_SESSION_STARTED, V1, "2026-11-01T12:00:00Z");
         visitor(EventType.VISITOR_SESSION_STARTED, V1, "2026-11-02T12:00:00Z");
         visitor(EventType.STAGE_COMPLETED, V1, "2026-11-02T12:30:00Z");
+        visitor(EventType.STAGE_COMPLETED, V1, "2026-11-03T12:30:00Z", "unit-2");
         visitor(EventType.VISITOR_SESSION_STARTED, V2, "2026-11-05T12:00:00Z");
         visitor(EventType.STAGE_COMPLETED, V2, "2026-11-05T12:30:00Z");
         visitor(EventType.STAGE_COMPLETED, V4, "2026-11-06T12:30:00Z");
@@ -359,13 +410,17 @@ class UsageIndicatorsMongoIT {
     }
 
     private void visitor(EventType type, String deviceId, String at) {
+        visitor(type, deviceId, at, "unit-1");
+    }
+
+    private void visitor(EventType type, String deviceId, String at, String unitKey) {
         boolean stage = type == EventType.STAGE_COMPLETED;
         append(
                 new Event(
                         type,
                         Instant.parse(at),
                         deviceId,
-                        stage ? "unit-1" : null,
+                        stage ? unitKey : null,
                         stage ? VERSION : null,
                         null,
                         stage ? "stage-1" : null));

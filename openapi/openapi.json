@@ -4410,7 +4410,7 @@
     },
     "/api/v1/metrics/usage" : {
       "get" : {
-        "description" : "Os indicadores de uso do período, só de events: cadastros, Visitantes, Progresso, Fala, pesquisa e as métricas de sucesso SM-1 a SM-6. Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4 olham os eventos até 30 e 7 dias depois de cada cadastro. Porcentagens e médias com uma casa, nulas com denominador zero. Sem eventos, tudo zero. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
+        "description" : "Os indicadores de uso do período, só de events: cadastros, Visitantes, Progresso, Fala, pesquisa e as métricas de sucesso SM-1 a SM-6. Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4 olham os eventos até 30 e 7 dias depois de cada cadastro. Porcentagens e médias com uma casa, nulas com denominador zero. Sem eventos, contagens zero e porcentagens e médias nulas. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
         "operationId" : "getUsageIndicators",
         "parameters" : [ {
           "description" : "O primeiro dia (AAAA-MM-DD).",

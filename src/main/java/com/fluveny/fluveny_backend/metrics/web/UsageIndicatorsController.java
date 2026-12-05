@@ -54,7 +54,7 @@ class UsageIndicatorsController {
                             + " Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4"
                             + " olham os eventos até 30 e 7 dias depois de cada cadastro."
                             + " Porcentagens e médias com uma casa, nulas com denominador zero."
-                            + " Sem eventos, tudo zero."
+                            + " Sem eventos, contagens zero e porcentagens e médias nulas."
                             + PERIOD)
     @GetMapping
     ApiResponse<UsageIndicators> get(
