@@ -433,6 +433,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseUsageIndicators" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UsageIndicators"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseVoid" : {
         "properties" : {
           "data" : { },
@@ -3543,6 +3555,180 @@
         },
         "type" : "object"
       },
+      "UsageIndicators" : {
+        "properties" : {
+          "activeFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/UsageProgress"
+          },
+          "registrations" : {
+            "$ref" : "#/components/schemas/UsageRegistrations"
+          },
+          "speech" : {
+            "$ref" : "#/components/schemas/UsageSpeech"
+          },
+          "successMetrics" : {
+            "$ref" : "#/components/schemas/UsageSuccessMetrics"
+          },
+          "survey" : {
+            "$ref" : "#/components/schemas/UsageSurvey"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "visitors" : {
+            "$ref" : "#/components/schemas/UsageVisitors"
+          }
+        },
+        "required" : [ "activeFrom", "from", "progress", "registrations", "speech", "successMetrics", "survey", "to", "visitors" ],
+        "type" : "object"
+      },
+      "UsageProgress" : {
+        "properties" : {
+          "activeStudents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "averageActivityDays" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "stageCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "unitCompletions" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activeStudents", "averageActivityDays", "stageCompletions", "unitCompletions" ],
+        "type" : "object"
+      },
+      "UsageRegistrations" : {
+        "properties" : {
+          "fromVisitor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "students" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "fromVisitor", "students" ],
+        "type" : "object"
+      },
+      "UsageScoreCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "score" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "count", "score" ],
+        "type" : "object"
+      },
+      "UsageSpeech" : {
+        "properties" : {
+          "answered" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "skipped" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "answered", "skipped" ],
+        "type" : "object"
+      },
+      "UsageSuccessMetrics" : {
+        "properties" : {
+          "sm1UnitWithin30DaysPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm2VisitorConversionPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm3Registrations" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sm4ReturnPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm5SpeechAnsweredPct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "sm6ConfidencePct" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        },
+        "required" : [ "sm1UnitWithin30DaysPct", "sm2VisitorConversionPct", "sm3Registrations", "sm4ReturnPct", "sm5SpeechAnsweredPct", "sm6ConfidencePct" ],
+        "type" : "object"
+      },
+      "UsageSurvey" : {
+        "properties" : {
+          "averageConfidence" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "averageOverall" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "confidence" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageScoreCount"
+            },
+            "type" : "array"
+          },
+          "overall" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageScoreCount"
+            },
+            "type" : "array"
+          },
+          "responses" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "averageConfidence", "averageOverall", "confidence", "overall", "responses" ],
+        "type" : "object"
+      },
+      "UsageVisitors" : {
+        "properties" : {
+          "sessions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stage1Completions" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "sessions", "stage1Completions" ],
+        "type" : "object"
+      },
       "UsefulExpressionContent" : {
         "properties" : {
           "examples" : {
@@ -4220,6 +4406,82 @@
           }
         },
         "tags" : [ "meta" ]
+      }
+    },
+    "/api/v1/metrics/usage" : {
+      "get" : {
+        "description" : "Os indicadores de uso do período, só de events: cadastros, Visitantes, Progresso, Fala, pesquisa e as métricas de sucesso SM-1 a SM-6. Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4 olham os eventos até 30 e 7 dias depois de cada cadastro. Porcentagens e médias com uma casa, nulas com denominador zero. Sem eventos, contagens zero e porcentagens e médias nulas. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
+        "operationId" : "getUsageIndicators",
+        "parameters" : [ {
+          "description" : "O primeiro dia (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "O último dia, inclusivo (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUsageIndicators"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "metrics" ]
+      }
+    },
+    "/api/v1/metrics/usage/export" : {
+      "get" : {
+        "description" : "A planilha CSV dos indicadores de uso do período (UTF-8 com BOM, separador ;, vírgula decimal): uma linha com o período e linhas indicador;valor com os rótulos da tela, mais a distribuição das notas da pesquisa. Sem e-mail, nome nem identificador. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403.",
+        "operationId" : "exportUsageIndicators",
+        "parameters" : [ {
+          "description" : "O primeiro dia (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "O último dia, inclusivo (AAAA-MM-DD).",
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "A planilha, como anexo."
+          }
+        },
+        "tags" : [ "metrics" ]
       }
     },
     "/api/v1/staff/me" : {
