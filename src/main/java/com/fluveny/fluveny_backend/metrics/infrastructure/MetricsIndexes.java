@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
 /**
  * Coleção e índices de {@code metrics}, criados na partida e de forma idempotente (AD-14): em
  * {@code events}, o índice único parcial do {@code stageCompletionKey}, que só o {@code
- * STAGE_COMPLETED} tem (história 1.20).
+ * STAGE_COMPLETED} tem (história 1.20), e o {@code {type: 1, occurredAt: 1}} das agregações dos
+ * indicadores por período (história 5.1).
  *
  * <p>Testes {@code @SpringBootTest} sem Mongo desligam com {@code
  * fluveny.mongo.indexes-on-startup=false}; o carregador local chama {@link #ensure()} de novo,
@@ -23,6 +24,8 @@ import org.springframework.stereotype.Component;
 public class MetricsIndexes {
 
     static final String STAGE_COMPLETION_INDEX = "stageCompletionKey_unique";
+
+    static final String TYPE_OCCURRED_AT_INDEX = "type_occurredAt";
 
     private final MongoTemplate mongo;
 
@@ -48,6 +51,13 @@ public class MetricsIndexes {
                                                         MongoEventStore.STAGE_COMPLETION_KEY,
                                                         new Document("$exists", true))))
                                 .named(STAGE_COMPLETION_INDEX));
+        this.mongo
+                .indexOps(collection)
+                .createIndex(
+                        new Index()
+                                .on("type", Sort.Direction.ASC)
+                                .on("occurredAt", Sort.Direction.ASC)
+                                .named(TYPE_OCCURRED_AT_INDEX));
     }
 
     @Component
