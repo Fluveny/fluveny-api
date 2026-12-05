@@ -40,7 +40,7 @@ class AccountLocalSeederIT {
     }
 
     @Test
-    void seedingTwiceKeepsExactlyTheFourStudents() {
+    void seedingTwiceKeepsExactlyTheFourStudentsAndTheTwoStaffAccounts() {
         // Já rodou na partida; roda mais duas vezes.
         this.seeder.seed();
         Map<String, Object> metricsIds = new HashMap<>();
@@ -64,7 +64,9 @@ class AccountLocalSeederIT {
                         AccountLocalSeeder.WITH_PRONOUNS,
                         AccountLocalSeeder.WITHOUT_PRONOUNS,
                         AccountLocalSeeder.DEACTIVATED,
-                        AccountLocalSeeder.OVERDUE);
+                        AccountLocalSeeder.OVERDUE,
+                        AccountLocalSeeder.ADMIN,
+                        AccountLocalSeeder.CONTENT_CREATOR);
         Document withPronouns =
                 users.stream()
                         .filter(u -> AccountLocalSeeder.WITH_PRONOUNS.equals(u.getString("email")))
@@ -98,7 +100,20 @@ class AccountLocalSeederIT {
                             AccountLocalSeeder.DEACTIVATED.equals(user.getString("email"))
                                     ? "DEACTIVATED"
                                     : "ACTIVE");
-            assertThat(user.getString("role")).isEqualTo("STUDENT");
+            // História 4.1: o Administrador e o Criador de teste, ativos e confirmados.
+            String email = user.getString("email");
+            assertThat(user.getString("role"))
+                    .isEqualTo(
+                            switch (email) {
+                                case AccountLocalSeeder.ADMIN -> "ADMIN";
+                                case AccountLocalSeeder.CONTENT_CREATOR -> "CONTENT_CREATOR";
+                                default -> "STUDENT";
+                            });
+            if (!"STUDENT".equals(user.getString("role"))) {
+                assertThat(user.getDate("emailVerifiedAt")).isNotNull();
+                assertThat(user.get("birthDate")).isNull();
+                assertThat(user.get("termsVersion")).isNull();
+            }
             assertThat(user.getString("metricsId")).isNotBlank();
             assertThat(
                             new BCryptPasswordEncoder()

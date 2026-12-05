@@ -7,5 +7,7 @@ public enum TokenPurpose {
     /** O link de redefinição de senha (história 2.8). */
     PASSWORD_RESET,
     /** O link de confirmação do e-mail novo, na troca de e-mail (história 2.9). */
-    EMAIL_CHANGE
+    EMAIL_CHANGE,
+    /** O link de definição de senha da conta convidada da equipe (história 4.1). */
+    ACCOUNT_SETUP
 }

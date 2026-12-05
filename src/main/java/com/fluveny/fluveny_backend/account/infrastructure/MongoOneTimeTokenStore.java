@@ -61,6 +61,22 @@ class MongoOneTimeTokenStore implements OneTimeTokenStore {
     }
 
     @Override
+    public boolean existsValid(String userId, TokenPurpose purpose, Instant now) {
+        if (userId == null || !ObjectId.isValid(userId)) {
+            return false;
+        }
+        return this.mongo.exists(
+                Query.query(
+                        Criteria.where("userId")
+                                .is(new ObjectId(userId))
+                                .and("purpose")
+                                .is(purpose.name())
+                                .and("expiresAt")
+                                .gt(Date.from(now))),
+                COLLECTION);
+    }
+
+    @Override
     public void deleteByUser(String userId, TokenPurpose purpose) {
         if (userId == null || !ObjectId.isValid(userId)) {
             return;

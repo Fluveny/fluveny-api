@@ -1,7 +1,9 @@
 package com.fluveny.fluveny_backend.account.infrastructure;
 
 import com.fluveny.fluveny_backend.account.ProfileChange;
+import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /** Coleção {@code users} (dona: {@code account}, AD-13). Só {@code account} chama. */
@@ -20,6 +22,19 @@ public interface UserStore {
 
     /** A conta do e-mail já normalizado (trim e minúsculas); vazio se não existe. */
     Optional<User> findByEmail(String email);
+
+    /** As contas do papel, em qualquer status (o primeiro Administrador, história 4.1). */
+    List<User> findByRole(Role role);
+
+    /**
+     * Ativa a conta convidada (história 4.1): numa só atualização condicional, só se ela ainda está
+     * {@code INVITED} e com o e-mail {@code email}, grava o hash da senha, o status {@code ACTIVE}
+     * e o {@code emailVerifiedAt} (o link do e-mail prova o endereço). Não é a {@link
+     * #updatePasswordHash}, que só vale para conta {@code ACTIVE}.
+     *
+     * @return {@code true} se a conta cumpria as duas condições e foi ativada
+     */
+    boolean activateInvited(String id, String email, String passwordHash, Instant verifiedAt);
 
     /**
      * Grava o {@code emailVerifiedAt}, só se o e-mail da conta ainda é {@code email} e se ela ainda

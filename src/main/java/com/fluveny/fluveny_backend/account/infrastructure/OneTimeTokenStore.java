@@ -16,6 +16,12 @@ public interface OneTimeTokenStore {
      */
     Optional<OneTimeToken> consume(String tokenHash, TokenPurpose purpose, Instant now);
 
+    /**
+     * Se a conta tem algum token do propósito ainda no prazo ({@code expiresAt > now}), sem gastar
+     * nenhum (a reemissão do link do primeiro Administrador, história 4.1).
+     */
+    boolean existsValid(String userId, TokenPurpose purpose, Instant now);
+
     /** Apaga os tokens da conta com o propósito (o reenvio invalida o link anterior). */
     void deleteByUser(String userId, TokenPurpose purpose);
 
