@@ -431,8 +431,8 @@ class ContentPublicationIT {
 
     /**
      * História 3.1: V/F e Guess Who dependem de {@code choice:<variant>} em {@code /api/v1/meta},
-     * sem {@code sinceAppVersion} até a tag do App, então a publicação os recusa com o App mínimo;
-     * Q&A depende só de {@code choice}.
+     * sem {@code sinceAppVersion} na fonte de teste (o caminho nulo do portão; em produção têm a
+     * tag v0.2.0), então a publicação os recusa com o App mínimo; Q&A depende só de {@code choice}.
      */
     @Test
     void trueFalseAndGuessWhoWithoutAppVersionAre422AndQaIsPublished() throws Exception {
@@ -460,11 +460,11 @@ class ContentPublicationIT {
     }
 
     /**
-     * História 3.2: o Avatar fica no source real do {@code learning} sem {@code sinceAppVersion}
-     * até a tag do App, então a publicação o recusa com o App mínimo.
+     * História 3.2: o Avatar fica no source real do {@code learning} com a tag v0.3.0 do App, acima
+     * do mínimo 0.0.0 do teste, então a publicação o recusa com o App mínimo.
      */
     @Test
-    void anAvatarWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void anAvatarAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
         try (var in =
@@ -486,17 +486,17 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "O Tipo avatar ainda não tem sinceAppVersion: nenhuma"
-                                                + " versão do App o renderiza."));
+                                        "O Tipo avatar só é renderizado a partir do App"
+                                                + " 0.3.0, acima do mínimo 0.0.0."));
         assertThat(versions()).isZero();
     }
 
     /**
-     * História 3.3: a Leitura fica no source real do {@code learning} sem {@code sinceAppVersion}
-     * até a tag do App, então a publicação a recusa com o App mínimo.
+     * História 3.3: a Leitura fica no source real do {@code learning} com a tag v0.3.0 do App,
+     * acima do mínimo 0.0.0 do teste, então a publicação a recusa com o App mínimo.
      */
     @Test
-    void aReadingWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aReadingAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
         try (var in =
@@ -518,17 +518,17 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "O Tipo reading ainda não tem sinceAppVersion: nenhuma"
-                                                + " versão do App o renderiza."));
+                                        "O Tipo reading só é renderizado a partir do App"
+                                                + " 0.3.0, acima do mínimo 0.0.0."));
         assertThat(versions()).isZero();
     }
 
     /**
-     * História 3.4: o Swipe fica no source real do {@code learning} sem {@code sinceAppVersion} até
-     * a tag do App, então a publicação o recusa com o App mínimo.
+     * História 3.4: o Swipe fica no source real do {@code learning} com a tag v0.3.0 do App, acima
+     * do mínimo 0.0.0 do teste, então a publicação o recusa com o App mínimo.
      */
     @Test
-    void aSwipeWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aSwipeAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
         try (var in =
@@ -550,17 +550,17 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "O Tipo swipe ainda não tem sinceAppVersion: nenhuma"
-                                                + " versão do App o renderiza."));
+                                        "O Tipo swipe só é renderizado a partir do App"
+                                                + " 0.3.0, acima do mínimo 0.0.0."));
         assertThat(versions()).isZero();
     }
 
     /**
-     * História 3.5: o Build a Sentence fica no source real do {@code learning} sem {@code
-     * sinceAppVersion} até a tag do App, então a publicação o recusa com o App mínimo.
+     * História 3.5: o Build a Sentence fica no source real do {@code learning} com a tag v0.3.0 do
+     * App, acima do mínimo 0.0.0 do teste, então a publicação o recusa com o App mínimo.
      */
     @Test
-    void aBuildWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aBuildAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         ArrayNode activities = (ArrayNode) bundle.get("stages").get(1).get("activities");
         activities.add(buildFixture());
@@ -600,11 +600,12 @@ class ContentPublicationIT {
 
     /**
      * História 3.6: a Fala com {@code personalized}, {@code listener} ou {@code expressions}
-     * depende de {@code speech:personalized} em {@code /api/v1/meta}, sem {@code sinceAppVersion}
-     * até a tag do App, então a publicação a recusa com um erro por campo; a Fala sem eles publica.
+     * depende de {@code speech:personalized} em {@code /api/v1/meta}, com a tag v0.3.0 do App,
+     * acima do mínimo 0.0.0 do teste, então a publicação a recusa com um erro por campo; a Fala sem
+     * eles publica.
      */
     @Test
-    void aPersonalizedSpeechWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aPersonalizedSpeechAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         ObjectNode speech = (ObjectNode) bundle.at("/stages/0/activities/4");
         assertThat(speech.get("type").asString()).isEqualTo("speech");
@@ -622,9 +623,9 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "A variante personalized da Fala ainda não tem"
-                                                + " sinceAppVersion: nenhuma versão do App a"
-                                                + " renderiza."));
+                                        "A variante personalized da Fala só é renderizada"
+                                                + " a partir do App 0.3.0, acima do mínimo"
+                                                + " 0.0.0."));
         assertThat(versions()).isZero();
         publish(UNIT, validBundle()).andExpect(status().isCreated());
     }
@@ -632,14 +633,14 @@ class ContentPublicationIT {
     /**
      * História 3.7: a Lacuna com {@code profile: true} ou item com {@code personalized}, e a
      * Resposta Livre com item do Extra Help com {@code personalized}, dependem de {@code
-     * gaps:profile} em {@code /api/v1/meta}, sem {@code sinceAppVersion} até a tag do App, então a
-     * publicação as recusa com um erro por campo; sem eles, publica.
+     * gaps:profile} em {@code /api/v1/meta}, com a tag v0.3.0 do App, acima do mínimo 0.0.0 do
+     * teste, então a publicação as recusa com um erro por campo; sem eles, publica.
      */
     @Test
-    void aProfileGapsWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aProfileGapsAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         ObjectNode bundle = validBundle();
         // O gosto do Extra Help aponta para um Swipe da Unidade (3.8); o Swipe, sem
-        // sinceAppVersion, também é recusado, no fim.
+        // tag v0.3.0 acima do mínimo, também é recusado, no fim.
         SwipeFixtures.addSwipe(bundle);
         ObjectNode gaps = (ObjectNode) bundle.at("/stages/0/activities/6");
         assertThat(gaps.get("type").asString()).isEqualTo("gaps");
@@ -670,22 +671,20 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "O campo profile das Lacunas ainda não tem"
-                                                + " sinceAppVersion (gaps:profile): nenhuma versão"
-                                                + " do App o renderiza."))
+                                        "O campo profile das Lacunas só é renderizado a"
+                                                + " partir do App 0.3.0, acima do mínimo 0.0.0."))
                 .andExpect(
                         jsonPath("$.errors[1].message")
                                 .value(
-                                        "O campo personalized dos itens das Lacunas ainda não"
-                                                + " tem sinceAppVersion (gaps:profile): nenhuma"
-                                                + " versão do App o renderiza."))
+                                        "O campo personalized dos itens das Lacunas só é"
+                                                + " renderizado a partir do App 0.3.0, acima do"
+                                                + " mínimo 0.0.0."))
                 .andExpect(
                         jsonPath("$.errors[2].message")
                                 .value(
                                         "O campo personalized dos itens do Extra Help da"
-                                                + " Resposta Livre ainda não tem sinceAppVersion"
-                                                + " (gaps:profile): nenhuma versão do App o"
-                                                + " renderiza."));
+                                                + " Resposta Livre só é renderizado a partir do"
+                                                + " App 0.3.0, acima do mínimo 0.0.0."));
         assertThat(versions()).isZero();
         ObjectNode withoutProfile = validBundle();
         ((ObjectNode) withoutProfile.at("/stages/0/activities/6")).put("profile", false);
@@ -694,12 +693,12 @@ class ContentPublicationIT {
 
     /**
      * História 3.8: a Escolha com item {@code personalized} (corrigida pelo gosto) depende de
-     * {@code choice:personalized} em {@code /api/v1/meta}, sem {@code sinceAppVersion} até a tag do
-     * App, então a publicação a recusa com um erro por item; o {@code scene} do Diálogo não tem
-     * portão e publica.
+     * {@code choice:personalized} em {@code /api/v1/meta}, com a tag v0.3.0 do App, acima do mínimo
+     * 0.0.0 do teste, então a publicação a recusa com um erro por item; o {@code scene} do Diálogo
+     * não tem portão e publica.
      */
     @Test
-    void aPersonalizedChoiceWithoutAppVersionIs422AndASceneIsNot() throws Exception {
+    void aPersonalizedChoiceAboveTheMinAppVersionIs422AndASceneIsNot() throws Exception {
         ObjectNode bundle = validBundle();
         SwipeFixtures.addSwipe(bundle);
         ObjectNode choice = (ObjectNode) bundle.at("/stages/0/activities/0");
@@ -712,7 +711,7 @@ class ContentPublicationIT {
         publish(UNIT, bundle)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
-                // O Swipe dos gostos também não tem sinceAppVersion.
+                // O Swipe dos gostos também tem a tag v0.3.0, acima do mínimo.
                 .andExpect(jsonPath("$.errors.length()").value(2))
                 .andExpect(jsonPath("$.errors[1].pointer").value("/activities/10/type"))
                 .andExpect(
@@ -721,9 +720,9 @@ class ContentPublicationIT {
                 .andExpect(
                         jsonPath("$.errors[0].message")
                                 .value(
-                                        "A variante personalized da Escolha ainda não tem"
-                                                + " sinceAppVersion: nenhuma versão do App a"
-                                                + " renderiza."));
+                                        "A variante personalized da Escolha só é"
+                                                + " renderizada a partir do App 0.3.0, acima do"
+                                                + " mínimo 0.0.0."));
         assertThat(versions()).isZero();
         ObjectNode withScene = validBundle();
         ObjectNode dialogue = (ObjectNode) withScene.at("/stages/0/activities/1");
@@ -733,12 +732,12 @@ class ContentPublicationIT {
     }
 
     /**
-     * História 3.11: o Diagrama de Venn fica no source real do {@code learning} sem {@code
-     * sinceAppVersion} até a tag do App, então a publicação o recusa com o App mínimo (o Swipe dos
-     * gostos aqui tem a tag de teste, para o erro ser só o do Venn).
+     * História 3.11: o Diagrama de Venn fica no source real do {@code learning} com a tag v0.3.0 do
+     * App, acima do mínimo 0.0.0 do teste, então a publicação o recusa com o App mínimo (o Swipe
+     * dos gostos aqui tem a tag de teste, para o erro ser só o do Venn).
      */
     @Test
-    void aVennWithoutAppVersionIs422AndNothingIsStored() throws Exception {
+    void aVennAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
         Types.SWIPE_SINCE.set("0.0.0");
         ObjectNode bundle = validBundle();
         SwipeFixtures.addSwipe(bundle);
@@ -1116,13 +1115,19 @@ class ContentPublicationIT {
         /** O do Grammar Time (história 1.19). */
         static final AtomicReference<String> GRAMMAR_SINCE = new AtomicReference<>("0.0.0");
 
-        /** O do Build a Sentence (história 3.5); nulo vale o source real (sem tag). */
+        /**
+         * O do Build a Sentence (história 3.5); nulo vale o source real (tag v0.3.0, acima do
+         * mínimo).
+         */
         static final AtomicReference<String> BUILD_SINCE = new AtomicReference<>(null);
 
-        /** O do Swipe (história 3.4); nulo vale o source real (sem tag). */
+        /** O do Swipe (história 3.4); nulo vale o source real (tag v0.3.0, acima do mínimo). */
         static final AtomicReference<String> SWIPE_SINCE = new AtomicReference<>(null);
 
-        /** O do Diagrama de Venn (história 3.11); nulo vale o source real (sem tag). */
+        /**
+         * O do Diagrama de Venn (história 3.11); nulo vale o source real (tag v0.3.0, acima do
+         * mínimo).
+         */
         static final AtomicReference<String> VENN_SINCE = new AtomicReference<>(null);
 
         @Bean

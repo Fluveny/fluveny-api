@@ -20,8 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * 2º critério de aceite da 1.7: com uma Unidade em {@code content/units/}, a API no perfil {@code
  * local} a publica sozinha, e {@code GET /api/v1/units} a lista sem nenhuma ação manual. Os Tipos
- * têm {@code sinceAppVersion} 0.1.0 no {@code learning}, acima do mínimo 0.0.0, e passam mesmo
- * assim: o perfil local pula só a compatibilidade de Tipo. O reset apaga o banco e publica de novo.
+ * têm {@code sinceAppVersion} de 0.1.0 a 0.3.0 no {@code learning}, acima do mínimo 0.0.0, e passam
+ * mesmo assim: o perfil local pula só a compatibilidade de Tipo. O reset apaga o banco e publica de
+ * novo.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
