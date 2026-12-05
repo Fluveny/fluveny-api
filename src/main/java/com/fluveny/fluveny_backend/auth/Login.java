@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.auth;
 
 import com.fluveny.fluveny_backend.account.Credentials;
 import com.fluveny.fluveny_backend.account.RegisterStudent;
+import com.fluveny.fluveny_backend.account.StaffProfile;
 import com.fluveny.fluveny_backend.account.StudentProfile;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import com.fluveny.fluveny_backend.platform.web.RateLimitedException;
@@ -18,6 +19,10 @@ import org.springframework.stereotype.Service;
  * origem e depois um da conta, sempre nessa ordem (stripes separados, então não há ciclo): uma
  * rajada em paralelo da mesma origem ou conta não passa toda pela conferência antes da primeira
  * falha gravada. O lock vale por instância; no Render há uma só.
+ *
+ * <p>Há duas portas com as mesmas regras e o mesmo atraso (história 4.2): a do Aluno ({@link
+ * #login}) e a da equipe ({@link #loginStaff}). Conta do outro público recebe o {@code 401}
+ * genérico e conta como falha, como a senha errada, para o atraso não revelar que a senha conferiu.
  */
 @Service
 public class Login {
@@ -60,6 +65,25 @@ public class Login {
      *     ambos, sem sessão
      */
     public LoggedIn login(String email, String password, String ip) {
+        Verified verified = verify(email, password, ip, Credentials.Audience.STUDENT);
+        return new LoggedIn(verified.verification().profile(), verified.session());
+    }
+
+    /**
+     * Entra no Painel (história 4.2): as mesmas regras de {@link #login}, só para {@code ADMIN} e
+     * {@code CONTENT_CREATOR}, com a sessão de 12 horas.
+     *
+     * @throws RateLimitedException {@code 429 LOGIN_THROTTLED}
+     * @throws ApiException {@code 401 INVALID_CREDENTIALS} (inclusive conta de Aluno) ou {@code 403
+     *     ACCOUNT_DEACTIVATED}
+     */
+    public StaffLoggedIn loginStaff(String email, String password, String ip) {
+        Verified verified = verify(email, password, ip, Credentials.Audience.STAFF);
+        return new StaffLoggedIn(verified.verification().staff(), verified.session());
+    }
+
+    private Verified verify(
+            String email, String password, String ip, Credentials.Audience audience) {
         String normalized = RegisterStudent.normalizeEmail(email);
         ReentrantLock origin = stripe(this.originLocks, LoginThrottle.origin(ip));
         ReentrantLock account = stripe(this.accountLocks, normalized);
@@ -67,7 +91,7 @@ public class Login {
         try {
             account.lock();
             try {
-                return loginLocked(normalized, password, ip);
+                return loginLocked(normalized, password, ip, audience);
             } finally {
                 account.unlock();
             }
@@ -76,7 +100,8 @@ public class Login {
         }
     }
 
-    private LoggedIn loginLocked(String normalized, String password, String ip) {
+    private Verified loginLocked(
+            String normalized, String password, String ip, Credentials.Audience audience) {
         long retryAfter = this.throttle.retryAfterSeconds(normalized, ip);
         if (retryAfter > 0) {
             throw new RateLimitedException(
@@ -84,7 +109,8 @@ public class Login {
                     "Muitas tentativas de entrar. Aguarde alguns segundos e tente de novo.",
                     retryAfter);
         }
-        Credentials.Verification verification = this.credentials.verify(normalized, password);
+        Credentials.Verification verification =
+                this.credentials.verify(normalized, password, audience);
         switch (verification.outcome()) {
             case INVALID -> {
                 this.throttle.recordFailure(normalized, ip);
@@ -104,7 +130,7 @@ public class Login {
         this.throttle.recordSuccess(normalized, ip);
         Sessions.NewSession session =
                 this.sessions.create(verification.userId(), verification.role());
-        return new LoggedIn(verification.profile(), session);
+        return new Verified(verification, session);
     }
 
     private static ReentrantLock[] locks() {
@@ -117,6 +143,18 @@ public class Login {
 
     private static ReentrantLock stripe(ReentrantLock[] locks, String key) {
         return locks[Math.floorMod(key.hashCode(), STRIPES)];
+    }
+
+    private record Verified(Credentials.Verification verification, Sessions.NewSession session) {}
+
+    /** O perfil da equipe e a sessão nova (história 4.2). */
+    public record StaffLoggedIn(StaffProfile staff, Sessions.NewSession session) {
+
+        /** Sem o token nem o e-mail. */
+        @Override
+        public String toString() {
+            return "StaffLoggedIn[***]";
+        }
     }
 
     /** O perfil e a sessão nova. */

@@ -223,6 +223,30 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseStaffLoginResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffLoginResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStaffProfile" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffProfile"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseStageStudentView" : {
         "properties" : {
           "data" : {
@@ -2396,6 +2420,35 @@
         "required" : [ "target" ],
         "type" : "object"
       },
+      "StaffLoginResponse" : {
+        "properties" : {
+          "sessionToken" : {
+            "description" : "Só no Android (X-Fluveny-Client: android). No web, o token vai só no cookie fluveny_session.",
+            "type" : "string"
+          },
+          "staff" : {
+            "$ref" : "#/components/schemas/StaffProfile"
+          }
+        },
+        "required" : [ "staff" ],
+        "type" : "object"
+      },
+      "StaffProfile" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "role" ],
+        "type" : "object"
+      },
       "StageContent" : {
         "properties" : {
           "activities" : {
@@ -3623,7 +3676,7 @@
     },
     "/api/v1/auth/login" : {
       "post" : {
-        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
+        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo /auth/staff/login. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
         "operationId" : "login",
         "parameters" : [ {
           "in" : "header",
@@ -3784,6 +3837,44 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/auth/staff/login" : {
+      "post" : {
+        "description" : "Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As regras são as do login do Aluno: exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem renovação. A sessão que a requisição já trazia é encerrada.",
+        "operationId" : "staffLogin",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Fluveny-Client",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "web", "android" ],
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "operationId" : "getMeta",
@@ -3800,6 +3891,25 @@
           }
         },
         "tags" : [ "meta" ]
+      }
+    },
+    "/api/v1/staff/me" : {
+      "get" : {
+        "description" : "O perfil da conta da equipe da sessão (CONTENT_CREATOR ou ADMIN): nome, e-mail e papel. Sem sessão ou com a sessão vencida (12 horas), 401; com a sessão de um Aluno, 403.",
+        "operationId" : "getMyStaffProfile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff" ]
       }
     },
     "/api/v1/students/me" : {

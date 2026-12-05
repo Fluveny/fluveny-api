@@ -26,8 +26,9 @@ import org.springframework.stereotype.Service;
  * recuperação, e a redefinição encerra as sessões depois.
  *
  * <p>Só conta {@code ACTIVE} com o e-mail confirmado recebe o link ({@code [ASSUMPTION]} da FR-2).
- * O token, o link, a senha e o e-mail nunca vão para o log, o Sentry nem a resposta: saem só no
- * texto do e-mail.
+ * O Aluno recebe o link de {@code /redefinir-senha}; a equipe, o de {@code
+ * /definir-senha?…&tipo=redefinicao} (história 4.2), com o mesmo texto. O token, o link, a senha e
+ * o e-mail nunca vão para o log, o Sentry nem a resposta: saem só no texto do e-mail.
  */
 @Service
 public class PasswordReset {
@@ -38,6 +39,14 @@ public class PasswordReset {
     static final String SUBJECT = "Reset your Fluveny password";
 
     static final String PATH = "/redefinir-senha?token=";
+
+    /**
+     * O link da equipe (história 4.2): a página "Definir senha" do Painel, em modo de redefinição.
+     * O token é o mesmo {@code PASSWORD_RESET}.
+     */
+    static final String STAFF_PATH = "/definir-senha?token=";
+
+    static final String STAFF_SUFFIX = "&tipo=redefinicao";
 
     static final String LINK_INVALID = "PASSWORD_RESET_LINK_INVALID";
 
@@ -102,7 +111,8 @@ public class PasswordReset {
                         user.email(),
                         now,
                         now.plus(VALIDITY)));
-        this.mail.enqueue(user.email(), SUBJECT, text(user.name(), token), MailPriority.HIGH);
+        this.mail.enqueue(
+                user.email(), SUBJECT, text(user.name(), link(user, token)), MailPriority.HIGH);
     }
 
     /**
@@ -142,14 +152,19 @@ public class PasswordReset {
                 "Este link de redefinição não vale mais. Peça outro.");
     }
 
-    private String text(String name, String token) {
+    private String link(User user, String token) {
+        if (StaffRole.of(user.role()).isPresent()) {
+            return this.appUrl + STAFF_PATH + token + STAFF_SUFFIX;
+        }
+        return this.appUrl + PATH + token;
+    }
+
+    private String text(String name, String link) {
         String greeting = EmailConfirmation.isPlainName(name) ? "Hi, " + name.strip() + "!" : "Hi!";
         return greeting
                 + "\n\n"
                 + "To reset your Fluveny password, open the link below:\n\n"
-                + this.appUrl
-                + PATH
-                + token
+                + link
                 + "\n\n"
                 + "The link works for 1 hour and only once.\n\n"
                 + "If you didn't ask for this, you can ignore this email. Your password stays the same.\n\n"
