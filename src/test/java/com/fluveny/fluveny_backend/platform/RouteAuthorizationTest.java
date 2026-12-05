@@ -7,11 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.NewStudent;
 import com.fluveny.fluveny_backend.account.RegisterStudent;
 import com.fluveny.fluveny_backend.account.RegisteredStudent;
+import com.fluveny.fluveny_backend.account.infrastructure.User;
+import com.fluveny.fluveny_backend.account.infrastructure.UserStore;
 import com.fluveny.fluveny_backend.auth.Sessions;
+import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,6 +37,8 @@ class RouteAuthorizationTest {
     @Autowired private RegisterStudent register;
 
     @Autowired private Sessions sessions;
+
+    @Autowired private UserStore users;
 
     @Test
     void metaIsPublic() throws Exception {
@@ -215,6 +222,115 @@ class RouteAuthorizationTest {
                 this.mvc.perform(get("/test/undeclared").header("Authorization", bearer)),
                 403,
                 "ACCESS_DENIED");
+    }
+
+    private String staff(Role role, AccountStatus status) {
+        Instant now = Instant.now();
+        return this.users
+                .insert(
+                        new User(
+                                null,
+                                UUID.randomUUID() + "@example.com",
+                                "hash",
+                                null,
+                                role,
+                                status,
+                                null,
+                                "Equipe",
+                                null,
+                                null,
+                                null,
+                                null,
+                                now,
+                                now,
+                                null,
+                                null))
+                .orElseThrow();
+    }
+
+    /** A sessão de verdade da equipe (história 4.2): a hierarquia vale com o papel da conta. */
+    @Test
+    void aRealAdminSessionReachesAdminAndCreatorRoutesButNotTheStudents() throws Exception {
+        String token =
+                this.sessions.create(staff(Role.ADMIN, AccountStatus.ACTIVE), Role.ADMIN).token();
+        for (String path : new String[] {"/test/roles/admin", "/test/roles/creator"}) {
+            this.mvc
+                    .perform(get(path).cookie(new Cookie("fluveny_session", token)))
+                    .andExpect(status().isOk());
+        }
+        this.mvc
+                .perform(get("/api/v1/staff/me").cookie(new Cookie("fluveny_session", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("ADMIN"))
+                .andExpect(jsonPath("$.data.name").value("Equipe"));
+        for (String path :
+                new String[] {"/test/roles/student", "/test/roles/deploy", "/api/v1/students/me"}) {
+            expectProblem(
+                    this.mvc.perform(get(path).cookie(new Cookie("fluveny_session", token))),
+                    403,
+                    "ACCESS_DENIED");
+        }
+    }
+
+    @Test
+    void aRealCreatorSessionReachesCreatorRoutesOnly() throws Exception {
+        String bearer =
+                "Bearer "
+                        + this.sessions
+                                .create(
+                                        staff(Role.CONTENT_CREATOR, AccountStatus.ACTIVE),
+                                        Role.CONTENT_CREATOR)
+                                .token();
+        this.mvc
+                .perform(get("/test/roles/creator").header("Authorization", bearer))
+                .andExpect(status().isOk());
+        this.mvc
+                .perform(get("/api/v1/staff/me").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("CONTENT_CREATOR"));
+        for (String path :
+                new String[] {"/test/roles/admin", "/test/roles/student", "/api/v1/students/me"}) {
+            expectProblem(
+                    this.mvc.perform(get(path).header("Authorization", bearer)),
+                    403,
+                    "ACCESS_DENIED");
+        }
+    }
+
+    /** Conta da equipe desativada ou convidada: a sessão não autentica (401). */
+    @ParameterizedTest
+    @ValueSource(strings = {"DEACTIVATED", "INVITED"})
+    void aStaffSessionOfAnInactiveAccountIsUnauthenticated(String status) throws Exception {
+        String token =
+                this.sessions
+                        .create(staff(Role.ADMIN, AccountStatus.valueOf(status)), Role.ADMIN)
+                        .token();
+        for (String path : new String[] {"/test/roles/admin", "/api/v1/staff/me"}) {
+            expectProblem(
+                    this.mvc.perform(get(path).header("Authorization", "Bearer " + token)),
+                    401,
+                    "UNAUTHENTICATED");
+        }
+    }
+
+    @Test
+    void aStudentSessionIsForbiddenOnTheStaffProfile() throws Exception {
+        RegisteredStudent student =
+                this.register.register(
+                        new NewStudent(
+                                UUID.randomUUID() + "@example.com",
+                                "senha123",
+                                LocalDate.of(1995, 5, 20),
+                                null,
+                                "0.1",
+                                "0.2"));
+        String token = this.sessions.create(student.userId(), student.role()).token();
+        expectProblem(
+                this.mvc.perform(
+                        get("/api/v1/staff/me").header("Authorization", "Bearer " + token)),
+                403,
+                "ACCESS_DENIED");
+        expectProblem(this.mvc.perform(get("/api/v1/staff/me")), 401, "UNAUTHENTICATED");
     }
 
     @Test
