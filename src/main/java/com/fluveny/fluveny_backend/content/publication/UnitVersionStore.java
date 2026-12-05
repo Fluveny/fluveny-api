@@ -17,4 +17,11 @@ public interface UnitVersionStore {
     Optional<UnitVersion> findById(String id);
 
     List<UnitVersion> findAllById(Collection<String> ids);
+
+    /**
+     * Os metadados de todas as versões gravadas, sem o JSON canônico, por {@code unitKey} e, em
+     * cada Unidade, da mais recente para a mais antiga (o índice {@code unitKey_createdAt}; a
+     * prévia, história 4.4). Empate no {@code createdAt} sai pelo id.
+     */
+    List<UnitVersionMeta> findAllMeta();
 }

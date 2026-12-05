@@ -1,0 +1,121 @@
+# Candidata de PR (AD-4, história 4.4): em PR deste repositório que mexe em
+# content/, envia cada Unidade alterada à homologação com publish=false e escreve
+# no resumo do job o versionId de cada uma: o hash que Letras confere na prévia do
+# Painel antes de aprovar o PR. O ponteiro published não se move; só a API calcula
+# o hash.
+#
+# O checkout é o padrão do pull_request: o merge ref do PR no main (github.sha).
+# O pacote enviado é o desse merge, então o hash vale enquanto o main não mudar;
+# com o main novo, o próximo push no PR (ou rodar o job de novo) gera outro.
+#
+# Segurança: o pull_request roda o workflow do head, isto é, quem abre o PR pode
+# editar ESTE arquivo. O que o PR não muda é o script: ele vem do commit base
+# (git show "$BASE:scripts/content-bundle.mjs"), e o --publish false é escrito
+# aqui. Por isso o Environment homolog deve exigir um revisor (README, "Prévia
+# da equipe"): o token de deploy só sai depois da aprovação de alguém.
+#
+# PR de fork não roda: o token de deploy e o segredo de proxy da homologação
+# (GitHub Environment homolog) não vão para código de fora. Mudança em
+# content/media.json ou em content/schema/ envia todas as Unidades, porque muda o
+# pacote (ou a validação) de qualquer uma. Uma Unidade que falha não para as
+# outras: a linha dela sai "falhou" e o job falha no fim.
+name: Candidata de PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'content/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    name: Enviar candidata à homologação
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: homolog
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Unidades alteradas
+        id: units
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE...$HEAD" -- content/)"
+          if printf '%s\n' "$changed" | grep -Eq '^content/(media\.json|schema/)'; then
+            keys="$(find content/units -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)"
+          else
+            keys="$(printf '%s\n' "$changed" | sed -nE 's#^content/units/([^/]+)/.*#\1#p' | sort -u)"
+          fi
+          valid=""
+          for key in $keys; do
+            # Unidade apagada no PR não tem o que enviar; chave fora do kebab-case, o script recusaria.
+            if [ ! -f "content/units/$key/unit.json" ]; then
+              echo "::notice::$key não tem unit.json neste PR; fica de fora."
+              continue
+            fi
+            if ! printf '%s' "$key" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+              echo "::error::Pasta content/units/$key fora do formato kebab-case."
+              exit 1
+            fi
+            valid="$valid $key"
+          done
+          echo "keys=${valid# }" >> "$GITHUB_OUTPUT"
+
+      - name: Enviar com publish=false
+        if: steps.units.outputs.keys != ''
+        env:
+          KEYS: ${{ steps.units.outputs.keys }}
+          FLUVENY_DEPLOY_TOKEN: ${{ secrets.FLUVENY_DEPLOY_TOKEN }}
+          FLUVENY_PROXY_SECRET: ${{ secrets.FLUVENY_PROXY_SECRET }}
+          API_URL: ${{ vars.FLUVENY_API_URL }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: |
+          # O script do commit base, não o do PR (ele só usa módulos do node, sem import local).
+          script="$RUNNER_TEMP/content-bundle.mjs"
+          git show "$BASE:scripts/content-bundle.mjs" > "$script"
+          {
+            echo "## Candidatas em homologação"
+            echo
+            echo "Merge \`${MERGE}\` (de \`${HEAD}\` em \`${BASE}\`). O hash vale enquanto o main não mudar."
+            echo "Confira-o na Prévia do Painel de homologação antes de aprovar."
+            echo
+            echo "| Unidade | versionId |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for key in $KEYS; do
+            out="$(mktemp)"
+            # O script grava version-id no arquivo do GITHUB_OUTPUT: um arquivo por Unidade.
+            if GITHUB_OUTPUT="$out" node "$script" publish "$key" --api "$API_URL" --publish false; then
+              version="$(sed -n 's/^version-id=//p' "$out")"
+              echo "| \`$key\` | \`$version\` |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::A Unidade $key falhou."
+              echo "| \`$key\` | falhou |" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            rm -f "$out"
+          done
+          exit "$failed"
+
+      - name: Nada a enviar
+        if: steps.units.outputs.keys == ''
+        run: echo "Nenhuma Unidade alterada neste PR." >> "$GITHUB_STEP_SUMMARY"

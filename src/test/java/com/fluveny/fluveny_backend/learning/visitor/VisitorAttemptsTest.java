@@ -1797,6 +1797,12 @@ class VisitorAttemptsTest {
                             .filter(java.util.Objects::nonNull)
                             .toList();
                 }
+
+                @Override
+                public List<com.fluveny.fluveny_backend.content.publication.UnitVersionMeta>
+                        findAllMeta() {
+                    throw new UnsupportedOperationException("Só a prévia (4.4) lista as versões.");
+                }
             };
         }
 
