@@ -80,30 +80,30 @@ class MetaConfiguredTest {
                 .andExpect(jsonPath("$.data.activityTypes[12].sinceAppVersion").value("0.2.0"))
                 .andExpect(jsonPath("$.data.activityTypes[13].type").value("choice:guesswho"))
                 .andExpect(jsonPath("$.data.activityTypes[13].sinceAppVersion").value("0.2.0"))
-                // História 3.2: o Avatar, sem a tag do App que o renderiza.
+                // História 3.2: o Avatar, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[14].type").value("avatar"))
-                .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").doesNotExist())
-                // História 3.3: a Leitura, sem a tag do App que a renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[14].sinceAppVersion").value("0.3.0"))
+                // História 3.3: a Leitura, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[15].type").value("reading"))
-                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").doesNotExist())
-                // História 3.4: o Swipe, sem a tag do App que o renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[15].sinceAppVersion").value("0.3.0"))
+                // História 3.4: o Swipe, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[16].type").value("swipe"))
-                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").doesNotExist())
-                // História 3.5: o Build a Sentence, sem a tag do App que o renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[16].sinceAppVersion").value("0.3.0"))
+                // História 3.5: o Build a Sentence, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[17].type").value("build"))
-                .andExpect(jsonPath("$.data.activityTypes[17].sinceAppVersion").doesNotExist())
-                // História 3.6: a Fala com escolhas, sem a tag do App que a renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[17].sinceAppVersion").value("0.3.0"))
+                // História 3.6: a Fala com escolhas, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[18].type").value("speech:personalized"))
-                .andExpect(jsonPath("$.data.activityTypes[18].sinceAppVersion").doesNotExist())
-                // História 3.7: a ficha do perfil das Lacunas, sem a tag do App que a renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[18].sinceAppVersion").value("0.3.0"))
+                // História 3.7: a ficha do perfil das Lacunas, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[19].type").value("gaps:profile"))
-                .andExpect(jsonPath("$.data.activityTypes[19].sinceAppVersion").doesNotExist())
-                // História 3.8: a Escolha pelo gosto do Swipe, sem a tag do App.
+                .andExpect(jsonPath("$.data.activityTypes[19].sinceAppVersion").value("0.3.0"))
+                // História 3.8: a Escolha pelo gosto do Swipe, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[20].type").value("choice:personalized"))
-                .andExpect(jsonPath("$.data.activityTypes[20].sinceAppVersion").doesNotExist())
-                // História 3.11: o Diagrama de Venn, sem a tag do App que o renderiza.
+                .andExpect(jsonPath("$.data.activityTypes[20].sinceAppVersion").value("0.3.0"))
+                // História 3.11: o Diagrama de Venn, com a tag v0.3.0 do App.
                 .andExpect(jsonPath("$.data.activityTypes[21].type").value("venn"))
-                .andExpect(jsonPath("$.data.activityTypes[21].sinceAppVersion").doesNotExist());
+                .andExpect(jsonPath("$.data.activityTypes[21].sinceAppVersion").value("0.3.0"));
     }
 
     @TestConfiguration(proxyBeanMethods = false)
