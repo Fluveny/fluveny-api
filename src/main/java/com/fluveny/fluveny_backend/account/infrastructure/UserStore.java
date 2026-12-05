@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.account.infrastructure;
 
+import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.ProfileChange;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import java.time.Instant;
@@ -25,6 +26,30 @@ public interface UserStore {
 
     /** As contas do papel, em qualquer status (o primeiro Administrador, história 4.1). */
     List<User> findByRole(Role role);
+
+    /** As contas da equipe ({@code ADMIN} e {@code CONTENT_CREATOR}), em qualquer status (4.3). */
+    List<User> findStaff();
+
+    /**
+     * A guarda do último Administrador ativo (história 4.3, FR-32): numa só escrita, marca ({@code
+     * $inc adminGuard}) todas as contas {@code ADMIN} {@code ACTIVE}, inclusive a que vai ser
+     * desativada. Dentro da transação da desativação, duas desativações simultâneas de
+     * Administradores escrevem nos mesmos documentos, na mesma ordem, e o Mongo recusa a segunda
+     * com conflito de escrita; refeita, ela já vê a primeira. Não é uma checagem prévia: a contagem
+     * é a da própria escrita.
+     *
+     * @return quantas contas foram marcadas: os Administradores ativos, com o alvo
+     */
+    long guardActiveAdmins();
+
+    /**
+     * Muda o status da conta da equipe de {@code from} para {@code to}, numa atualização
+     * condicional (história 4.3): só se ela é {@code ADMIN} ou {@code CONTENT_CREATOR} e ainda está
+     * em {@code from}.
+     *
+     * @return {@code true} se a conta cumpria as condições e mudou
+     */
+    boolean changeStaffStatus(String id, AccountStatus from, AccountStatus to);
 
     /**
      * Ativa a conta convidada (história 4.1): numa só atualização condicional, só se ela ainda está

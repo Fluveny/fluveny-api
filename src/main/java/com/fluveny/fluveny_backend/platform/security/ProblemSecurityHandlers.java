@@ -17,11 +17,18 @@ import org.springframework.stereotype.Component;
  * Escreve os 401 e 403 da segurança no mesmo formato de problema do resto da API (AD-11). Rota sem
  * declaração responde {@code ACCESS_DENIED}: 401 para o anônimo, 403 para o autenticado. Todo 401
  * leva {@code WWW-Authenticate: Bearer realm="fluveny"} (RFC 9110). Um Bearer ou cookie que ninguém
- * reconhece (token de deploy errado, sessão vencida ou de conta inativa) deixa a requisição anônima
- * e responde 401 como a falta de credencial (história 2.1).
+ * reconhece (token de deploy errado, sessão vencida) deixa a requisição anônima e responde 401 como
+ * a falta de credencial (história 2.1). A sessão de uma conta desativada também fica anônima, mas o
+ * 401 sai com {@code ACCOUNT_DEACTIVATED} (história 4.3), para o Painel dizer por quê.
  */
 @Component
 class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    /** O 401 da sessão de conta desativada (história 4.3); o mesmo código do 403 do login. */
+    static final String ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED";
+
+    static final String ACCOUNT_DEACTIVATED_DETAIL =
+            "Sua conta foi desativada. Fale com a coordenação.";
 
     private final Problems problems;
 
@@ -35,9 +42,20 @@ class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessDeniedH
             HttpServletResponse response,
             AuthenticationException authException)
             throws IOException {
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, Problems.BEARER_CHALLENGE);
+        if (!isUndeclared(request)
+                && request.getAttribute(SessionAuthenticationFilter.ACCOUNT_DEACTIVATED) != null) {
+            this.problems.write(
+                    request,
+                    response,
+                    Problems.of(
+                            HttpStatus.UNAUTHORIZED,
+                            ACCOUNT_DEACTIVATED,
+                            ACCOUNT_DEACTIVATED_DETAIL));
+            return;
+        }
         ErrorCode code =
                 isUndeclared(request) ? ErrorCode.ACCESS_DENIED : ErrorCode.UNAUTHENTICATED;
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, Problems.BEARER_CHALLENGE);
         this.problems.write(request, response, Problems.of(HttpStatus.UNAUTHORIZED, code));
     }
 

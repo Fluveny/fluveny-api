@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -303,7 +304,7 @@ class LoginIT {
                         null,
                         Role.ADMIN,
                         AccountStatus.ACTIVE,
-                        null,
+                        UUID.randomUUID(),
                         "Admin",
                         null,
                         null,
