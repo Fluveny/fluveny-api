@@ -12,9 +12,11 @@ import org.springframework.stereotype.Component;
 /**
  * Coleção e índices de {@code account}, criados na partida e de forma idempotente (AD-3): em {@code
  * users}, o único do {@code email} (decide o e-mail repetido, inclusive em cadastros simultâneos) e
- * o único do {@code metricsId} (história 2.1); em {@code one_time_tokens}, o único do {@code
- * tokenHash}, o do {@code userId} (o reenvio apaga os anteriores) e o TTL do {@code expiresAt}
- * (história 2.2). A conferência do vencimento não depende do TTL, que roda a cada minuto.
+ * o único do {@code metricsId} (história 2.1), e o {@code role, status} (a lista da equipe e a
+ * guarda do último Administrador ativo, história 4.3); em {@code one_time_tokens}, o único do
+ * {@code tokenHash}, o do {@code userId} (o reenvio apaga os anteriores) e o TTL do {@code
+ * expiresAt} (história 2.2). A conferência do vencimento não depende do TTL, que roda a cada
+ * minuto.
  *
  * <p>Testes {@code @SpringBootTest} sem Mongo desligam com {@code
  * fluveny.mongo.indexes-on-startup=false}; o carregador local chama {@link #ensure()} de novo,
@@ -26,6 +28,9 @@ public class AccountIndexes {
     static final String EMAIL_INDEX = "email_unique";
 
     static final String METRICS_ID_INDEX = "metricsId_unique";
+
+    /** A lista da equipe e a guarda do último Administrador ativo (história 4.3). */
+    static final String ROLE_STATUS_INDEX = "role_status";
 
     static final String TOKEN_HASH_INDEX = "tokenHash_unique";
 
@@ -56,6 +61,13 @@ public class AccountIndexes {
                                 .on("metricsId", Sort.Direction.ASC)
                                 .unique()
                                 .named(METRICS_ID_INDEX));
+        this.mongo
+                .indexOps(collection)
+                .createIndex(
+                        new Index()
+                                .on("role", Sort.Direction.ASC)
+                                .on("status", Sort.Direction.ASC)
+                                .named(ROLE_STATUS_INDEX));
         ensureTokens();
     }
 

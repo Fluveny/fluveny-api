@@ -153,6 +153,30 @@ public class AccountSetup {
     }
 
     /**
+     * Emite um link novo para a conta {@code INVITED}, apagando os anteriores (a reativação de um
+     * convite, história 4.3). Não confere o prazo dos anteriores: a desativação já os apagou.
+     *
+     * @return {@code false} se a conta não existe ou não está {@code INVITED}: nada é enviado
+     */
+    boolean reissue(String userId) {
+        Optional<User> found = this.users.findById(userId);
+        if (found.isEmpty() || found.get().status() != AccountStatus.INVITED) {
+            return false;
+        }
+        User user = found.get();
+        issue(user.id(), user.email(), user.name());
+        return true;
+    }
+
+    /**
+     * Apaga todos os links de uso único da conta, de qualquer propósito: definição e redefinição de
+     * senha, confirmação e troca de e-mail (a desativação, história 4.3).
+     */
+    void revokeLinks(String userId) {
+        this.tokens.deleteAllFor(userId);
+    }
+
+    /**
      * Consome o token e ativa a conta convidada com a senha: grava o hash, {@code ACTIVE} e o
      * {@code emailVerifiedAt}. O uso apaga os outros links de definição da conta. Não abre sessão.
      *

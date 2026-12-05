@@ -92,6 +92,14 @@ class AccountMongoIT {
             assertThat(index.getBoolean("unique")).isTrue();
             assertThat(index.get("key", Document.class).keySet()).containsExactly(expected[1]);
         }
+        // A lista da equipe e a guarda do último Administrador ativo (história 4.3).
+        Document roleStatus =
+                indexes.stream()
+                        .filter(i -> AccountIndexes.ROLE_STATUS_INDEX.equals(i.getString("name")))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Índice ausente: role_status"));
+        assertThat(roleStatus.get("key", Document.class).keySet())
+                .containsExactly("role", "status");
     }
 
     @Test

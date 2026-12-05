@@ -5,7 +5,6 @@ import com.fluveny.fluveny_backend.platform.web.RateLimiter;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -93,7 +92,7 @@ class SecurityConfig {
                         new SessionAuthenticationFilter(
                                 (sessionAuthenticator != null)
                                         ? sessionAuthenticator
-                                        : token -> Optional.empty(),
+                                        : token -> SessionAuthenticator.Rejected.UNKNOWN,
                                 problems,
                                 clock),
                         DeployTokenFilter.class)

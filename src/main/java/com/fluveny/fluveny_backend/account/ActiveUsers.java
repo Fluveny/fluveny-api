@@ -28,6 +28,19 @@ public class ActiveUsers {
     }
 
     /**
+     * Se a conta do id é da equipe ({@code ADMIN} ou {@code CONTENT_CREATOR}) e está {@code
+     * DEACTIVATED} (desativada pelo Administrador, história 4.3): a sessão dela responde {@code 401
+     * ACCOUNT_DEACTIVATED}. Aluno, outro status ou conta que sumiu: {@code false}.
+     */
+    public boolean isDeactivatedStaff(String userId) {
+        return this.users
+                .findById(userId)
+                .filter(user -> StaffRole.of(user.role()).isPresent())
+                .map(user -> user.status() == AccountStatus.DEACTIVATED)
+                .orElse(false);
+    }
+
+    /**
      * Uma conta ativa.
      *
      * @param metricsId o identificador de {@code events} da conta (história 3.10); nulo na equipe

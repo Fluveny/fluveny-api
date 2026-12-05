@@ -20,6 +20,12 @@ public interface SessionStore {
     /** Apaga todas as sessões da conta (a redefinição de senha, história 2.8). */
     void deleteByUser(String userId);
 
+    /**
+     * Encerra todas as sessões vivas da conta pela desativação (história 4.3): grava o {@code
+     * revokedAt}, e elas nunca mais autenticam; o TTL as apaga no vencimento de sempre.
+     */
+    void revokeByUser(String userId, Instant revokedAt);
+
     /** Apaga as sessões da conta, menos a do hash (a troca de senha, história 2.9). */
     void deleteByUserExcept(String userId, String keptTokenHash);
 }

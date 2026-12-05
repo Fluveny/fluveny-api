@@ -13,6 +13,14 @@ public enum StaffRole {
     CONTENT_CREATOR,
     ADMIN;
 
+    /** O {@link Role} da segurança deste papel. */
+    public Role role() {
+        return switch (this) {
+            case ADMIN -> Role.ADMIN;
+            case CONTENT_CREATOR -> Role.CONTENT_CREATOR;
+        };
+    }
+
     /** O papel da equipe de {@code role}; vazio para {@code STUDENT}, {@code DEPLOY} ou nulo. */
     public static Optional<StaffRole> of(Role role) {
         if (role == null) {

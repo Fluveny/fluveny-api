@@ -38,6 +38,16 @@ class MongoUserStore implements UserStore {
 
     static final String COLLECTION = "users";
 
+    /** Os papéis da equipe (história 4.3). */
+    private static final List<String> STAFF_ROLES =
+            List.of(Role.ADMIN.name(), Role.CONTENT_CREATOR.name());
+
+    /**
+     * O contador que só a guarda do último Administrador ativo escreve (história 4.3): o valor não
+     * importa, só a escrita.
+     */
+    static final String ADMIN_GUARD = "adminGuard";
+
     private final MongoTemplate mongo;
 
     MongoUserStore(MongoTemplate mongo) {
@@ -93,6 +103,52 @@ class MongoUserStore implements UserStore {
                 .stream()
                 .map(MongoUserStore::toUser)
                 .toList();
+    }
+
+    @Override
+    public List<User> findStaff() {
+        return this.mongo
+                .find(
+                        Query.query(Criteria.where("role").in(STAFF_ROLES)),
+                        Document.class,
+                        COLLECTION)
+                .stream()
+                .map(MongoUserStore::toUser)
+                .toList();
+    }
+
+    @Override
+    public long guardActiveAdmins() {
+        return this.mongo
+                .updateMulti(
+                        Query.query(
+                                Criteria.where("role")
+                                        .is(Role.ADMIN.name())
+                                        .and("status")
+                                        .is(AccountStatus.ACTIVE.name())),
+                        new Update().inc(ADMIN_GUARD, 1),
+                        COLLECTION)
+                .getModifiedCount();
+    }
+
+    @Override
+    public boolean changeStaffStatus(String id, AccountStatus from, AccountStatus to) {
+        if (id == null || !ObjectId.isValid(id) || from == null || to == null) {
+            return false;
+        }
+        return this.mongo
+                        .updateFirst(
+                                Query.query(
+                                        Criteria.where("_id")
+                                                .is(new ObjectId(id))
+                                                .and("role")
+                                                .in(STAFF_ROLES)
+                                                .and("status")
+                                                .is(from.name())),
+                                Update.update("status", to.name()),
+                                COLLECTION)
+                        .getMatchedCount()
+                > 0;
     }
 
     @Override
