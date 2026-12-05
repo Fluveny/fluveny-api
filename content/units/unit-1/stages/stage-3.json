@@ -1,0 +1,541 @@
+{
+  "stageKey": "stage-3",
+  "title": "Coffee Break",
+  "completion": "You can now talk about what you like and order at the café, {name}.",
+  "activities": [
+    {
+      "activityKey": "s3-coffee-break",
+      "type": "dialogue",
+      "title": "At the campus café",
+      "scene": "cafe",
+      "lines": [
+        {
+          "lineKey": "break",
+          "speaker": "Alex",
+          "text": "I need a break, {name}! This is the campus café."
+        },
+        {
+          "lineKey": "love-coffee",
+          "speaker": "Alex",
+          "text": "I love coffee, and I really like cake!"
+        },
+        {
+          "lineKey": "dont-like",
+          "speaker": "Alex",
+          "text": "But I don't like tea or sandwiches."
+        },
+        {
+          "lineKey": "lucy-tea",
+          "speaker": "Alex",
+          "text": "My sister Lucy loves tea, but she doesn't like coffee."
+        },
+        {
+          "lineKey": "what-about-you",
+          "speaker": "Alex",
+          "text": "[[What about you?|what-about-you]] What do you like?"
+        }
+      ]
+    },
+    {
+      "activityKey": "s3-swipe",
+      "type": "swipe",
+      "title": "What do you like?",
+      "instruction": "Do you like it?",
+      "items": [
+        {
+          "itemKey": "coffee",
+          "label": "coffee",
+          "likeSentence": "I like coffee.",
+          "dislikeSentence": "I don't like coffee."
+        },
+        {
+          "itemKey": "tea",
+          "label": "tea",
+          "likeSentence": "I like tea.",
+          "dislikeSentence": "I don't like tea."
+        },
+        {
+          "itemKey": "cake",
+          "label": "cake",
+          "likeSentence": "I like cake.",
+          "dislikeSentence": "I don't like cake."
+        },
+        {
+          "itemKey": "sandwich",
+          "label": "sandwich",
+          "likeSentence": "I like sandwiches.",
+          "dislikeSentence": "I don't like sandwiches."
+        }
+      ],
+      "menuTitle": "Your menu"
+    },
+    {
+      "activityKey": "s3-grammar-time",
+      "type": "grammar",
+      "title": "Simple Present: like, do & does",
+      "used": [
+        {
+          "sentenceKey": "like",
+          "form": "like",
+          "sentence": "I love coffee, and I really **like** cake!"
+        },
+        {
+          "sentenceKey": "dont",
+          "form": "don't",
+          "sentence": "But I **don't** like tea or sandwiches."
+        },
+        {
+          "sentenceKey": "loves",
+          "form": "loves",
+          "sentence": "My sister Lucy **loves** tea, but she doesn't like coffee."
+        },
+        {
+          "sentenceKey": "doesnt",
+          "form": "doesn't",
+          "sentence": "My sister Lucy loves tea, but she **doesn't** like coffee."
+        },
+        {
+          "sentenceKey": "do",
+          "form": "do",
+          "sentence": "What **do** you like?"
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "like",
+          "form": "like",
+          "use": "used with **I**, **you**, **we**, **they**",
+          "example": "I **like** coffee."
+        },
+        {
+          "ruleKey": "likes",
+          "form": "likes",
+          "use": "used with **he**, **she**, **it**: add **-s** to the verb",
+          "example": "Lucy **likes** tea."
+        },
+        {
+          "ruleKey": "dont",
+          "form": "don't",
+          "use": "used to say no with **I**, **you**, **we**, **they**",
+          "example": "We **don't** like tea."
+        },
+        {
+          "ruleKey": "doesnt",
+          "form": "doesn't",
+          "use": "used to say no with **he**, **she**, **it**; the verb has no **-s**",
+          "example": "Alex **doesn't** like tea."
+        },
+        {
+          "ruleKey": "do",
+          "form": "do",
+          "use": "used to ask questions with **I**, **you**, **we**, **they**",
+          "example": "**Do** you like cake?"
+        },
+        {
+          "ruleKey": "does",
+          "form": "does",
+          "use": "used to ask questions with **he**, **she**, **it**",
+          "example": "**Does** Alex like coffee?"
+        }
+      ],
+      "examples": [
+        {
+          "exampleKey": "alex-likes-coffee",
+          "text": "I **like** coffee. Alex **likes** coffee too."
+        },
+        {
+          "exampleKey": "do-you-like",
+          "text": "**Do** you like sandwiches? No, I **don't**."
+        },
+        {
+          "exampleKey": "does-lucy-like",
+          "text": "**Does** Lucy like tea? Yes, she **does**."
+        },
+        {
+          "exampleKey": "alex-doesnt",
+          "text": "Alex **doesn't** like tea."
+        },
+        {
+          "exampleKey": "roommate-likes",
+          "text": {
+            "he": "This is {name}. **He likes** cake.",
+            "she": "This is {name}. **She likes** cake.",
+            "they": "This is {name}. **They like** cake."
+          }
+        }
+      ]
+    },
+    {
+      "activityKey": "s3-alex-asks",
+      "type": "free",
+      "title": "Your answer",
+      "prompt": "What do you like at the café?",
+      "modelAnswer": "I like coffee and cake. I don't like tea.",
+      "extraHelp": {
+        "prompt": "Complete the answer with the words below.",
+        "lines": [
+          "I ___ coffee and cake.",
+          "I ___ like tea."
+        ],
+        "items": [
+          {
+            "itemKey": "s3-alex-asks-like",
+            "accepted": [
+              "like"
+            ]
+          },
+          {
+            "itemKey": "s3-alex-asks-dont",
+            "accepted": [
+              "don't"
+            ]
+          }
+        ],
+        "bank": [
+          {
+            "wordKey": "like",
+            "text": "like"
+          },
+          {
+            "wordKey": "likes",
+            "text": "likes"
+          },
+          {
+            "wordKey": "dont",
+            "text": "don't"
+          },
+          {
+            "wordKey": "doesnt",
+            "text": "doesn't"
+          }
+        ]
+      },
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-say-your-likes",
+      "type": "speech",
+      "title": "It's your turn!",
+      "prompt": "Tell Alex what you like.",
+      "target": "I like water.",
+      "personalized": [
+        {
+          "whenLikes": "coffee",
+          "target": "I like coffee."
+        },
+        {
+          "whenLikes": "tea",
+          "target": "I like tea."
+        },
+        {
+          "whenLikes": "cake",
+          "target": "I like cake."
+        },
+        {
+          "whenLikes": "sandwich",
+          "target": "I like sandwiches."
+        }
+      ],
+      "scene": "cafe",
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-what-about-you",
+      "type": "expression",
+      "title": "What about you?",
+      "speaker": "Alex",
+      "sentence": "I love coffee. [[What about you?|what-about-you]] Do you like it [[too|too-either]]?"
+    },
+    {
+      "activityKey": "s3-order",
+      "type": "speech",
+      "title": "It's your turn!",
+      "prompt": "Order something you like.",
+      "target": "Water, please.",
+      "personalized": [
+        {
+          "whenLikes": "coffee",
+          "target": "Coffee, please."
+        },
+        {
+          "whenLikes": "tea",
+          "target": "Tea, please."
+        },
+        {
+          "whenLikes": "cake",
+          "target": "Cake, please."
+        },
+        {
+          "whenLikes": "sandwich",
+          "target": "A sandwich, please."
+        }
+      ],
+      "listener": "barista",
+      "scene": "cafe",
+      "expressions": [
+        "Coffee, please.",
+        "[[I'd like|id-like]] a sandwich, please.",
+        "[[Can I have|can-i-have]]…",
+        "[[Can I get|can-i-get]]…"
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-build",
+      "type": "build",
+      "title": "Build a Sentence",
+      "prompt": "Alex doesn't like tea. What does he say? Build his sentence.",
+      "blocks": [
+        {
+          "blockKey": "i",
+          "text": "I"
+        },
+        {
+          "blockKey": "dont",
+          "text": "don't"
+        },
+        {
+          "blockKey": "like",
+          "text": "like"
+        },
+        {
+          "blockKey": "tea",
+          "text": "tea"
+        },
+        {
+          "blockKey": "do",
+          "text": "do"
+        },
+        {
+          "blockKey": "the",
+          "text": "the"
+        }
+      ],
+      "leftOver": 2,
+      "accepted": [
+        "I don't like tea."
+      ],
+      "justification": "We use **don't** before **like** to say no: I don't like tea.",
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-vocab-mode",
+      "type": "choice",
+      "title": "What does it mean?",
+      "prompt": "Choose the right meaning.",
+      "items": [
+        {
+          "itemKey": "s3-vocab-mode-barista",
+          "question": "Barista",
+          "options": [
+            {
+              "optionKey": "coffee",
+              "text": "A person who makes and serves coffee."
+            },
+            {
+              "optionKey": "math",
+              "text": "A person who teaches math."
+            },
+            {
+              "optionKey": "radio",
+              "text": "A person who plays music on the radio."
+            }
+          ],
+          "correctOptionKey": "coffee",
+          "justification": "A **barista** makes and serves coffee in a café."
+        },
+        {
+          "itemKey": "s3-vocab-mode-what-about-you",
+          "question": "What about you?",
+          "options": [
+            {
+              "optionKey": "goodbye",
+              "text": "A way to say goodbye."
+            },
+            {
+              "optionKey": "same-question",
+              "text": "A way to ask the other person the same question."
+            },
+            {
+              "optionKey": "order",
+              "text": "A way to order food."
+            }
+          ],
+          "correctOptionKey": "same-question",
+          "justification": "**What about you?** asks the other person the same question: I like coffee. What about you?"
+        },
+        {
+          "itemKey": "s3-vocab-mode-either",
+          "question": "I don't like it either.",
+          "options": [
+            {
+              "optionKey": "a-lot",
+              "text": "I like it a lot."
+            },
+            {
+              "optionKey": "only-you",
+              "text": "I like it, but you don't."
+            },
+            {
+              "optionKey": "same-no",
+              "text": "I don't like it, the same as you."
+            }
+          ],
+          "correctOptionKey": "same-no",
+          "justification": "We use **either** to agree with a negative sentence: I don't like tea. I don't like it either."
+        },
+        {
+          "itemKey": "s3-vocab-mode-can-i-get",
+          "question": "Can I get a coffee?",
+          "options": [
+            {
+              "optionKey": "order",
+              "text": "A way to order a coffee."
+            },
+            {
+              "optionKey": "price",
+              "text": "A question about the price."
+            },
+            {
+              "optionKey": "dislike",
+              "text": "A way to say you don't like coffee."
+            }
+          ],
+          "correctOptionKey": "order",
+          "justification": "**Can I get…?** is a common way to order in a café."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-venn",
+      "type": "choice",
+      "variant": "qa",
+      "title": "Alex and you",
+      "prompt": "Who likes it? Choose one answer for each item.",
+      "items": [
+        {
+          "itemKey": "s3-venn-coffee",
+          "question": "Coffee",
+          "options": [
+            {
+              "optionKey": "alex-likes",
+              "text": "Alex likes"
+            },
+            {
+              "optionKey": "i-like",
+              "text": "I like"
+            },
+            {
+              "optionKey": "both",
+              "text": "Both"
+            },
+            {
+              "optionKey": "neither",
+              "text": "Neither of us"
+            }
+          ],
+          "correctOptionKey": "alex-likes",
+          "justification": "Alex **likes** coffee. If you like it too, the answer is **Both**.",
+          "personalized": [
+            {
+              "whenLikes": "coffee",
+              "correctOptionKey": "both"
+            }
+          ]
+        },
+        {
+          "itemKey": "s3-venn-tea",
+          "question": "Tea",
+          "options": [
+            {
+              "optionKey": "alex-likes",
+              "text": "Alex likes"
+            },
+            {
+              "optionKey": "i-like",
+              "text": "I like"
+            },
+            {
+              "optionKey": "both",
+              "text": "Both"
+            },
+            {
+              "optionKey": "neither",
+              "text": "Neither of us"
+            }
+          ],
+          "correctOptionKey": "neither",
+          "justification": "Alex **doesn't like** tea. If you like it, the answer is **I like**. If not, it's **Neither of us**.",
+          "personalized": [
+            {
+              "whenLikes": "tea",
+              "correctOptionKey": "i-like"
+            }
+          ]
+        },
+        {
+          "itemKey": "s3-venn-cake",
+          "question": "Cake",
+          "options": [
+            {
+              "optionKey": "alex-likes",
+              "text": "Alex likes"
+            },
+            {
+              "optionKey": "i-like",
+              "text": "I like"
+            },
+            {
+              "optionKey": "both",
+              "text": "Both"
+            },
+            {
+              "optionKey": "neither",
+              "text": "Neither of us"
+            }
+          ],
+          "correctOptionKey": "alex-likes",
+          "justification": "Alex **likes** cake. If you like it too, the answer is **Both**.",
+          "personalized": [
+            {
+              "whenLikes": "cake",
+              "correctOptionKey": "both"
+            }
+          ]
+        },
+        {
+          "itemKey": "s3-venn-sandwich",
+          "question": "Sandwiches",
+          "options": [
+            {
+              "optionKey": "alex-likes",
+              "text": "Alex likes"
+            },
+            {
+              "optionKey": "i-like",
+              "text": "I like"
+            },
+            {
+              "optionKey": "both",
+              "text": "Both"
+            },
+            {
+              "optionKey": "neither",
+              "text": "Neither of us"
+            }
+          ],
+          "correctOptionKey": "neither",
+          "justification": "Alex **doesn't like** sandwiches. If you like them, the answer is **I like**. If not, it's **Neither of us**.",
+          "personalized": [
+            {
+              "whenLikes": "sandwich",
+              "correctOptionKey": "i-like"
+            }
+          ]
+        }
+      ],
+      "xp": 10
+    }
+  ]
+}

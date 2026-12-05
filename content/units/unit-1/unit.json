@@ -4,7 +4,10 @@
   "schemaVersion": 1,
   "title": "First day of University!",
   "stages": [
-    "stage-1"
+    "stage-1",
+    "stage-2",
+    "stage-3",
+    "stage-4"
   ],
   "usefulExpressions": [
     {
@@ -32,6 +35,51 @@
       "examples": [
         "My roommate is from Canada.",
         "We get along really well with our roommates."
+      ]
+    },
+    {
+      "expressionKey": "what-about-you",
+      "term": "What about you?",
+      "meaning": "Used to ask someone the same question you just answered.",
+      "examples": [
+        "I'm from the United States. What about you?",
+        "I like coffee. What about you?"
+      ]
+    },
+    {
+      "expressionKey": "too-either",
+      "term": "Too / Either",
+      "meaning": "Use too to agree with a positive sentence (I like it too!). Use either to agree with a negative sentence (I don't like it either).",
+      "examples": [
+        "\"I like cake.\" \"I like it too!\"",
+        "\"I don't like tea.\" \"I don't like it either.\""
+      ]
+    },
+    {
+      "expressionKey": "id-like",
+      "term": "I'd like",
+      "meaning": "A polite way to say what you want. I'd like means I would like.",
+      "examples": [
+        "I'd like a sandwich, please.",
+        "I'd like a tea, please."
+      ]
+    },
+    {
+      "expressionKey": "can-i-have",
+      "term": "Can I have…?",
+      "meaning": "A polite way to ask for something, for example in a café or a restaurant.",
+      "examples": [
+        "Can I have a coffee, please?",
+        "Can I have some water?"
+      ]
+    },
+    {
+      "expressionKey": "can-i-get",
+      "term": "Can I get…?",
+      "meaning": "An informal way to order food or drinks. It is very common in the United States.",
+      "examples": [
+        "Can I get a piece of cake, please?",
+        "Can I get a coffee to go?"
       ]
     }
   ],

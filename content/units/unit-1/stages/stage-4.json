@@ -1,0 +1,293 @@
+{
+  "stageKey": "stage-4",
+  "title": "The bulletin board",
+  "completion": "You can now read posters and create your college profile, {name}.",
+  "activities": [
+    {
+      "activityKey": "s4-bulletin-board",
+      "type": "dialogue",
+      "title": "The bulletin board",
+      "scene": "board",
+      "lines": [
+        {
+          "lineKey": "look",
+          "speaker": "Alex",
+          "text": "Look, {name}! This is the campus bulletin board."
+        },
+        {
+          "lineKey": "posters",
+          "speaker": "Alex",
+          "text": "There are posters for clubs, teams and events."
+        },
+        {
+          "lineKey": "radio",
+          "speaker": "Alex",
+          "text": "Can you hear the music? The university radio is on!"
+        },
+        {
+          "lineKey": "read",
+          "speaker": "Alex",
+          "text": "Let's read the posters. Maybe we can join a club!"
+        }
+      ]
+    },
+    {
+      "activityKey": "s4-posters",
+      "type": "reading",
+      "title": "On the board",
+      "posters": [
+        {
+          "posterKey": "radio-dj",
+          "name": "Sam",
+          "text": "Hi, I'm Sam, the DJ on the university radio. I play music every morning. Tell me your favorite song!",
+          "mediaKey": "poster-radio-dj",
+          "alt": "A poster of a person with headphones and music notes."
+        },
+        {
+          "posterKey": "soccer-coach",
+          "name": "Coach Rivera",
+          "text": "Do you like soccer? Join the university team! We practice on Mondays and Fridays.",
+          "mediaKey": "poster-soccer-coach",
+          "alt": "A poster of a coach with a cap, a whistle and a soccer ball."
+        },
+        {
+          "posterKey": "book-club",
+          "name": "Maya",
+          "text": "I'm Maya, the president of the Book Club. We meet in the library on Wednesdays. Mr. Jones has great books for us!",
+          "mediaKey": "poster-book-club",
+          "alt": "A poster of a woman with her hair in a bun, holding a book."
+        },
+        {
+          "posterKey": "engineering-fair",
+          "name": "Professor Miller",
+          "text": "Come to the Engineering Fair on Saturday! See projects by our students. Free coffee and cake!",
+          "mediaKey": "poster-engineering-fair",
+          "alt": "A poster of a woman with short gray hair and glasses, next to a gear."
+        }
+      ]
+    },
+    {
+      "activityKey": "s4-true-false",
+      "type": "choice",
+      "variant": "truefalse",
+      "title": "True or False?",
+      "prompt": "Read each sentence. Is it true or false?",
+      "items": [
+        {
+          "itemKey": "s4-true-false-sam",
+          "question": "Sam is the DJ on the university radio.",
+          "options": [
+            {
+              "optionKey": "true",
+              "text": "True"
+            },
+            {
+              "optionKey": "false",
+              "text": "False"
+            }
+          ],
+          "correctOptionKey": "true",
+          "justification": "**Sam** plays music on the university radio every morning."
+        },
+        {
+          "itemKey": "s4-true-false-soccer",
+          "question": "The soccer team practices on Tuesdays.",
+          "options": [
+            {
+              "optionKey": "true",
+              "text": "True"
+            },
+            {
+              "optionKey": "false",
+              "text": "False"
+            }
+          ],
+          "correctOptionKey": "false",
+          "justification": "The team practices on **Mondays and Fridays**."
+        },
+        {
+          "itemKey": "s4-true-false-book-club",
+          "question": "The Book Club meets in the library.",
+          "options": [
+            {
+              "optionKey": "true",
+              "text": "True"
+            },
+            {
+              "optionKey": "false",
+              "text": "False"
+            }
+          ],
+          "correctOptionKey": "true",
+          "justification": "The Book Club meets **in the library** on Wednesdays."
+        },
+        {
+          "itemKey": "s4-true-false-fair-day",
+          "question": "The Engineering Fair is on Sunday.",
+          "options": [
+            {
+              "optionKey": "true",
+              "text": "True"
+            },
+            {
+              "optionKey": "false",
+              "text": "False"
+            }
+          ],
+          "correctOptionKey": "false",
+          "justification": "The fair is on **Saturday**."
+        },
+        {
+          "itemKey": "s4-true-false-fair",
+          "question": "There is free coffee at the Engineering Fair.",
+          "options": [
+            {
+              "optionKey": "true",
+              "text": "True"
+            },
+            {
+              "optionKey": "false",
+              "text": "False"
+            }
+          ],
+          "correctOptionKey": "true",
+          "justification": "The poster says: **Free coffee and cake!**"
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s4-profile",
+      "type": "gaps",
+      "title": "Your student profile",
+      "profile": true,
+      "prompt": "Complete your profile with the words below.",
+      "mode": "bank",
+      "lines": [
+        "My name is ___.",
+        "My hair is ___.",
+        "My eyes are ___.",
+        "I am from ___.",
+        "I like ___."
+      ],
+      "items": [
+        {
+          "itemKey": "s4-profile-name",
+          "accepted": [
+            "{name}"
+          ]
+        },
+        {
+          "itemKey": "s4-profile-hair",
+          "accepted": [
+            "short",
+            "long",
+            "curly"
+          ],
+          "personalized": [
+            {
+              "accepted": "{avatar.hair}"
+            }
+          ]
+        },
+        {
+          "itemKey": "s4-profile-eyes",
+          "accepted": [
+            "brown",
+            "blue",
+            "green"
+          ],
+          "personalized": [
+            {
+              "accepted": "{avatar.eyes}"
+            }
+          ]
+        },
+        {
+          "itemKey": "s4-profile-country",
+          "accepted": [
+            "{country}"
+          ]
+        },
+        {
+          "itemKey": "s4-profile-likes",
+          "accepted": [
+            "coffee",
+            "tea",
+            "cake",
+            "sandwiches"
+          ],
+          "personalized": [
+            {
+              "whenLikes": "coffee",
+              "accepted": "coffee"
+            },
+            {
+              "whenLikes": "tea",
+              "accepted": "tea"
+            },
+            {
+              "whenLikes": "cake",
+              "accepted": "cake"
+            },
+            {
+              "whenLikes": "sandwich",
+              "accepted": "sandwiches"
+            }
+          ]
+        }
+      ],
+      "bank": [
+        {
+          "wordKey": "name",
+          "text": "{name}"
+        },
+        {
+          "wordKey": "country",
+          "text": "{country}"
+        },
+        {
+          "wordKey": "short",
+          "text": "short"
+        },
+        {
+          "wordKey": "long",
+          "text": "long"
+        },
+        {
+          "wordKey": "curly",
+          "text": "curly"
+        },
+        {
+          "wordKey": "brown",
+          "text": "brown"
+        },
+        {
+          "wordKey": "blue",
+          "text": "blue"
+        },
+        {
+          "wordKey": "green",
+          "text": "green"
+        },
+        {
+          "wordKey": "coffee",
+          "text": "coffee"
+        },
+        {
+          "wordKey": "tea",
+          "text": "tea"
+        },
+        {
+          "wordKey": "cake",
+          "text": "cake"
+        },
+        {
+          "wordKey": "sandwiches",
+          "text": "sandwiches"
+        }
+      ],
+      "xp": 20
+    }
+  ]
+}

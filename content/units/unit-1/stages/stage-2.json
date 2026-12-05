@@ -1,0 +1,697 @@
+{
+  "stageKey": "stage-2",
+  "title": "Who are you?",
+  "completion": "You can now describe people and talk about jobs, {name}.",
+  "activities": [
+    {
+      "activityKey": "s2-student-id",
+      "type": "dialogue",
+      "title": "The Admissions Office",
+      "scene": "office",
+      "lines": [
+        {
+          "lineKey": "good-morning",
+          "speaker": "Alex",
+          "text": "Good morning, {name}! This is the Admissions Office."
+        },
+        {
+          "lineKey": "student-ids",
+          "speaker": "Alex",
+          "text": "Today we get our Student IDs. We need them for the library and the café."
+        },
+        {
+          "lineKey": "mrs-wilson",
+          "speaker": "Alex",
+          "text": "That's Mrs. Wilson, the receptionist. She has curly red hair."
+        },
+        {
+          "lineKey": "describe",
+          "speaker": "Alex",
+          "text": "For the ID, you need to describe yourself. Let's build your avatar first!"
+        }
+      ]
+    },
+    {
+      "activityKey": "s2-avatar",
+      "type": "avatar",
+      "title": "Build your avatar",
+      "features": [
+        {
+          "field": "hair",
+          "label": "Hair · My hair is…",
+          "sentence": "My hair is {avatar.hair}.",
+          "options": [
+            {
+              "value": "short"
+            },
+            {
+              "value": "long"
+            },
+            {
+              "value": "curly"
+            }
+          ]
+        },
+        {
+          "field": "eyes",
+          "label": "Eyes · My eyes are…",
+          "sentence": "My eyes are {avatar.eyes}.",
+          "options": [
+            {
+              "value": "brown"
+            },
+            {
+              "value": "blue"
+            },
+            {
+              "value": "green"
+            }
+          ]
+        }
+      ],
+      "paragraph": {
+        "title": "Describe yourself",
+        "text": "My name is {name} and I am from {country}. My hair is {avatar.hair}. My eyes are {avatar.eyes}."
+      }
+    },
+    {
+      "activityKey": "s2-describe-yourself",
+      "type": "speech",
+      "title": "It's your turn!",
+      "prompt": "Describe yourself to the receptionist.",
+      "target": "My name is {name}.",
+      "personalized": [
+        {
+          "target": "My hair is {avatar.hair}."
+        },
+        {
+          "target": "My eyes are {avatar.eyes}."
+        }
+      ],
+      "listener": "receptionist",
+      "scene": "office",
+      "expressions": [
+        "My hair is…",
+        "My eyes are…"
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s2-around-campus",
+      "type": "reading",
+      "title": "Around campus",
+      "paragraphs": [
+        "After the Admissions Office, we walk around campus. I want you to meet some people!",
+        "This is Professor Miller. She teaches engineering. She has short gray hair and she wears glasses. I want to be an engineer, so her class is my favorite!",
+        "This is Professor Davis. He teaches math. He has dark skin and a black beard. He always wears a blue sweater.",
+        "This is Professor Chen. She teaches English. She has long, straight black hair and she wears a red scarf.",
+        "And that is Mr. Jones, the librarian. He is old and bald, with a white mustache and a bow tie.",
+        "Oh, and I have a sister, Lucy. She has long brown hair in a ponytail. She loves tea!"
+      ],
+      "signature": "Alex"
+    },
+    {
+      "activityKey": "s2-guess-who",
+      "type": "choice",
+      "variant": "guesswho",
+      "title": "Guess Who",
+      "prompt": "Read the description and choose the person.",
+      "items": [
+        {
+          "itemKey": "s2-guess-who-wilson",
+          "question": "She is the receptionist. She has curly red hair and earrings. Who is she?",
+          "options": [
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            }
+          ],
+          "correctOptionKey": "wilson",
+          "justification": "**Mrs. Wilson** is the receptionist. She has curly red hair and earrings."
+        },
+        {
+          "itemKey": "s2-guess-who-miller",
+          "question": "She teaches engineering. She has short gray hair and glasses. Who is she?",
+          "options": [
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "miller",
+              "mediaKey": "person-prof-miller",
+              "alt": "A woman with short gray hair and glasses."
+            },
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            }
+          ],
+          "correctOptionKey": "miller",
+          "justification": "**Professor Miller** teaches engineering. She has short gray hair and glasses."
+        },
+        {
+          "itemKey": "s2-guess-who-davis",
+          "question": "He teaches math. He has a black beard and a blue sweater. Who is he?",
+          "options": [
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            },
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            },
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            }
+          ],
+          "correctOptionKey": "davis",
+          "justification": "**Professor Davis** teaches math. He has a black beard and a blue sweater."
+        },
+        {
+          "itemKey": "s2-guess-who-chen",
+          "question": "She teaches English. She has long black hair and a red scarf. Who is she?",
+          "options": [
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "miller",
+              "mediaKey": "person-prof-miller",
+              "alt": "A woman with short gray hair and glasses."
+            }
+          ],
+          "correctOptionKey": "chen",
+          "justification": "**Professor Chen** teaches English. She has long black hair and a red scarf."
+        },
+        {
+          "itemKey": "s2-guess-who-jones",
+          "question": "He is the librarian. He is bald and he has a white mustache. Who is he?",
+          "options": [
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            },
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            },
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            }
+          ],
+          "correctOptionKey": "jones",
+          "justification": "**Mr. Jones** is the librarian. He is bald and he has a white mustache."
+        },
+        {
+          "itemKey": "s2-guess-who-lucy",
+          "question": "She is Alex's sister. She has long brown hair in a ponytail. Who is she?",
+          "options": [
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            },
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            }
+          ],
+          "correctOptionKey": "lucy",
+          "justification": "**Lucy** is Alex's sister. She has long brown hair in a ponytail."
+        },
+        {
+          "itemKey": "s2-guess-who-alex",
+          "question": "He is your roommate. He wants to be an engineer. Who is he?",
+          "options": [
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            },
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            },
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            }
+          ],
+          "correctOptionKey": "alex",
+          "justification": "**Alex** is your roommate. He wants to be an engineer."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s2-grammar-time",
+      "type": "grammar",
+      "title": "Personal Pronouns",
+      "used": [
+        {
+          "sentenceKey": "i",
+          "form": "I",
+          "sentence": "**I** want to be an engineer."
+        },
+        {
+          "sentenceKey": "you",
+          "form": "you",
+          "sentence": "For the ID, **you** need to describe yourself."
+        },
+        {
+          "sentenceKey": "he",
+          "form": "he",
+          "sentence": "**He** always wears a blue sweater."
+        },
+        {
+          "sentenceKey": "she",
+          "form": "she",
+          "sentence": "**She** teaches engineering."
+        },
+        {
+          "sentenceKey": "we",
+          "form": "we",
+          "sentence": "Today **we** get our Student IDs."
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "i",
+          "form": "I",
+          "use": "used to talk about yourself",
+          "example": "**I** am a freshman."
+        },
+        {
+          "ruleKey": "you",
+          "form": "you",
+          "use": "used to talk to another person or other people",
+          "example": "**You** are my roommate."
+        },
+        {
+          "ruleKey": "he",
+          "form": "he",
+          "use": "used for a man or a boy",
+          "example": "**He** teaches math."
+        },
+        {
+          "ruleKey": "she",
+          "form": "she",
+          "use": "used for a woman or a girl",
+          "example": "**She** has red hair."
+        },
+        {
+          "ruleKey": "it",
+          "form": "it",
+          "use": "used for an animal, object, or thing",
+          "example": "**It** is a big campus."
+        },
+        {
+          "ruleKey": "we",
+          "form": "we",
+          "use": "used for you and other people together",
+          "example": "**We** are roommates."
+        },
+        {
+          "ruleKey": "they",
+          "form": "they",
+          "use": "used for other people or things, and for one person who uses they/them",
+          "example": "**They** are professors."
+        }
+      ],
+      "examples": [
+        {
+          "exampleKey": "lucy-sister",
+          "text": "This is Lucy. **She** is Alex's sister."
+        },
+        {
+          "exampleKey": "mr-jones-bald",
+          "text": "Mr. Jones is the librarian. **He** is bald."
+        },
+        {
+          "exampleKey": "my-roommate",
+          "text": {
+            "he": "This is {name}. **He** is my roommate.",
+            "she": "This is {name}. **She** is my roommate.",
+            "they": "This is {name}. **They** are my roommate."
+          }
+        },
+        {
+          "exampleKey": "we-freshmen",
+          "text": "Alex and I are roommates. **We** live on campus."
+        },
+        {
+          "exampleKey": "they-professors",
+          "text": "Professor Davis and Professor Chen are nice. **They** teach on Mondays."
+        }
+      ]
+    },
+    {
+      "activityKey": "s2-jobs",
+      "type": "reading",
+      "title": "Jobs on campus",
+      "entries": [
+        {
+          "entryKey": "student",
+          "term": "student",
+          "meaning": "A person who studies at a school or college. A freshman is a student in the first year of college.",
+          "examples": [
+            "Alex and {name} are students.",
+            "Alex is a freshman."
+          ]
+        },
+        {
+          "entryKey": "professor",
+          "term": "professor",
+          "meaning": "A teacher at a college or university.",
+          "examples": [
+            "Professor Davis teaches math."
+          ]
+        },
+        {
+          "entryKey": "engineer",
+          "term": "engineer",
+          "meaning": "A person who designs and builds things, like machines, bridges or computers.",
+          "examples": [
+            "Alex wants to be an engineer.",
+            "Professor Miller teaches engineering."
+          ]
+        },
+        {
+          "entryKey": "receptionist",
+          "term": "receptionist",
+          "meaning": "A person who welcomes visitors and answers questions at the front desk of an office.",
+          "examples": [
+            "Mrs. Wilson is the receptionist at the Admissions Office."
+          ]
+        },
+        {
+          "entryKey": "librarian",
+          "term": "librarian",
+          "meaning": "A person who works in a library and helps people find books.",
+          "examples": [
+            "Mr. Jones is the librarian."
+          ]
+        },
+        {
+          "entryKey": "barista",
+          "term": "barista",
+          "meaning": "A person who makes and serves coffee in a café.",
+          "examples": [
+            "The barista makes great coffee."
+          ]
+        },
+        {
+          "entryKey": "dj",
+          "term": "DJ",
+          "meaning": "A person who plays music on the radio or at parties.",
+          "examples": [
+            "The university radio has a new DJ."
+          ]
+        },
+        {
+          "entryKey": "coach",
+          "term": "coach",
+          "meaning": "A person who trains a sports team.",
+          "examples": [
+            "The soccer coach is very friendly."
+          ]
+        }
+      ]
+    },
+    {
+      "activityKey": "s2-questions",
+      "type": "choice",
+      "variant": "qa",
+      "title": "Questions & Answers",
+      "prompt": "Choose the right answer.",
+      "items": [
+        {
+          "itemKey": "s2-questions-alex-job",
+          "question": "What does Alex want to be?",
+          "options": [
+            {
+              "optionKey": "engineer",
+              "text": "An engineer."
+            },
+            {
+              "optionKey": "professor",
+              "text": "A professor."
+            },
+            {
+              "optionKey": "librarian",
+              "text": "A librarian."
+            }
+          ],
+          "correctOptionKey": "engineer",
+          "justification": "Alex says: \"I want to be an **engineer**.\""
+        },
+        {
+          "itemKey": "s2-questions-davis",
+          "question": "What does Professor Davis teach?",
+          "options": [
+            {
+              "optionKey": "english",
+              "text": "English."
+            },
+            {
+              "optionKey": "math",
+              "text": "Math."
+            },
+            {
+              "optionKey": "engineering",
+              "text": "Engineering."
+            }
+          ],
+          "correctOptionKey": "math",
+          "justification": "**Professor Davis** teaches math."
+        },
+        {
+          "itemKey": "s2-questions-lucy",
+          "question": "Who is Lucy?",
+          "options": [
+            {
+              "optionKey": "sister",
+              "text": "Alex's sister."
+            },
+            {
+              "optionKey": "receptionist",
+              "text": "The receptionist."
+            },
+            {
+              "optionKey": "professor",
+              "text": "A professor."
+            }
+          ],
+          "correctOptionKey": "sister",
+          "justification": "**Lucy** is Alex's sister. She loves tea!"
+        },
+        {
+          "itemKey": "s2-questions-wilson",
+          "question": "What does Mrs. Wilson do?",
+          "options": [
+            {
+              "optionKey": "librarian",
+              "text": "She is a librarian."
+            },
+            {
+              "optionKey": "receptionist",
+              "text": "She is a receptionist."
+            },
+            {
+              "optionKey": "coach",
+              "text": "She is a coach."
+            }
+          ],
+          "correctOptionKey": "receptionist",
+          "justification": "**Mrs. Wilson** is the receptionist at the Admissions Office."
+        },
+        {
+          "itemKey": "s2-questions-pronoun",
+          "question": "Professor Chen has long black hair. ___ wears a red scarf.",
+          "options": [
+            {
+              "optionKey": "he",
+              "text": "He"
+            },
+            {
+              "optionKey": "she",
+              "text": "She"
+            },
+            {
+              "optionKey": "they",
+              "text": "They"
+            }
+          ],
+          "correctOptionKey": "she",
+          "justification": "Professor Chen is a woman, so we use **she**."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s2-vocab-mode",
+      "type": "choice",
+      "title": "What does it mean?",
+      "prompt": "Choose the right meaning.",
+      "items": [
+        {
+          "itemKey": "s2-vocab-mode-receptionist",
+          "question": "Receptionist",
+          "options": [
+            {
+              "optionKey": "front-desk",
+              "text": "A person who welcomes visitors at the front desk."
+            },
+            {
+              "optionKey": "teacher",
+              "text": "A person who teaches at a college."
+            },
+            {
+              "optionKey": "coffee",
+              "text": "A person who makes coffee."
+            }
+          ],
+          "correctOptionKey": "front-desk",
+          "justification": "A **receptionist** works at the front desk, like Mrs. Wilson."
+        },
+        {
+          "itemKey": "s2-vocab-mode-librarian",
+          "question": "Librarian",
+          "options": [
+            {
+              "optionKey": "radio",
+              "text": "A person who plays music on the radio."
+            },
+            {
+              "optionKey": "library",
+              "text": "A person who works in a library."
+            },
+            {
+              "optionKey": "team",
+              "text": "A person who trains a sports team."
+            }
+          ],
+          "correctOptionKey": "library",
+          "justification": "A **librarian** works in a library, like Mr. Jones."
+        },
+        {
+          "itemKey": "s2-vocab-mode-curly",
+          "question": "Curly",
+          "options": [
+            {
+              "optionKey": "short",
+              "text": "Very short."
+            },
+            {
+              "optionKey": "no-hair",
+              "text": "With no hair."
+            },
+            {
+              "optionKey": "curls",
+              "text": "Not straight, with a lot of curls."
+            }
+          ],
+          "correctOptionKey": "curls",
+          "justification": "**Curly** hair is not straight. Mrs. Wilson has curly hair."
+        },
+        {
+          "itemKey": "s2-vocab-mode-bald",
+          "question": "Bald",
+          "options": [
+            {
+              "optionKey": "no-hair",
+              "text": "With little or no hair on the head."
+            },
+            {
+              "optionKey": "long-hair",
+              "text": "With long hair."
+            },
+            {
+              "optionKey": "beard",
+              "text": "With a beard."
+            }
+          ],
+          "correctOptionKey": "no-hair",
+          "justification": "A **bald** man has no hair on his head, like Mr. Jones."
+        },
+        {
+          "itemKey": "s2-vocab-mode-freshman",
+          "question": "Freshman",
+          "options": [
+            {
+              "optionKey": "teacher",
+              "text": "A teacher at a college."
+            },
+            {
+              "optionKey": "last-year",
+              "text": "A student in the last year of college."
+            },
+            {
+              "optionKey": "first-year",
+              "text": "A student in the first year of college."
+            }
+          ],
+          "correctOptionKey": "first-year",
+          "justification": "A **freshman** is in the first year of college, like Alex."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s2-diary",
+      "type": "reading",
+      "title": "Alex's Diary",
+      "paragraphs": [
+        "Dear Diary, today was a busy day!",
+        "In the morning, my roommate and I got our Student IDs at the Admissions Office. Mrs. Wilson was very nice.",
+        {
+          "he": "My roommate's name is {name}. He is from {country}. He is really friendly!",
+          "she": "My roommate's name is {name}. She is from {country}. She is really friendly!",
+          "they": "My roommate's name is {name}. They are from {country}. They are really friendly!"
+        },
+        "Then we walked around campus. I met my professors: Professor Miller, Professor Davis and Professor Chen.",
+        "Professor Miller teaches engineering. Maybe one day I will be an engineer!",
+        "Tonight I called Lucy. I miss my sister!"
+      ],
+      "signature": "Alex"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# Configuração do gitleaks: as regras padrão, mais uma exceção.
+#
+# As chaves de conteúdo (activityKey, itemKey etc.) seguem o formato
+# s<estágio>-<nome-em-kebab-case>, como "s2-questions-lucy". Algumas têm
+# entropia alta o bastante para a regra generic-api-key acusá-las como segredo
+# (PR #160, conteúdo da 3.8). A exceção vale só para esse formato e só em
+# content/units/, então um segredo de verdade em qualquer outro lugar continua
+# bloqueando a CI.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[rules.allowlist]
+paths = ['''^content/units/.*\.json$''']
+regexTarget = "secret"
+regexes = ['''^s\d+-[a-z0-9]+(-[a-z0-9]+)*$''']
+condition = "AND"
