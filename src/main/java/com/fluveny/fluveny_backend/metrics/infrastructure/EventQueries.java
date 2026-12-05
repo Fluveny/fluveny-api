@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Leitura de {@code events} para os indicadores (história 5.1, AD-14): contagens e agregações por
@@ -44,6 +45,32 @@ public interface EventQueries {
     Map<Integer, Long> histogram(EventType type, Instant from, Instant to, String field);
 
     /**
+     * Os Alunos ({@code metricsId}) com {@code ACTIVITY_STARTED} na Unidade, por {@code
+     * activityKey}, de qualquer versão (história 5.2). Uma Atividade iniciada só por Visitantes
+     * entra com o conjunto vazio.
+     */
+    Map<String, Set<String>> startersByActivity(String unitKey);
+
+    /**
+     * Os {@code ACTIVITY_COMPLETED} de Alunos na Unidade, somados por {@code activityKey}, de
+     * qualquer versão (história 5.2).
+     */
+    Map<String, Completions> completionsByActivity(String unitKey);
+
+    /**
+     * O último {@code ACTIVITY_STARTED} de cada Aluno dado, em qualquer Unidade (história 5.2).
+     * Quem não tem nenhum fica de fora.
+     */
+    Map<String, Start> lastStarts(Collection<String> metricsIds);
+
+    /**
+     * A hora do último {@code ACTIVITY_COMPLETED} de cada Aluno dado na Unidade, por {@code
+     * activityKey} (história 5.2): {@code metricsId → activityKey → hora}.
+     */
+    Map<String, Map<String, Instant>> lastCompletions(
+            String unitKey, Collection<String> metricsIds);
+
+    /**
      * Os Alunos com evento no intervalo e a soma dos dias distintos de cada um.
      *
      * @param students quantos {@code metricsId} distintos
@@ -53,4 +80,27 @@ public interface EventQueries {
 
     /** Um evento de um Aluno: o {@code metricsId} e a hora. */
     record Occurrence(String metricsId, Instant at) {}
+
+    /**
+     * As conclusões de Alunos de uma Atividade.
+     *
+     * @param activityType o Tipo da Atividade, como gravado na conclusão
+     * @param firsts as primeiras conclusões ({@code firstAttempt=true})
+     * @param graded as primeiras com {@code outcome=GRADED} e {@code resultPct}
+     * @param resultPctSum a soma do {@code resultPct} dessas
+     * @param gradedBelow100 dessas, as com {@code resultPct < 100}
+     * @param extraHelp as primeiras com {@code extraHelp=true}
+     * @param skipped as primeiras com {@code outcome=SKIPPED}
+     */
+    record Completions(
+            String activityType,
+            long firsts,
+            long graded,
+            long resultPctSum,
+            long gradedBelow100,
+            long extraHelp,
+            long skipped) {}
+
+    /** Um {@code ACTIVITY_STARTED}: a Unidade, a Atividade e a hora. */
+    record Start(String unitKey, String activityKey, Instant at) {}
 }
