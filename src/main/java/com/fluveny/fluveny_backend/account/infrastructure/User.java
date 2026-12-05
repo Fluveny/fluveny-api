@@ -16,6 +16,7 @@ import java.util.UUID;
  *
  * @param id o {@code _id} em hex; nulo antes de gravar
  * @param email normalizado (trim e minúsculas), com índice único
+ * @param birthDate a do cadastro do Aluno; nula na conta da equipe (história 4.1)
  * @param metricsId o identificador de {@code events}, com índice único; não é o {@code id}
  * @param name opcional
  * @param pronounSet opcional; nulo vale como they/them

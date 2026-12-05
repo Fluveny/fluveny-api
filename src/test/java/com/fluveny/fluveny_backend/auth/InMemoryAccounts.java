@@ -125,6 +125,37 @@ public class InMemoryAccounts {
             }
 
             @Override
+            public List<User> findByRole(Role role) {
+                return InMemoryAccounts.this.users.values().stream()
+                        .filter(user -> user.role() == role)
+                        .toList();
+            }
+
+            @Override
+            public boolean activateInvited(
+                    String id, String email, String passwordHash, Instant verifiedAt) {
+                boolean[] updated = new boolean[1];
+                if (id == null) {
+                    return false;
+                }
+                InMemoryAccounts.this.users.computeIfPresent(
+                        id,
+                        (key, current) -> {
+                            if (current.email().equals(email)
+                                    && current.status() == AccountStatus.INVITED) {
+                                updated[0] = true;
+                                return withStatus(
+                                        withEmailVerifiedAt(
+                                                withPasswordHash(current, passwordHash),
+                                                verifiedAt),
+                                        AccountStatus.ACTIVE);
+                            }
+                            return current;
+                        });
+                return updated[0];
+            }
+
+            @Override
             public boolean markEmailVerified(String id, String email, Instant verifiedAt) {
                 User user =
                         InMemoryAccounts.this.users.computeIfPresent(
@@ -479,6 +510,15 @@ public class InMemoryAccounts {
             }
 
             @Override
+            public boolean existsValid(String userId, TokenPurpose purpose, Instant now) {
+                return InMemoryAccounts.this.tokens.values().stream()
+                        .anyMatch(token ->
+                                token.userId().equals(userId)
+                                        && token.purpose() == purpose
+                                        && token.expiresAt().isAfter(now));
+            }
+
+            @Override
             public void deleteAllFor(String userId) {
                 InMemoryAccounts.this
                         .tokens
@@ -602,6 +642,29 @@ public class InMemoryAccounts {
                 user.metricsId(),
                 user.name(),
                 pronounSet,
+                user.termsVersion(),
+                user.privacyVersion(),
+                user.termsAcceptedAt(),
+                user.createdAt(),
+                user.emailVerifiedAt(),
+                user.pendingEmail(),
+                user.deletionRequestedAt(),
+                user.country(),
+                user.avatar(),
+                user.likes());
+    }
+
+    static User withStatus(User user, AccountStatus status) {
+        return new User(
+                user.id(),
+                user.email(),
+                user.passwordHash(),
+                user.birthDate(),
+                user.role(),
+                status,
+                user.metricsId(),
+                user.name(),
+                user.pronounSet(),
                 user.termsVersion(),
                 user.privacyVersion(),
                 user.termsAcceptedAt(),
