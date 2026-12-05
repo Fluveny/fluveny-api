@@ -138,14 +138,14 @@ class RouteDeclarationScanTest {
                                 + "{\"type\":\"grammar\",\"sinceAppVersion\":\"0.1.0\"},"
                                 + "{\"type\":\"choice:truefalse\",\"sinceAppVersion\":\"0.2.0\"},"
                                 + "{\"type\":\"choice:guesswho\",\"sinceAppVersion\":\"0.2.0\"},"
-                                + "{\"type\":\"avatar\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"reading\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"swipe\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"build\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"speech:personalized\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"gaps:profile\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"choice:personalized\",\"sinceAppVersion\":null},"
-                                + "{\"type\":\"venn\",\"sinceAppVersion\":null}]}}");
+                                + "{\"type\":\"avatar\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"reading\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"swipe\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"build\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"speech:personalized\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"gaps:profile\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"choice:personalized\",\"sinceAppVersion\":\"0.3.0\"},"
+                                + "{\"type\":\"venn\",\"sinceAppVersion\":\"0.3.0\"}]}}");
 
         HttpResponse<String> missing = get("/api/v1/qualquer");
         assertThat(missing.statusCode()).isEqualTo(404);

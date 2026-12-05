@@ -25,13 +25,14 @@ import org.springframework.stereotype.Component;
 /**
  * Os Tipos que o {@code learning} atende, em {@code GET /api/v1/meta} (AD-6, AD-11), e como cada um
  * pode ser concluído sem correção. O {@code sinceAppVersion} é a tag do App que renderiza o Tipo
- * (nulo enquanto ela não existe). A publicação fora do perfil local recusa o Tipo sem ela ou acima
- * do {@code FLUVENY_MIN_APP_VERSION} do ambiente ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}). As
- * entradas {@code choice:<variant>} (história 3.1) fazem o mesmo para as variantes da Escolha que o
- * App 0.1.0 não renderiza, {@code speech:personalized} (história 3.6) para os campos novos da Fala,
- * {@code gaps:profile} (história 3.7) para a ficha e as respostas personalizadas das lacunas e
- * {@code choice:personalized} (história 3.8) para a Escolha corrigida pelo gosto; elas não são
- * Tipos e não entram em {@link #COMPLETIONS}.
+ * (nulo enquanto ela não existe; os Tipos do Épico 3 têm {@code 0.3.0}). A publicação fora do
+ * perfil local recusa o Tipo sem ela ou acima do {@code FLUVENY_MIN_APP_VERSION} do ambiente
+ * ({@code 422 UNSUPPORTED_ACTIVITY_TYPE}). As entradas {@code choice:<variant>} (história 3.1)
+ * fazem o mesmo para as variantes da Escolha que o App 0.1.0 não renderiza, {@code
+ * speech:personalized} (história 3.6) para os campos novos da Fala, {@code gaps:profile} (história
+ * 3.7) para a ficha e as respostas personalizadas das lacunas e {@code choice:personalized}
+ * (história 3.8) para a Escolha corrigida pelo gosto; elas não são Tipos e não entram em {@link
+ * #COMPLETIONS}.
  */
 @Component
 public class LearningActivityTypes implements ActivityTypeSource {
@@ -47,6 +48,14 @@ public class LearningActivityTypes implements ActivityTypeSource {
      * renderiza as variantes V/F e Guess Who da Escolha.
      */
     static final String APP_0_2_0 = "0.2.0";
+
+    /**
+     * A tag {@code v0.3.0} do {@code fluveny-app} (fim do Épico 3): a primeira versão do App que
+     * renderiza o Avatar, a Leitura, o Swipe, o Build a Sentence e o Diagrama de Venn, a Fala com
+     * escolhas ({@code speech:personalized}), a ficha do perfil das Lacunas ({@code gaps:profile})
+     * e a Escolha corrigida pelo gosto ({@code choice:personalized}).
+     */
+    static final String APP_0_3_0 = "0.3.0";
 
     /**
      * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.5 e
@@ -92,25 +101,25 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 new ActivityTypeSupport(
                         ChoiceActivity.variantSupportType(ChoiceActivity.VARIANT_GUESS_WHO),
                         APP_0_2_0),
-                // História 3.2: o Avatar, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(AvatarActivity.TYPE, null),
-                // História 3.3: a Leitura, sem a tag do App que a renderiza.
-                new ActivityTypeSupport(ReadingActivity.TYPE, null),
-                // História 3.4: o Swipe, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(SwipeActivity.TYPE, null),
-                // História 3.5: o Build a Sentence, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(BuildActivity.TYPE, null),
-                // História 3.6: a Fala com personalized, listener ou expressions, sem a tag do App
-                // que a renderiza.
-                new ActivityTypeSupport(SpeechActivity.PERSONALIZED_SUPPORT_TYPE, null),
+                // História 3.2: o Avatar, com a tag v0.3.0 do App.
+                new ActivityTypeSupport(AvatarActivity.TYPE, APP_0_3_0),
+                // História 3.3: a Leitura, com a tag v0.3.0 do App.
+                new ActivityTypeSupport(ReadingActivity.TYPE, APP_0_3_0),
+                // História 3.4: o Swipe, com a tag v0.3.0 do App.
+                new ActivityTypeSupport(SwipeActivity.TYPE, APP_0_3_0),
+                // História 3.5: o Build a Sentence, com a tag v0.3.0 do App.
+                new ActivityTypeSupport(BuildActivity.TYPE, APP_0_3_0),
+                // História 3.6: a Fala com personalized, listener ou expressions, com a tag v0.3.0
+                // do App.
+                new ActivityTypeSupport(SpeechActivity.PERSONALIZED_SUPPORT_TYPE, APP_0_3_0),
                 // História 3.7: a Lacuna com profile ou personalized (e o Extra Help da Resposta
-                // Livre com personalized), sem a tag do App que a renderiza.
-                new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, null),
-                // História 3.8: a Escolha corrigida pelo gosto do Swipe (personalized), sem a tag
-                // do App que a usa.
-                new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, null),
-                // História 3.11: o Diagrama de Venn, sem a tag do App que o renderiza.
-                new ActivityTypeSupport(VennActivity.TYPE, null));
+                // Livre com personalized), com a tag v0.3.0 do App.
+                new ActivityTypeSupport(GapsActivity.PROFILE_SUPPORT_TYPE, APP_0_3_0),
+                // História 3.8: a Escolha corrigida pelo gosto do Swipe (personalized), com a tag
+                // v0.3.0 do App.
+                new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, APP_0_3_0),
+                // História 3.11: o Diagrama de Venn, com a tag v0.3.0 do App.
+                new ActivityTypeSupport(VennActivity.TYPE, APP_0_3_0));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */
