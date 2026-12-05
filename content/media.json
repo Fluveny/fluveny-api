@@ -1,4 +1,48 @@
 {
+  "person-alex": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-mrs-wilson": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-mr-jones": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-lucy": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-prof-miller": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-prof-davis": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "person-prof-chen": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "poster-radio-dj": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "poster-soccer-coach": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "poster-book-club": {
+    "kind": "image",
+    "source": "bundled"
+  },
+  "poster-engineering-fair": {
+    "kind": "image",
+    "source": "bundled"
+  },
   "badge-campus-explorer": {
     "kind": "image",
     "source": "bundled"
