@@ -7,6 +7,6 @@
 # Esta lista serve para varreduras do histórico inteiro (gitleaks git sem
 # --log-opts). Os commits da sprint9 não geraram achados.
 
-# .env.example (commit 0dfe1dc, "docker: dockerization the api"): senha e
+# .env.example (commit a861e1a, antes 0dfe1dc, "docker: dockerization the api"): senha e
 # segredo JWT de exemplo do compose dev. Arquivo apagado na 1.1.
-0dfe1dc18cda0a9973290b23980ea182aecf2a4f:.env.example:generic-api-key:13
+a861e1a1cbb19797ed6c79419ffb2642b7302e06:.env.example:generic-api-key:13
