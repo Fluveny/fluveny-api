@@ -6,34 +6,73 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["activityKey", "type", "title"],
+  "x-fluveny-editor": {
+    "widget": "exclusiveGroup",
+    "exclusive": [["paragraphs", "posters", "entries"]]
+  },
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "reading" },
-    "title": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "reading",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
     "paragraphs": {
       "description": "Forma texto corrido: os parágrafos, na ordem, com Variáveis do Aluno, variantes de pronome e [[texto|expressionKey]].",
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
-      "items": { "$ref": "../text.schema.json" }
+      "items": { "$ref": "../text.schema.json" },
+      "x-fluveny-editor": {
+        "label": "Parágrafos",
+        "order": 4,
+        "help": "Forma texto corrido (ex. o diário de Alex): de 1 a 12 parágrafos, na ordem.",
+        "itemWidget": "textarea"
+      }
     },
     "signature": {
       "description": "A assinatura do texto corrido (ex. Alex); o App mostra \"— \" + assinatura. Só com paragraphs.",
-      "$ref": "../text.schema.json"
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Assinatura",
+        "order": 5,
+        "help": "Opcional: quem assina o texto (ex. Alex); o App mostra \"— Alex\". Só na forma texto corrido.",
+        "visibleWhen": { "field": "paragraphs", "present": true }
+      }
     },
     "posters": {
       "description": "Forma cartazes: um cartaz por vez, com a arte, o nome e o texto.",
       "type": "array",
       "minItems": 1,
       "maxItems": 8,
-      "items": { "$ref": "#/$defs/poster" }
+      "items": { "$ref": "#/$defs/poster" },
+      "x-fluveny-editor": {
+        "label": "Cartazes",
+        "order": 6,
+        "help": "Forma cartazes: de 1 a 8, um por vez, com a arte, o nome e o texto."
+      }
     },
     "entries": {
       "description": "Forma dicionário: os verbetes, com termo, significado e exemplos.",
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
-      "items": { "$ref": "#/$defs/entry" }
+      "items": { "$ref": "#/$defs/entry" },
+      "x-fluveny-editor": {
+        "label": "Verbetes",
+        "order": 7,
+        "help": "Forma dicionário: de 1 a 12 verbetes, com termo, significado e exemplos."
+      }
     }
   },
   "$defs": {
@@ -42,27 +81,48 @@
       "additionalProperties": false,
       "required": ["posterKey", "name", "text", "mediaKey", "alt"],
       "properties": {
-        "posterKey": { "$ref": "../key.schema.json" },
+        "posterKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do cartaz", "order": 1, "widget": "generatedKey" }
+        },
         "name": {
           "description": "O nome da pessoa do cartaz.",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Nome", "order": 2, "help": "O nome da pessoa do cartaz." }
         },
         "text": {
           "description": "O texto do cartaz.",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Texto", "order": 3, "widget": "textarea" }
         },
         "mediaKey": {
           "description": "A arte do cartaz: imagem que vem no App (kind image, source bundled).",
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Imagem",
+            "order": 4,
+            "help": "A arte do cartaz: imagem que vem no App, do catálogo de mídia.",
+            "widget": "media"
+          }
         },
         "alt": {
           "description": "Texto alternativo da imagem, em inglês: o que o leitor de tela anuncia (UX-DR140).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Texto alternativo",
+            "order": 5,
+            "help": "O que o leitor de tela anuncia, em inglês."
+          }
         },
         "attribution": {
           "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), em texto simples, exibida sob ela (ex. Photo: Autor, CC BY 4.0). [ASSUMPTION] a confirmar com Letras: atribuição em texto livre no cartaz.",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "Atribuição",
+            "order": 6,
+            "help": "Opcional: autor e licença da imagem, em texto simples, exibidos sob ela (ex. Photo: Autor, CC BY 4.0)."
+          }
         }
       }
     },
@@ -71,21 +131,35 @@
       "additionalProperties": false,
       "required": ["entryKey", "term", "meaning", "examples"],
       "properties": {
-        "entryKey": { "$ref": "../key.schema.json" },
+        "entryKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do verbete", "order": 1, "widget": "generatedKey" }
+        },
         "term": {
           "description": "O termo do verbete (ex. engineer).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Termo", "order": 2, "help": "Em inglês (ex. engineer)." }
         },
         "meaning": {
           "description": "O significado do termo.",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Significado",
+            "order": 3,
+            "help": "O significado do termo, em inglês."
+          }
         },
         "examples": {
           "description": "Os exemplos de uso.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4,
-          "items": { "$ref": "../text.schema.json" }
+          "items": { "$ref": "../text.schema.json" },
+          "x-fluveny-editor": {
+            "label": "Exemplos",
+            "order": 4,
+            "help": "De 1 a 4 exemplos de uso, em inglês."
+          }
         }
       }
     }

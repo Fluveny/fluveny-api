@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fluveny.fluveny_backend.content.draft.EditorForm;
 import com.fluveny.fluveny_backend.content.validation.ContentSchemas;
 import com.fluveny.fluveny_backend.content.validation.ContentSchemas.Resolved;
+import com.fluveny.fluveny_backend.content.validation.ContentValidator;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -19,15 +20,20 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * As anotações {@code x-fluveny-editor} do formulário de Atividade (história 8.4): toda propriedade
  * de conteúdo dos Tipos com formulário ({@link EditorForm#TYPES}), na raiz e em cada {@code $defs}
- * que o conteúdo usa (não o {@code answer}), tem {@code label} e {@code order}; a ordem não se
- * repete entre irmãos; o {@code widget} e o {@code itemWidget} estão no registro ({@link
- * EditorForm#WIDGETS}); o {@code refersTo} do {@code keyRef} aponta para uma lista de objetos com
- * chave gerada; todo {@code enum} tem {@code enumLabels} com os mesmos valores; e o {@code
- * visibleWhen} aponta para um campo com {@code enum} e só usa valores dele.
+ * que o conteúdo usa (não o {@code answer} nem os {@code $defs} que ele referencia), tem {@code
+ * label} e {@code order}; a ordem não se repete entre irmãos; o {@code widget} e o {@code
+ * itemWidget} estão no registro ({@link EditorForm#WIDGETS}); o {@code refersTo} do {@code keyRef}
+ * aponta para uma lista de objetos com chave gerada; todo {@code enum} tem {@code enumLabels} com
+ * os mesmos valores; o {@code visibleWhen} aponta para um campo com {@code enum} e só usa valores
+ * dele, ou pede a presença de um irmão opcional ({@code present}); as referências a item do Swipe
+ * ({@code whenLikes}, {@code swipeItemKey}) são {@code swipeItemRef}, com o formato do {@code
+ * itemKey} do Swipe; o {@code variableName} e o {@code emoji} só valem nos campos deles; e o {@code
+ * exclusive} da raiz (história 8.5) agrupa listas opcionais da Atividade.
  */
 class EditorAnnotationsTest {
 
@@ -40,13 +46,323 @@ class EditorAnnotationsTest {
 
     private static final String E = ContentSchemas.EDITOR;
 
-    /** Os {@code $defs} que só a Answer usa. */
-    private static final Set<String> ANSWER_DEFS = Set.of("answer", "answerItem");
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+    /** O {@code itemKey} do Swipe: o único campo {@code variableName}, e o formato do gosto. */
+    private static final JsonNode SWIPE_ITEM_KEY =
+            SCHEMAS.document(typeId("swipe")).at("/$defs/item/properties/itemKey");
+
+    /** O {@code emoji} do bloco dos Cartões: o único campo {@code emoji}. */
+    private static final JsonNode CARDS_EMOJI =
+            SCHEMAS.document(typeId("cards")).at("/$defs/block/properties/emoji");
+
+    /** Os {@code widget} que não valem como {@code itemWidget}. */
+    private static final Set<String> NOT_ITEM_WIDGETS =
+            Set.of("exclusiveGroup", "swipeItemRef", "variableName", "emoji");
+
+    /** As chaves que a anotação da raiz de um Tipo aceita. */
+    private static final Set<String> ROOT_KEYS = Set.of("widget", "exclusive");
+
+    /**
+     * Os {@code $defs} que só a Answer usa: o {@code answer} e os que ele referencia, direta ou
+     * indiretamente (o {@code answerItem}, o {@code placement} do Venn).
+     */
+    private static Set<String> answerDefs(JsonNode document) {
+        Set<String> defs = new HashSet<>();
+        Deque<String> pending = new ArrayDeque<>();
+        if (document.path("$defs").has("answer")) {
+            pending.add("answer");
+        }
+        while (!pending.isEmpty()) {
+            String name = pending.pop();
+            if (defs.add(name)) {
+                localRefs(document.path("$defs").path(name), pending);
+            }
+        }
+        return defs;
+    }
+
+    private static void localRefs(JsonNode node, Deque<String> out) {
+        if (node.isObject()) {
+            for (var property : node.properties()) {
+                String ref = property.getValue().asString("");
+                if (property.getKey().equals("$ref") && ref.startsWith("#/$defs/")) {
+                    out.add(ref.substring("#/$defs/".length()));
+                } else {
+                    localRefs(property.getValue(), out);
+                }
+            }
+        } else if (node.isArray()) {
+            node.forEach(child -> localRefs(child, out));
+        }
+    }
 
     @Test
     void theEditorTypesAreActivityTypes() {
-        assertThat(SCHEMAS.activityTypes()).containsAll(EditorForm.TYPES);
-        assertThat(EditorForm.TYPES).hasSize(9).doesNotHaveDuplicates();
+        assertThat(EditorForm.TYPES)
+                .hasSize(14)
+                .doesNotHaveDuplicates()
+                .containsExactlyInAnyOrderElementsOf(SCHEMAS.activityTypes());
+    }
+
+    /**
+     * A anotação da raiz de um Tipo é só o {@code exclusiveGroup}: cada grupo de {@code exclusive}
+     * tem ao menos duas propriedades opcionais da Atividade, e nenhuma está em dois grupos.
+     */
+    @TestFactory
+    List<DynamicTest> theRootAnnotationIsAnExclusiveGroup() {
+        return EditorForm.TYPES.stream()
+                .map(type ->
+                        DynamicTest.dynamicTest(
+                                type,
+                                () -> {
+                                    JsonNode root = SCHEMAS.document(typeId(type));
+                                    List<String> errors = new ArrayList<>();
+                                    checkRoot(type, typeId(type), root, errors);
+                                    assertThat(errors).isEmpty();
+                                }))
+                .toList();
+    }
+
+    /** A Leitura: só uma das três formas por vez, e a assinatura só com o texto corrido. */
+    @Test
+    void theReadingShowsOneShapeAtATime() {
+        JsonNode reading = SCHEMAS.document(typeId("reading"));
+        assertThat(reading.path(E).path("widget").asString()).isEqualTo("exclusiveGroup");
+        assertThat(reading.path(E).path("exclusive").toString())
+                .isEqualTo("[[\"paragraphs\",\"posters\",\"entries\"]]");
+        JsonNode visibleWhen = reading.at("/properties/signature").path(E).path("visibleWhen");
+        assertThat(visibleWhen.path("field").asString()).isEqualTo("paragraphs");
+        assertThat(visibleWhen.path("present").asBoolean(false)).isTrue();
+    }
+
+    /** O {@code itemKey} do Swipe é digitado (camelCase), e quem o cita escolhe entre eles. */
+    @Test
+    void theSwipeItemKeyIsTypedAndReferencedBySwipeItemRef() {
+        assertThat(
+                        SCHEMAS.document(typeId("swipe"))
+                                .at("/$defs/item/properties/itemKey")
+                                .path(E)
+                                .path("widget")
+                                .asString())
+                .isEqualTo("variableName");
+        assertThat(
+                        SCHEMAS.document(typeId("venn"))
+                                .at("/$defs/item/properties/swipeItemKey")
+                                .path(E)
+                                .path("widget")
+                                .asString())
+                .isEqualTo("swipeItemRef");
+        for (String[] where :
+                new String[][] {
+                    {"choice", "/$defs/personalized/properties/whenLikes"},
+                    {"gaps", "/$defs/personalizedAnswer/properties/whenLikes"},
+                    {"speech", "/$defs/personalized/properties/whenLikes"}
+                }) {
+            assertThat(
+                            SCHEMAS.document(typeId(where[0]))
+                                    .at(where[1])
+                                    .path(E)
+                                    .path("widget")
+                                    .asString())
+                    .as(where[0])
+                    .isEqualTo("swipeItemRef");
+        }
+    }
+
+    // --- As regras novas contra um schema quebrado (história 8.5) ---
+
+    /**
+     * Um objeto com {@code a} obrigatório, a lista {@code b}, o texto {@code c} e o enum {@code
+     * kind}.
+     */
+    private static final String OWNER =
+            "{\"type\":\"object\",\"required\":[\"a\"],\"properties\":{"
+                    + "\"a\":{\"type\":\"array\"},\"b\":{\"type\":\"array\"},"
+                    + "\"c\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"x\",\"y\"]}}}";
+
+    private static JsonNode json(String text) {
+        return MAPPER.readTree(text);
+    }
+
+    private static List<String> visibleWhen(String name, String visibleWhen) {
+        Deque<Resolved> ancestors = new ArrayDeque<>();
+        ancestors.push(new Resolved("test", json(OWNER)));
+        List<String> errors = new ArrayList<>();
+        checkVisibleWhen(name, json(visibleWhen), ancestors, "test." + name, errors);
+        return errors;
+    }
+
+    @Test
+    void visibleWhenPresentOnAnOptionalSiblingPasses() {
+        assertThat(visibleWhen("c", "{\"field\":\"b\",\"present\":true}")).isEmpty();
+        assertThat(visibleWhen("c", "{\"field\":\"kind\",\"in\":[\"x\"]}")).isEmpty();
+    }
+
+    @Test
+    void visibleWhenWithBothInAndPresentFails() {
+        assertThat(visibleWhen("c", "{\"field\":\"kind\",\"in\":[\"x\"],\"present\":true}"))
+                .isNotEmpty();
+    }
+
+    @Test
+    void visibleWhenPresentFalseFails() {
+        assertThat(visibleWhen("c", "{\"field\":\"b\",\"present\":false}")).isNotEmpty();
+    }
+
+    @Test
+    void visibleWhenPresentOnARequiredFieldOrOnItselfFails() {
+        assertThat(visibleWhen("c", "{\"field\":\"a\",\"present\":true}")).isNotEmpty();
+        assertThat(visibleWhen("b", "{\"field\":\"b\",\"present\":true}")).isNotEmpty();
+    }
+
+    private static List<String> root(String exclusive, String extra) {
+        JsonNode root =
+                json(
+                        "{\"required\":[\"a\"],\"properties\":{\"a\":{\"type\":\"array\"},"
+                                + "\"b\":{\"type\":\"array\"},\"c\":{\"type\":\"string\"},"
+                                + "\"d\":{\"type\":\"array\"}},\"x-fluveny-editor\":"
+                                + "{\"widget\":\"exclusiveGroup\",\"exclusive\":"
+                                + exclusive
+                                + extra
+                                + "}}");
+        List<String> errors = new ArrayList<>();
+        checkRoot("test", "test", root, errors);
+        return errors;
+    }
+
+    @Test
+    void anExclusiveGroupOfOptionalListsPasses() {
+        assertThat(root("[[\"b\",\"d\"]]", "")).isEmpty();
+    }
+
+    @Test
+    void anExclusiveWithARequiredMissingOrNonListPropertyFails() {
+        assertThat(root("[[\"a\",\"b\"]]", "")).isNotEmpty();
+        assertThat(root("[[\"b\",\"zz\"]]", "")).isNotEmpty();
+        assertThat(root("[[\"b\",\"c\"]]", "")).isNotEmpty();
+    }
+
+    @Test
+    void aStrayKeyInTheRootAnnotationFails() {
+        assertThat(root("[[\"b\",\"d\"]]", ",\"label\":\"Leitura\"")).isNotEmpty();
+    }
+
+    @Test
+    void anExclusiveGroupInsideTheActivityFails() {
+        List<String> errors = new ArrayList<>();
+        checkExclusiveOnlyAtRoot(
+                new Resolved(
+                        typeId("reading"),
+                        json("{\"x-fluveny-editor\":{\"widget\":\"exclusiveGroup\"}}")),
+                "test",
+                errors);
+        assertThat(errors).isNotEmpty();
+    }
+
+    @Test
+    void aWhenLikesWithoutSwipeItemRefFails() {
+        List<String> errors = new ArrayList<>();
+        checkKeyWidget("whenLikes", null, "test", errors);
+        checkKeyWidget("swipeItemKey", "textarea", "test", errors);
+        checkKeyWidget("otherKey", "swipeItemRef", "test", errors);
+        assertThat(errors).hasSize(3);
+    }
+
+    @Test
+    void aSwipeItemRefWithoutTheSwipeFormatFails() {
+        List<String> errors = new ArrayList<>();
+        checkStringWidget(
+                new Resolved("test", json("{\"type\":\"string\",\"maxLength\":40}")),
+                "swipeItemRef",
+                "test",
+                errors);
+        checkStringWidget(
+                new Resolved(
+                        "test",
+                        json("{\"type\":\"string\",\"pattern\":\"^[a-z]+$\",\"maxLength\":40}")),
+                "swipeItemRef",
+                "test",
+                errors);
+        assertThat(errors).hasSize(2);
+    }
+
+    @Test
+    void variableNameAndEmojiOnlyOnTheirFields() {
+        List<String> errors = new ArrayList<>();
+        JsonNode other = json("{\"type\":\"string\",\"pattern\":\"^[a-z]+$\"}");
+        checkPlacedWidget(other, "variableName", "test", errors);
+        checkPlacedWidget(other, "emoji", "test", errors);
+        checkPlacedWidget(SWIPE_ITEM_KEY, null, "test", errors);
+        checkPlacedWidget(CARDS_EMOJI, "textarea", "test", errors);
+        assertThat(errors).hasSize(4);
+        errors.clear();
+        checkPlacedWidget(SWIPE_ITEM_KEY, "variableName", "test", errors);
+        checkPlacedWidget(CARDS_EMOJI, "emoji", "test", errors);
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void theRichWidgetsAreNotItemWidgets() {
+        Resolved list = new Resolved("test", json("{\"type\":\"array\",\"items\":{}}"));
+        for (String widget : NOT_ITEM_WIDGETS) {
+            List<String> errors = new ArrayList<>();
+            checkItemWidget(list, json("{\"itemWidget\":\"" + widget + "\"}"), "test", errors);
+            assertThat(errors).as(widget).isNotEmpty();
+        }
+    }
+
+    private static String typeId(String type) {
+        return ContentSchemas.ID_PREFIX + "activities/" + type + ".schema.json";
+    }
+
+    private static void checkRoot(String type, String baseId, JsonNode root, List<String> errors) {
+        JsonNode editor = root.path(E);
+        if (editor.isMissingNode()) {
+            return;
+        }
+        if (!"exclusiveGroup".equals(editor.path("widget").asString(null))) {
+            errors.add(type + ": a raiz só leva o widget exclusiveGroup");
+        }
+        for (String key : editor.propertyNames()) {
+            if (!ROOT_KEYS.contains(key)) {
+                errors.add(type + ": chave fora do lugar na anotação da raiz (" + key + ")");
+            }
+        }
+        JsonNode groups = editor.path("exclusive");
+        if (!groups.isArray() || groups.isEmpty()) {
+            errors.add(type + ": exclusiveGroup sem exclusive");
+            return;
+        }
+        Set<String> required = new HashSet<>();
+        root.path("required").forEach(name -> required.add(name.asString()));
+        Set<String> seen = new HashSet<>();
+        for (JsonNode group : groups) {
+            if (!group.isArray() || group.size() < 2) {
+                errors.add(type + ": grupo de exclusive com menos de duas propriedades");
+                continue;
+            }
+            for (JsonNode name : group) {
+                String property = name.asString(null);
+                if (property == null || !root.path("properties").has(property)) {
+                    errors.add(type + ": exclusive com propriedade que não existe (" + name + ")");
+                } else if (required.contains(property)) {
+                    errors.add(type + ": exclusive com propriedade obrigatória (" + property + ")");
+                } else if (!seen.add(property)) {
+                    errors.add(type + ": " + property + " em dois grupos de exclusive");
+                } else {
+                    Resolved member =
+                            follow(new Resolved(baseId, root.path("properties").get(property)));
+                    if (member == null || !"array".equals(member.node().path("type").asString())) {
+                        errors.add(
+                                type
+                                        + ": exclusive com propriedade que não é lista ("
+                                        + property
+                                        + ")");
+                    }
+                }
+            }
+        }
     }
 
     @TestFactory
@@ -56,11 +372,7 @@ class EditorAnnotationsTest {
                         DynamicTest.dynamicTest(
                                 type,
                                 () -> {
-                                    String id =
-                                            ContentSchemas.ID_PREFIX
-                                                    + "activities/"
-                                                    + type
-                                                    + ".schema.json";
+                                    String id = typeId(type);
                                     Set<JsonNode> visited =
                                             Collections.newSetFromMap(new IdentityHashMap<>());
                                     List<String> errors = new ArrayList<>();
@@ -74,7 +386,7 @@ class EditorAnnotationsTest {
                                     // conferido).
                                     for (var def :
                                             SCHEMAS.document(id).path("$defs").properties()) {
-                                        if (!ANSWER_DEFS.contains(def.getKey())
+                                        if (!answerDefs(SCHEMAS.document(id)).contains(def.getKey())
                                                 && !visited.contains(def.getValue())) {
                                             errors.add(
                                                     type
@@ -108,14 +420,9 @@ class EditorAnnotationsTest {
     @Test
     void theAnswerIsNotAnnotated() {
         for (String type : EditorForm.TYPES) {
-            JsonNode defs =
-                    SCHEMAS.document(
-                                    ContentSchemas.ID_PREFIX
-                                            + "activities/"
-                                            + type
-                                            + ".schema.json")
-                            .path("$defs");
-            for (String name : ANSWER_DEFS) {
+            JsonNode document = SCHEMAS.document(typeId(type));
+            JsonNode defs = document.path("$defs");
+            for (String name : answerDefs(document)) {
                 assertThat(defs.path(name).toString()).as(type + " " + name).doesNotContain(E);
             }
         }
@@ -129,6 +436,7 @@ class EditorAnnotationsTest {
             Set<JsonNode> visited,
             List<String> errors) {
         visited.add(object.node());
+        checkExclusiveOnlyAtRoot(object, where, errors);
         ancestors.push(object);
         Set<Integer> orders = new HashSet<>();
         for (var property : object.node().path("properties").properties()) {
@@ -158,6 +466,11 @@ class EditorAnnotationsTest {
                 errors.add(at + ": widget fora do registro (" + editor.path("widget") + ")");
             }
             checkKeyWidget(name, widget, at, errors);
+            checkPlacedWidget(schema, widget, at, errors);
+            checkStringWidget(new Resolved(object.baseId(), schema), widget, at, errors);
+            if ("exclusiveGroup".equals(widget)) {
+                errors.add(at + ": exclusiveGroup só na raiz da Atividade");
+            }
             if ("keyRef".equals(widget)) {
                 checkRefersTo(editor.path("refersTo").asString(null), ancestors, at, errors);
             } else if (editor.has("refersTo")) {
@@ -166,7 +479,7 @@ class EditorAnnotationsTest {
             checkEnumLabels(schema, editor, at, errors);
             checkItemWidget(new Resolved(object.baseId(), schema), editor, at, errors);
             if (editor.has("visibleWhen")) {
-                checkVisibleWhen(editor.path("visibleWhen"), ancestors, at, errors);
+                checkVisibleWhen(name, editor.path("visibleWhen"), ancestors, at, errors);
             }
             Resolved child = content(new Resolved(object.baseId(), schema));
             if (child != null && !visited.contains(child.node())) {
@@ -227,26 +540,62 @@ class EditorAnnotationsTest {
         if (node == null || !"array".equals(node.node().path("type").asString())) {
             errors.add(at + ": itemWidget fora de uma lista");
         }
-        if (!EditorForm.WIDGETS.contains(editor.path("itemWidget").asString(null))) {
+        String itemWidget = editor.path("itemWidget").asString(null);
+        if (!EditorForm.WIDGETS.contains(itemWidget)) {
             errors.add(at + ": itemWidget fora do registro (" + editor.path("itemWidget") + ")");
+        } else if (NOT_ITEM_WIDGETS.contains(itemWidget)) {
+            errors.add(at + ": " + itemWidget + " não vale como itemWidget");
         }
     }
 
     /**
      * {@code visibleWhen: {field, in}}: {@code field} é o nome de uma propriedade com {@code enum}
      * no mesmo objeto ou, com {@code ../}, num objeto acima (como o {@code refersTo}); {@code in}
-     * tem só valores desse enum.
+     * tem só valores desse enum. Ou {@code visibleWhen: {field, present: true}}: o campo aparece só
+     * quando a chave {@code field} (qualquer propriedade opcional, no mesmo objeto ou acima, que
+     * não seja a própria) está presente.
      */
     private static void checkVisibleWhen(
-            JsonNode visibleWhen, Deque<Resolved> ancestors, String at, List<String> errors) {
+            String name,
+            JsonNode visibleWhen,
+            Deque<Resolved> ancestors,
+            String at,
+            List<String> errors) {
         String field = visibleWhen.path("field").asString(null);
         JsonNode in = visibleWhen.path("in");
-        if (field == null || field.isBlank() || !in.isArray() || in.isEmpty()) {
-            errors.add(at + ": visibleWhen precisa de field e de in não vazio");
+        boolean hasPresent = visibleWhen.has("present");
+        if (field == null || field.isBlank()) {
+            errors.add(at + ": visibleWhen sem field");
+            return;
+        }
+        if (hasPresent == visibleWhen.has("in")) {
+            errors.add(at + ": visibleWhen precisa de in ou de present, um só");
             return;
         }
         Resolved owner = owner(field, ancestors, at, errors);
         if (owner == null) {
+            return;
+        }
+        if (hasPresent) {
+            if (!visibleWhen.path("present").isBoolean()
+                    || !visibleWhen.path("present").asBoolean()) {
+                errors.add(at + ": visibleWhen.present só vale true");
+            }
+            if (!owner.node().path("properties").has(lastPart(field))) {
+                errors.add(at + ": visibleWhen.field não existe (" + field + ")");
+            }
+            if (field.equals(name)) {
+                errors.add(at + ": visibleWhen.present na própria propriedade");
+            }
+            for (JsonNode required : owner.node().path("required")) {
+                if (required.asString().equals(lastPart(field))) {
+                    errors.add(at + ": visibleWhen.present num campo obrigatório (" + field + ")");
+                }
+            }
+            return;
+        }
+        if (!in.isArray() || in.isEmpty()) {
+            errors.add(at + ": visibleWhen.in vazio");
             return;
         }
         JsonNode target = owner.node().path("properties").path(lastPart(field));
@@ -289,11 +638,18 @@ class EditorAnnotationsTest {
     }
 
     /**
-     * {@code activityKey} e {@code type} escondidos; toda outra chave é gerada, referência ou
-     * mídia.
+     * {@code activityKey} e {@code type} escondidos; referência a item do Swipe é {@code
+     * swipeItemRef}; toda outra chave é gerada, referência, nome de Variável (o {@code itemKey} do
+     * Swipe) ou mídia.
      */
     private static void checkKeyWidget(String name, String widget, String at, List<String> errors) {
-        if (name.equals("activityKey") || name.equals("type")) {
+        if (ContentValidator.SWIPE_ITEM_REFERENCES.contains(name)) {
+            if (!"swipeItemRef".equals(widget)) {
+                errors.add(at + ": referência a item do Swipe sem widget swipeItemRef");
+            }
+        } else if ("swipeItemRef".equals(widget)) {
+            errors.add(at + ": swipeItemRef fora de whenLikes e swipeItemKey");
+        } else if (name.equals("activityKey") || name.equals("type")) {
             if (!"hidden".equals(widget)) {
                 errors.add(at + ": precisa de widget hidden");
             }
@@ -303,8 +659,66 @@ class EditorAnnotationsTest {
             }
         } else if (name.endsWith("Key")
                 && !"generatedKey".equals(widget)
-                && !"keyRef".equals(widget)) {
-            errors.add(at + ": chave sem widget generatedKey ou keyRef");
+                && !"keyRef".equals(widget)
+                && !"variableName".equals(widget)) {
+            errors.add(at + ": chave sem widget generatedKey, keyRef ou variableName");
+        }
+    }
+
+    /**
+     * {@code variableName} e {@code swipeItemRef} são texto simples com o {@code pattern} do schema
+     * (o Painel valida com ele); {@code emoji} é texto simples.
+     */
+    private static void checkStringWidget(
+            Resolved property, String widget, String at, List<String> errors) {
+        if (widget == null || !Set.of("variableName", "swipeItemRef", "emoji").contains(widget)) {
+            return;
+        }
+        Resolved node = follow(property);
+        if (node == null || !"string".equals(node.node().path("type").asString())) {
+            errors.add(at + ": " + widget + " fora de um texto simples");
+        } else if (!"emoji".equals(widget) && !node.node().path("pattern").isString()) {
+            errors.add(at + ": " + widget + " sem pattern");
+        } else if ("swipeItemRef".equals(widget)
+                && (!node.node().path("pattern").equals(SWIPE_ITEM_KEY.path("pattern"))
+                        || !node.node()
+                                .path("maxLength")
+                                .equals(SWIPE_ITEM_KEY.path("maxLength")))) {
+            errors.add(at + ": swipeItemRef sem o pattern e o maxLength do itemKey do Swipe");
+        }
+    }
+
+    /**
+     * {@code variableName} só no {@code itemKey} do Swipe e {@code emoji} só no {@code emoji} dos
+     * Cartões, e os dois são obrigatórios lá.
+     */
+    private static void checkPlacedWidget(
+            JsonNode schema, String widget, String at, List<String> errors) {
+        checkOnlyAt(schema, widget, "variableName", SWIPE_ITEM_KEY, at, errors);
+        checkOnlyAt(schema, widget, "emoji", CARDS_EMOJI, at, errors);
+    }
+
+    private static void checkOnlyAt(
+            JsonNode schema,
+            String widget,
+            String expected,
+            JsonNode field,
+            String at,
+            List<String> errors) {
+        boolean isField = schema == field;
+        if (isField && !expected.equals(widget)) {
+            errors.add(at + ": precisa de widget " + expected);
+        } else if (!isField && expected.equals(widget)) {
+            errors.add(at + ": " + expected + " fora do campo dele");
+        }
+    }
+
+    /** {@code exclusiveGroup} só na raiz de um arquivo de Tipo, nunca num objeto de dentro. */
+    private static void checkExclusiveOnlyAtRoot(
+            Resolved object, String where, List<String> errors) {
+        if ("exclusiveGroup".equals(object.node().path(E).path("widget").asString(null))
+                && object.node() != SCHEMAS.document(object.baseId())) {
+            errors.add(where + ": exclusiveGroup só na raiz da Atividade");
         }
     }
 

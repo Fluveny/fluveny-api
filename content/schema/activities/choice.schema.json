@@ -144,7 +144,8 @@
           "x-fluveny-editor": {
             "label": "Quando o aluno gosta de",
             "order": 1,
-            "help": "O itemKey do Swipe; a entrada vale se o aluno marcou I LIKE nele."
+            "help": "O cartão do Swipe da Unidade; a entrada vale se o aluno marcou I LIKE nele.",
+            "widget": "swipeItemRef"
           }
         },
         "correctOptionKey": {

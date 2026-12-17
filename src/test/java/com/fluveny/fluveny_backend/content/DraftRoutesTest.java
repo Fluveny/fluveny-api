@@ -1,7 +1,9 @@
 package com.fluveny.fluveny_backend.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +33,7 @@ import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -65,6 +68,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -1257,9 +1261,10 @@ class DraftRoutesTest {
         String choice = "$.data.files['activities/choice.schema.json']";
         asSession(get(SCHEMA), token(Role.valueOf(role)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.editorTypes.length()").value(9))
+                .andExpect(jsonPath("$.data.editorTypes.length()").value(14))
                 .andExpect(jsonPath("$.data.editorTypes[0]").value("dialogue"))
                 .andExpect(jsonPath("$.data.editorTypes[8]").value("speech"))
+                .andExpect(jsonPath("$.data.editorTypes[13]").value("venn"))
                 .andExpect(
                         jsonPath(
                                         choice
@@ -1292,8 +1297,33 @@ class DraftRoutesTest {
                 .andExpect(jsonPath("$.data.files['unit.schema.json']").exists())
                 .andExpect(jsonPath("$.data.files['stage.schema.json']").exists())
                 .andExpect(jsonPath("$.data.files['activities/venn.schema.json']").exists())
-                .andExpect(jsonPath("$.data.widgets.length()").value(10))
-                .andExpect(jsonPath("$.data.widgets[0]").value("contentText"));
+                .andExpect(jsonPath("$.data.widgets.length()").value(14))
+                .andExpect(jsonPath("$.data.widgets[0]").value("contentText"))
+                .andExpect(
+                        jsonPath("$.data.widgets")
+                                .value(
+                                        hasItems(
+                                                "variableName",
+                                                "swipeItemRef",
+                                                "emoji",
+                                                "exclusiveGroup")))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['activities/reading.schema.json']"
+                                                + "['x-fluveny-editor'].exclusive[0]")
+                                .value(contains("paragraphs", "posters", "entries")))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['activities/reading.schema.json']"
+                                                + ".properties.signature"
+                                                + "['x-fluveny-editor'].visibleWhen.present")
+                                .value(true))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['activities/venn.schema.json']"
+                                                + ".$defs.item.properties.swipeItemKey"
+                                                + "['x-fluveny-editor'].widget")
+                                .value("swipeItemRef"));
         assertThat(this.store.calls).hasValue(0);
     }
 
@@ -1532,6 +1562,115 @@ class DraftRoutesTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.activity.revision").value(2));
         importDraft().andExpect(status().isOk()).andExpect(jsonPath("$.data.created").value(false));
+    }
+
+    /**
+     * O rascunho com o Swipe de {@link SwipeFixtures#ITEMS} no fim do Estágio 1 e o Venn {@code
+     * s3-compare} (coffee, tea, cake e sandwich) no fim do Estágio 2: sem pendência.
+     */
+    private ObjectNode importDraftWithSwipeAndVenn() throws Exception {
+        ObjectNode bundle = validBundle();
+        SwipeFixtures.addSwipe(bundle);
+        try (InputStream in =
+                DraftRoutesTest.class.getResourceAsStream(
+                        "/content-fixtures/activities/venn-activity-full.json")) {
+            ((ArrayNode) bundle.get("stages").get(1).get("activities")).add(MAPPER.readTree(in));
+        }
+        importBundle("unit-1", bundle).andExpect(status().isCreated());
+        return bundle;
+    }
+
+    /** Grava a Atividade (revisão 1) e devolve a resposta. */
+    private ResultActions saveActivity(JsonNode activity) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("revision", 1);
+        body.set("activity", activity);
+        return asSession(
+                        put(DRAFT + "/activities/" + activity.get("activityKey").asString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body.toString()),
+                        token(Role.CONTENT_CREATOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activity.revision").value(2));
+    }
+
+    private static final String S1_FILE = "units/unit-1/stages/s1-meet-alex.json";
+
+    private static final String S2_FILE = "units/unit-1/stages/s2-where-from.json";
+
+    /** A pendência {@code UNKNOWN_SWIPE_ITEM} no arquivo e no ponteiro. */
+    private static String unknownSwipeItem(String file, String pointer) {
+        return "$.data.problems[?(@.rule == 'UNKNOWN_SWIPE_ITEM' && @.file == '"
+                + file
+                + "' && @.pointer == '"
+                + pointer
+                + "')]";
+    }
+
+    private static ObjectNode choiceWithWhenLikes(ObjectNode bundle, String whenLikes) {
+        ObjectNode choice =
+                (ObjectNode) bundle.get("stages").get(1).get("activities").get(0).deepCopy();
+        assertThat(choice.get("activityKey").asString()).isEqualTo("s2-flags");
+        ((ObjectNode) choice.get("items").get(0))
+                .putArray("personalized")
+                .addObject()
+                .put("whenLikes", whenLikes)
+                .put("correctOptionKey", "japan");
+        return choice;
+    }
+
+    /**
+     * Gosto que não existe (história 8.5): um {@code whenLikes} sem Swipe da Unidade com esse item
+     * é gravado, e volta como pendência {@code UNKNOWN_SWIPE_ITEM} no ponteiro, não como erro.
+     */
+    @Test
+    void aChoiceWhenLikesOutsideTheUnitSwipesIsAProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        saveActivity(choiceWithWhenLikes(validBundle(), "tea"))
+                .andExpect(
+                        jsonPath(
+                                        unknownSwipeItem(
+                                                S2_FILE,
+                                                "/activities/0/items/0/personalized/0/whenLikes"))
+                                .isNotEmpty());
+    }
+
+    @Test
+    void aWhenLikesOfAUnitSwipeItemIsNoProblem() throws Exception {
+        ObjectNode bundle = importDraftWithSwipeAndVenn();
+        saveActivity(choiceWithWhenLikes(bundle, "tea"))
+                .andExpect(jsonPath("$.data.problems").isEmpty());
+    }
+
+    @Test
+    void aSpeechWhenLikesOutsideTheUnitSwipesIsAProblem() throws Exception {
+        ObjectNode bundle = importDraftWithSwipeAndVenn();
+        ObjectNode speech =
+                (ObjectNode) bundle.get("stages").get(0).get("activities").get(4).deepCopy();
+        assertThat(speech.get("type").asString()).isEqualTo("speech");
+        speech.putArray("personalized")
+                .addObject()
+                .put("whenLikes", "milk")
+                .put("target", "Milk, please.");
+        saveActivity(speech)
+                .andExpect(
+                        jsonPath(
+                                        unknownSwipeItem(
+                                                S1_FILE, "/activities/4/personalized/0/whenLikes"))
+                                .isNotEmpty());
+    }
+
+    @Test
+    void aVennSwipeItemKeyOutsideTheUnitSwipesIsAProblem() throws Exception {
+        ObjectNode bundle = importDraftWithSwipeAndVenn();
+        ObjectNode venn =
+                (ObjectNode) bundle.get("stages").get(1).get("activities").get(1).deepCopy();
+        assertThat(venn.get("type").asString()).isEqualTo("venn");
+        ((ObjectNode) venn.get("items").get(0)).put("swipeItemKey", "milk");
+        saveActivity(venn)
+                .andExpect(
+                        jsonPath(unknownSwipeItem(S2_FILE, "/activities/1/items/0/swipeItemKey"))
+                                .isNotEmpty());
     }
 
     @Test

@@ -7,20 +7,50 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "items", "xp"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "venn" },
-    "title": { "$ref": "../text.schema.json" },
-    "prompt": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "venn",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
+    "prompt": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Instrução",
+        "order": 4,
+        "help": "Opcional: a instrução acima da Atividade, em inglês."
+      }
+    },
     "items": {
       "description": "Os itens do banco, na ordem do conteúdo (e do resultado).",
       "type": "array",
       "minItems": 2,
       "maxItems": 8,
-      "items": { "$ref": "#/$defs/item" }
+      "items": { "$ref": "#/$defs/item" },
+      "x-fluveny-editor": {
+        "label": "Itens",
+        "order": 5,
+        "help": "De 2 a 8 itens do banco, na ordem do conteúdo; cada um aponta para um cartão do Swipe da Unidade."
+      }
     },
     "xp": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "x-fluveny-editor": {
+        "label": "XP",
+        "order": 6,
+        "help": "Quantos pontos de experiência a Atividade vale."
+      }
     }
   },
   "$defs": {
@@ -29,26 +59,58 @@
       "additionalProperties": false,
       "required": ["itemKey", "swipeItemKey", "label", "alexLikes", "sentences"],
       "properties": {
-        "itemKey": { "$ref": "../key.schema.json" },
+        "itemKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do item", "order": 1, "widget": "generatedKey" }
+        },
         "swipeItemKey": {
           "description": "O itemKey de um cartão do Swipe da Unidade, no formato de {likes.<item>} (ex. coffee): o gosto do aluno que a correção lê. Único na Atividade.",
           "type": "string",
           "pattern": "^[a-z][a-zA-Z0-9]*$",
-          "maxLength": 40
+          "maxLength": 40,
+          "x-fluveny-editor": {
+            "label": "Item do Swipe",
+            "order": 2,
+            "help": "O cartão do Swipe da Unidade cujo gosto do aluno a correção lê. Único na Atividade.",
+            "widget": "swipeItemRef"
+          }
         },
         "label": {
           "description": "O nome do item no banco (ex. coffee).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Nome no banco",
+            "order": 3,
+            "help": "Em inglês (ex. coffee)."
+          }
         },
         "alexLikes": {
           "description": "Se Alex gosta do item.",
           "type": "boolean",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Alex gosta",
+            "order": 4,
+            "help": "Se Alex gosta do item; com o gosto do aluno, decide a área certa."
+          }
         },
-        "sentences": { "$ref": "#/$defs/sentences" },
+        "sentences": {
+          "$ref": "#/$defs/sentences",
+          "x-fluveny-editor": {
+            "label": "Frases de comparação",
+            "order": 5,
+            "help": "Uma frase para cada área certa; o aluno vê a do resultado (Your comparison)."
+          }
+        },
         "justification": {
           "$ref": "../text.schema.json",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Justificativa",
+            "order": 6,
+            "help": "Opcional: por que o item vai nessa área; o aluno vê depois de responder.",
+            "widget": "textarea"
+          }
         }
       }
     },
@@ -60,19 +122,39 @@
       "properties": {
         "both": {
           "description": "Os dois gostam (ex. We both like coffee.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Os dois gostam",
+            "order": 1,
+            "help": "Ex. We both like coffee."
+          }
         },
         "student": {
           "description": "Só o aluno gosta (ex. I like coffee, but Alex doesn't.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Só o aluno gosta",
+            "order": 2,
+            "help": "Ex. I like coffee, but Alex doesn't."
+          }
         },
         "alex": {
           "description": "Só Alex gosta (ex. Alex likes coffee, but I don't.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Só Alex gosta",
+            "order": 3,
+            "help": "Ex. Alex likes coffee, but I don't."
+          }
         },
         "neither": {
           "description": "Nenhum dos dois gosta (ex. I don't like coffee, and Alex doesn't either.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Nenhum dos dois gosta",
+            "order": 4,
+            "help": "Ex. I don't like coffee, and Alex doesn't either."
+          }
         }
       }
     },

@@ -7,23 +7,51 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "instruction", "items", "menuTitle"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "swipe" },
-    "title": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "swipe",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
     "instruction": {
       "description": "A pergunta de cada cartão (ex. Do you like it?).",
-      "$ref": "../text.schema.json"
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Pergunta",
+        "order": 4,
+        "help": "A pergunta de cada cartão, em inglês (ex. Do you like it?)."
+      }
     },
     "items": {
       "description": "Os cartões, na ordem da tela.",
       "type": "array",
       "minItems": 2,
       "maxItems": 10,
-      "items": { "$ref": "#/$defs/item" }
+      "items": { "$ref": "#/$defs/item" },
+      "x-fluveny-editor": {
+        "label": "Cartões",
+        "order": 5,
+        "help": "De 2 a 10 cartões, na ordem da tela."
+      }
     },
     "menuTitle": {
       "description": "O título do cartão do fim (ex. Your menu).",
-      "$ref": "../text.schema.json"
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título do menu",
+        "order": 6,
+        "help": "O título do cartão do fim, em inglês (ex. Your menu)."
+      }
     }
   },
   "$defs": {
@@ -36,19 +64,40 @@
           "description": "A Variável do Aluno que a escolha grava ({likes.<itemKey>}): camelCase, começando por letra minúscula, sem ponto nem hífen (ex. coffee, orangeJuice). Formato estável, lido pelas histórias 3.6, 3.7 e 3.11; o mesmo itemKey em dois Swipes é o mesmo item.",
           "type": "string",
           "pattern": "^[a-z][a-zA-Z0-9]*$",
-          "maxLength": 40
+          "maxLength": 40,
+          "x-fluveny-editor": {
+            "label": "Nome da Variável",
+            "order": 1,
+            "help": "Vira {likes.<nome>} nas frases e é o item que Escolha, Lacunas, Fala e Venn citam: em inglês, camelCase, sem espaço nem hífen (ex. coffee, orangeJuice). Não mude depois de publicado.",
+            "widget": "variableName"
+          }
         },
         "label": {
           "description": "O nome do item no cartão (ex. coffee).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Nome no cartão",
+            "order": 2,
+            "help": "Em inglês (ex. coffee)."
+          }
         },
         "likeSentence": {
           "description": "A frase do menu com I LIKE (ex. I like coffee.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Frase com I LIKE",
+            "order": 3,
+            "help": "A frase do menu para quem gosta (ex. I like coffee.)."
+          }
         },
         "dislikeSentence": {
           "description": "A frase do menu com I DON'T LIKE (ex. I don't like coffee.).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Frase com I DON'T LIKE",
+            "order": 4,
+            "help": "A frase do menu para quem não gosta (ex. I don't like coffee.)."
+          }
         }
       }
     }

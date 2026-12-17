@@ -841,9 +841,10 @@ public final class ContentValidator {
     /**
      * Os campos que apontam para o {@code itemKey} de um cartão do Swipe: o {@code whenLikes} das
      * entradas {@code personalized} (história 3.8) e o {@code swipeItemKey} do item do Diagrama de
-     * Venn (história 3.11).
+     * Venn (história 3.11). O {@code EditorAnnotationsTest} exige o widget {@code swipeItemRef}
+     * neles (história 8.5).
      */
-    private static final Set<String> SWIPE_ITEM_REFERENCES = Set.of("whenLikes", "swipeItemKey");
+    public static final Set<String> SWIPE_ITEM_REFERENCES = Set.of("whenLikes", "swipeItemKey");
 
     /** Se o valor tem o formato do {@code itemKey} do Swipe (o de {@code {likes.<item>}}). */
     private static boolean isSwipeItemKey(String itemKey) {

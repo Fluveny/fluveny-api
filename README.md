@@ -159,7 +159,7 @@ O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unida
 
 ### `x-fluveny-editor`
 
-O formulário de Atividade do Painel (história 8.4) é guiado pelo JSON Schema. Cada propriedade de conteúdo dos Tipos com formulário (`EditorForm.TYPES`: `dialogue`, `expression`, `grammar`, `free`, `gaps`, `choice`, `match`, `build` e `speech`), na raiz e nos `$defs` que o conteúdo usa (não em `answer`/`answerItem`), leva:
+O formulário de Atividade do Painel (história 8.4) é guiado pelo JSON Schema. Cada propriedade de conteúdo dos Tipos com formulário (`EditorForm.TYPES`, os 14 Tipos: `dialogue`, `expression`, `grammar`, `free`, `gaps`, `choice`, `match`, `build` e `speech` desde a história 8.4; `avatar`, `swipe`, `reading`, `cards` e `venn` desde a 8.5), na raiz e nos `$defs` que o conteúdo usa (não em `answer`/`answerItem` nem no `placement` da Answer do Venn), leva:
 
 ```json
 "x-fluveny-editor": {
@@ -171,18 +171,28 @@ O formulário de Atividade do Painel (história 8.4) é guiado pelo JSON Schema.
 }
 ```
 
+ou, no `visibleWhen` de presença, `{"field": "<irmão ou ../campo>", "present": true}`. Na raiz da Atividade (não numa propriedade), só o grupo exclusivo:
+
+```json
+"x-fluveny-editor": {"widget": "exclusiveGroup", "exclusive": [["paragraphs", "posters", "entries"]]}
+```
+
 - `label` e `order` são obrigatórios, e `order` não se repete entre irmãos. A exceção é a raiz do `text.schema.json`, que só leva `{"widget": "contentText"}` (o rótulo é o do campo que o referencia).
 - Sem `widget`, o Painel deduz o componente do schema (texto do conteúdo, inteiro, `enum`, lista, objeto, booleano). Um `widget` explícito vence a dedução. Num `$ref` ao texto do conteúdo, `textarea` é o `contentText` em várias linhas (as formas `{he, she, they}` continuam valendo).
 - `itemWidget` vale para cada item de uma lista, que continua `list` (ex.: `itemWidget: "textarea"` nas `lines` das Lacunas e do Extra Help).
 - `enumLabels` é obrigatório em todo campo com `enum`, com exatamente os valores do `enum` como chaves: o rótulo pt-BR de cada valor (o valor gravado continua o do schema).
-- `visibleWhen` mostra o campo só quando o campo `field` tem um dos valores de `in`. `field` é o nome de uma propriedade com `enum` no mesmo objeto ou, com `../`, num objeto acima (a mesma regra do `refersTo`); `in` só tem valores desse `enum`. Campo de condição ausente vale o primeiro valor do `enum` (o `variant` ausente da Escolha é `vocab`). Hoje: `bank` das Lacunas (`mode` em `bank`) e o `personalized` do item da Escolha (`../variant` em `vocab` ou `qa`). A validação, a projeção, a publicação e o `ActivityFidelityTest` ignoram a anotação; o JSON publicado e o hash não mudam. O `EditorAnnotationsTest` trava: propriedade sem anotação (também nos ramos de `oneOf`/`anyOf`/`allOf` com `properties`), `order` repetida, `widget` ou `itemWidget` fora do registro, `refersTo` que não aponta para uma lista de objetos com chave gerada, `enum` sem `enumLabels` ou com chaves diferentes dos valores, `visibleWhen` com `field` que não existe ou `in` fora do `enum`, `activityKey`/`type` sem `hidden`, `mediaKey` sem `media` e chave (`…Key`) sem `generatedKey` nem `keyRef`.
+- `visibleWhen` mostra o campo só quando o campo `field` tem um dos valores de `in`. `field` é o nome de uma propriedade com `enum` no mesmo objeto ou, com `../`, num objeto acima (a mesma regra do `refersTo`); `in` só tem valores desse `enum`. Campo de condição ausente vale o primeiro valor do `enum` (o `variant` ausente da Escolha é `vocab`). Hoje: `bank` das Lacunas (`mode` em `bank`) e o `personalized` do item da Escolha (`../variant` em `vocab` ou `qa`). Com `present: true`, o campo aparece só quando a chave `field` está presente no JSON (qualquer valor, como no `READING_SHAPE_MISMATCH`: presença da chave, não lista com itens); `field` segue a mesma regra de caminho, é opcional e não é a própria propriedade. Hoje: a `signature` da Leitura só com `paragraphs`.
+- `exclusive` (raiz, com `widget: "exclusiveGroup"`): cada grupo lista propriedades opcionais da Atividade das quais só uma vale por vez; o Painel mostra a escolha da forma e só os campos dela, e, ao trocar a forma, tira do JSON as outras listas e a `signature` (que só vale com `paragraphs`). Hoje: a Leitura (`paragraphs`, `posters` ou `entries`; a regra continua no `READING_SHAPE_MISMATCH` do `ContentValidator`).
+- `swipeItemRef`: as opções saem do próprio Painel, que varre o rascunho (`GET /api/v1/admin/content/drafts/{unitKey}`) atrás dos `itemKey` das Atividades `swipe` de todos os Estágios; não há rota própria.
+
+A validação, a projeção, a publicação e o `ActivityFidelityTest` ignoram a anotação; o JSON publicado e o hash não mudam. O `EditorAnnotationsTest` trava: propriedade sem anotação (também nos ramos de `oneOf`/`anyOf`/`allOf` com `properties`), `order` repetida, `widget` ou `itemWidget` fora do registro, `refersTo` que não aponta para uma lista de objetos com chave gerada, `enum` sem `enumLabels` ou com chaves diferentes dos valores, `visibleWhen` com `field` que não existe ou `in` fora do `enum`, `visibleWhen` sem exatamente um de `in` e `present` (e `present` diferente de `true`, num campo obrigatório ou na própria propriedade), `activityKey`/`type` sem `hidden`, `mediaKey` sem `media`, chave (`…Key`) sem `generatedKey`, `keyRef` ou `variableName`, `whenLikes`/`swipeItemKey` (a lista `ContentValidator.SWIPE_ITEM_REFERENCES`) sem `swipeItemRef` ou sem o `pattern` e o `maxLength` do `itemKey` do Swipe (e `swipeItemRef` em outro campo), `variableName` fora do `itemKey` do Swipe e `emoji` fora do `emoji` dos Cartões (e os dois faltando lá), `exclusiveGroup`, `swipeItemRef`, `variableName` ou `emoji` como `itemWidget`, `exclusiveGroup` fora da raiz, chave estranha na anotação da raiz e `exclusive` com propriedade inexistente, obrigatória, que não é lista ou em dois grupos. Os `$defs` sem anotação são o `answer` e os que ele referencia.
 
 Registro de `widget` (único, em `EditorForm.WIDGETS`; nome novo entra aqui, no registro e no Painel, cuja CI falha com `widget` desconhecido):
 
 | `widget` | Componente |
 |---|---|
 | `hidden` | Não aparece: `activityKey` e `type`, que o servidor já preencheu. |
-| `generatedKey` | Chave de item (`itemKey`, `optionKey`, `wordKey`…): não editável, vem de `POST .../drafts/{unitKey}/keys` ao acrescentar o item. É kebab-case; as chaves camelCase dos cartões do Swipe (formato de `{likes.<item>}`) ficam para a 8.5. |
+| `generatedKey` | Chave de item (`itemKey`, `optionKey`, `wordKey`…): não editável, vem de `POST .../drafts/{unitKey}/keys` ao acrescentar o item. É kebab-case; o `itemKey` do Swipe é `variableName`. |
 | `keyRef` | Escolhe uma chave de uma lista irmã (`correctOptionKey`, `correctResponseKey`). `refersTo` é o caminho da lista a partir do objeto da propriedade; cada `..` sobe um objeto (a lista entre eles não conta): `options` no item da Escolha, `../responses` no item do Associar. |
 | `media` | Escolhe um `mediaKey` do catálogo de mídia. |
 | `contentText` | Texto do conteúdo (`$ref` ao `text.schema.json`): string ou `{he, she, they}` lado a lado. Deduzido do `$ref`; o `text.schema.json` o declara na raiz, e `he`, `she` e `they` têm rótulo e ordem. |
@@ -191,8 +201,12 @@ Registro de `widget` (único, em `EditorForm.WIDGETS`; nome novo entra aqui, no 
 | `enum` | Lista de valores do `enum`. |
 | `list` | Lista de itens, com acrescentar, remover e reordenar. |
 | `object` | Grupo de campos de um objeto. |
+| `variableName` | Nome de Variável digitado pelo Criador (não gerado), validado pelo `pattern` do schema: o `itemKey` do Swipe, camelCase (ex. `coffee`, `orangeJuice`), que vira `{likes.<itemKey>}`. A rota `keys` continua só kebab-case. |
+| `swipeItemRef` | Escolhe entre os `itemKey` dos Swipes da mesma Unidade no rascunho: `whenLikes` (Escolha, Lacunas, Fala) e `swipeItemKey` (Venn). Valor fora da lista continua válido para o schema; o Painel mostra "item não encontrado", e o rascunho traz a pendência `UNKNOWN_SWIPE_ITEM` no ponteiro (a regra do `ContentValidator` das histórias 3.8 e 3.11, que a 8.5 chamava de `SWIPE_ITEM_NOT_FOUND`). |
+| `emoji` | Texto curto de um emoji, sem placeholder nem marcação: o `emoji` do bloco dos Cartões. |
+| `exclusiveGroup` | Só na raiz da Atividade, com `exclusive`: a escolha entre listas que não valem juntas (a forma da Leitura). |
 
-Os 5 Tipos da história 8.5 (Avatar, Swipe, Leitura, Cartões e Venn) ainda não têm anotação nem formulário: um Tipo fora de `editorTypes` abre só para leitura no Painel até a 8.5, que acrescenta os componentes próprios.
+Desde a história 8.5, os 14 Tipos têm anotação e estão em `editorTypes`. Tipo novo entra com as anotações no schema e em `EditorForm.TYPES`; sem isso, o Painel o abre só para leitura.
 
 ### Rotas do aluno
 
