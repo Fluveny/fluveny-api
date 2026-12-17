@@ -394,7 +394,8 @@ public class UnitDrafts {
 
     /**
      * Troca o título e a frase de conclusão do Estágio, se {@code revision} é a gravada; o {@code
-     * stageKey} e as Atividades não mudam. {@code completion} vazio ou ausente tira a frase.
+     * stageKey} e as Atividades não mudam. {@code completion} ausente mantém a frase gravada (que
+     * pode ter as formas {@code {he, she, they}}); vazio tira a frase.
      *
      * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 400
      *     VALIDATION_FAILED}, {@code 404 DRAFT_NOT_FOUND}, {@code 404 STAGE_NOT_FOUND} ou {@code
@@ -413,7 +414,9 @@ public class UnitDrafts {
         }
         ObjectNode stage = (ObjectNode) parse(stored.json());
         stage.put("title", text);
-        setCompletion(stage, completion);
+        if (completion != null) {
+            setCompletion(stage, completion);
+        }
         this.store
                 .updateIfRevision(stored.id(), revision, write(stage), author, now())
                 .orElseThrow(() -> stageConflict(unitKey, stageKey, revision));

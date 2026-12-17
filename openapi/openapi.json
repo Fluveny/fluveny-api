@@ -4706,7 +4706,7 @@
         "tags" : [ "content-drafts" ]
       },
       "put" : {
-        "description" : "Troca o título e a frase de conclusão (completion; vazia ou ausente tira a frase) do Estágio se revision é a do Estágio; a revisão sobe 1, stageKey e Atividades não mudam. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "description" : "Troca o título e a frase de conclusão (completion; ausente mantém a gravada, vazia tira a frase) do Estágio se revision é a do Estágio; a revisão sobe 1, stageKey e Atividades não mudam. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
         "operationId" : "saveStageDraft",
         "parameters" : [ {
           "in" : "path",

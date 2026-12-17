@@ -161,8 +161,8 @@ class DraftController {
     @Operation(
             operationId = "saveStageDraft",
             description =
-                    "Troca o título e a frase de conclusão (completion; vazia ou ausente tira a"
-                            + " frase) do Estágio se revision é a do Estágio; a revisão sobe 1,"
+                    "Troca o título e a frase de conclusão (completion; ausente mantém a gravada,"
+                            + " vazia tira a frase) do Estágio se revision é a do Estágio; a revisão sobe 1,"
                             + " stageKey e Atividades não mudam. Revisão velha: 409"
                             + " DRAFT_CONFLICT, com o Estágio atual em current. Estágio"
                             + " inexistente: 404 STAGE_NOT_FOUND."
@@ -264,7 +264,7 @@ class DraftController {
     /**
      * @param revision a revisão lida do Estágio
      * @param title o título novo
-     * @param completion a frase nova; vazia ou ausente tira a frase
+     * @param completion a frase nova; ausente mantém a gravada, vazia tira a frase
      */
     @Schema(name = "StageDraftWrite")
     record StageWrite(

@@ -741,6 +741,11 @@ class DraftRoutesTest {
                 .andExpect(jsonPath("$.data.unitRevision").value(1));
         send(put(DRAFT + "/stages/s1-meet-alex"), "{\"revision\":2,\"title\":\"Meet Alex\"}")
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stage.stage.completion").value("Done."));
+        send(
+                        put(DRAFT + "/stages/s1-meet-alex"),
+                        "{\"revision\":3,\"title\":\"Meet Alex\",\"completion\":\"\"}")
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.stage.stage.completion").doesNotExist());
         expectProblem(
                         send(
@@ -749,7 +754,7 @@ class DraftRoutesTest {
                         409,
                         "DRAFT_CONFLICT")
                 .andExpect(jsonPath("$.current.stageKey").value("s1-meet-alex"))
-                .andExpect(jsonPath("$.current.revision").value(3));
+                .andExpect(jsonPath("$.current.revision").value(4));
         expectProblem(
                 send(put(DRAFT + "/stages/nao-existe"), "{\"revision\":1,\"title\":\"X\"}"),
                 404,
