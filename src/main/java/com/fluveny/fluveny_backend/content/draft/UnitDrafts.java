@@ -226,6 +226,45 @@ public class UnitDrafts {
     }
 
     /**
+     * O rascunho remontado para a prévia da equipe (história 8.8), lido de uma vez: o pacote, as
+     * pendências dele, a revisão da parte Unidade, as partes Estágio e Atividade (com a revisão de
+     * cada uma, na mesma ordem do pacote) e a hora da última gravação de qualquer parte. Só lê.
+     *
+     * @param revision a revisão da parte {@code UNIT}
+     * @param updatedAt a gravação mais recente entre todas as partes
+     * @param stages as partes, na ordem de {@code bundle.stages}
+     */
+    public record PreviewSnapshot(
+            long revision,
+            Instant updatedAt,
+            ObjectNode bundle,
+            List<StageDraft> stages,
+            List<ContentProblem> problems) {}
+
+    /**
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID} ou {@code 404
+     *     DRAFT_NOT_FOUND}
+     */
+    public PreviewSnapshot previewSnapshot(String unitKey) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        List<UnitDraftEntry> entries = this.store.findByUnit(unitKey);
+        Assembled assembled = assemble(unitKey, entries);
+        Instant updatedAt =
+                entries.stream()
+                        .map(UnitDraftEntry::updatedAt)
+                        .filter(Objects::nonNull)
+                        .max(Comparator.naturalOrder())
+                        .orElse(assembled.unit().updatedAt());
+        return new PreviewSnapshot(
+                assembled.unit().revision(),
+                updatedAt,
+                assembled.bundle(),
+                assembled.stages(),
+                problems(unitKey, assembled.bundle()));
+    }
+
+    /**
      * Grava uma Atividade do rascunho, se {@code revision} é a gravada. Conteúdo incompleto é
      * gravado; as pendências do rascunho inteiro vão na resposta.
      *

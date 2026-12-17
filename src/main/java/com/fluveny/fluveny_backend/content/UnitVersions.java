@@ -12,11 +12,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -157,7 +159,8 @@ public class UnitVersions {
                         version.createdAt(),
                         text(unit.get("title")),
                         stages,
-                        expressions);
+                        expressions,
+                        RemoteMedia.usedBy(bundle));
         synchronized (this.parsed) {
             this.parsed.put(version.id(), content);
         }
@@ -172,6 +175,8 @@ public class UnitVersions {
      * O conteúdo completo de uma Versão de Unidade.
      *
      * @param stages na ordem do conteúdo
+     * @param media as imagens {@code remote} do catálogo de mídia da versão, só com a URL, por
+     *     {@code mediaKey} (história 8.6); as {@code bundled} ficam de fora
      */
     public record Content(
             String versionId,
@@ -180,11 +185,13 @@ public class UnitVersions {
             Instant createdAt,
             ContentText title,
             List<Stage> stages,
-            List<UsefulExpression> usefulExpressions) {
+            List<UsefulExpression> usefulExpressions,
+            Map<String, RemoteMedia> media) {
 
         public Content {
             stages = List.copyOf(stages);
             usefulExpressions = List.copyOf(usefulExpressions);
+            media = Collections.unmodifiableMap(new TreeMap<>(media));
         }
     }
 

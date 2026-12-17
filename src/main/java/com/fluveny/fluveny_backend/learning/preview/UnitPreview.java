@@ -1,7 +1,9 @@
 package com.fluveny.fluveny_backend.learning.preview;
 
 import com.fluveny.fluveny_backend.content.ContentActivities;
+import com.fluveny.fluveny_backend.content.DraftPreviews;
 import com.fluveny.fluveny_backend.content.UnitVersions;
+import com.fluveny.fluveny_backend.content.activity.Answer;
 import com.fluveny.fluveny_backend.content.render.PronounSet;
 import com.fluveny.fluveny_backend.learning.grading.GradeResult;
 import com.fluveny.fluveny_backend.learning.grading.Grader;
@@ -13,6 +15,7 @@ import com.fluveny.fluveny_backend.platform.web.ErrorCode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,12 +25,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A prévia da equipe (história 4.4, FR-30, AD-6, AD-7, AD-8): as Unidades e as Versões que a equipe
- * pode ver, a Versão completa e a correção pelo mesmo {@link Grader#grade}, com as Variáveis e o
- * Conjunto de pronomes de exemplo. Só lê: nada aqui grava Progresso, XP, recibo, evento, Badge nem
- * conclusão, e nada publica evento de aplicação.
+ * A prévia da equipe (histórias 4.4 e 8.8, FR-30, AD-6, AD-7, AD-8): as Unidades e as Versões que a
+ * equipe pode ver, a Versão completa, o rascunho atual com as pendências e a correção pelo mesmo
+ * {@link Grader#grade}, com as Variáveis e o Conjunto de pronomes de exemplo. Só lê: nada aqui
+ * grava Progresso, XP, recibo, evento, Badge nem conclusão, nada muda o rascunho e nada publica
+ * evento de aplicação.
  *
  * <p>Com {@code fluveny.preview.include-unpublished=true} (homologação e o perfil {@code local}), a
  * equipe vê todas as versões gravadas; sem ela (produção, o padrão), só a publicada de cada
@@ -39,23 +46,35 @@ public class UnitPreview {
     /** Versão fora do que a lista da prévia mostra, ou inexistente. */
     public static final String UNIT_VERSION_NOT_FOUND = "UNIT_VERSION_NOT_FOUND";
 
-    /** O formato do id da versão (AD-4). */
+    /** Atividade do rascunho com pendência: não há o que corrigir (história 8.8). */
+    public static final String PREVIEW_ACTIVITY_HAS_PROBLEMS = "PREVIEW_ACTIVITY_HAS_PROBLEMS";
+
+    /** A prévia do rascunho está velha: o mesmo código do editor (história 8.8). */
+    public static final String DRAFT_CONFLICT = "DRAFT_CONFLICT";
+
     private static final Logger log = LoggerFactory.getLogger(UnitPreview.class);
 
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+    /** O formato do id da versão (AD-4). */
     private static final Pattern VERSION_ID = Pattern.compile("^sha256:[0-9a-f]{64}$");
 
     private final UnitVersions versions;
 
     private final ContentActivities activities;
 
+    private final DraftPreviews drafts;
+
     private final boolean includeUnpublished;
 
     UnitPreview(
             UnitVersions versions,
             ContentActivities activities,
+            DraftPreviews drafts,
             @Value("${fluveny.preview.include-unpublished:false}") boolean includeUnpublished) {
         this.versions = versions;
         this.activities = activities;
+        this.drafts = drafts;
         this.includeUnpublished = includeUnpublished;
     }
 
@@ -137,7 +156,115 @@ public class UnitPreview {
                 content.createdAt(),
                 visible.published(),
                 content.stages(),
-                content.usefulExpressions());
+                content.usefulExpressions(),
+                content.media());
+    }
+
+    /**
+     * O rascunho atual da Unidade (história 8.8), na forma da {@link #version}: os Estágios na
+     * ordem, as Atividades como estão no rascunho, cada uma com as próprias pendências, e as
+     * pendências fora de Atividade. Não depende de {@code fluveny.preview.include-unpublished}: o
+     * rascunho só existe onde o editor está ligado.
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID} ou {@code 404
+     *     DRAFT_NOT_FOUND}
+     */
+    public PreviewViews.Draft draft(String unitKey) {
+        DraftPreviews.Draft draft = this.drafts.read(unitKey);
+        return new PreviewViews.Draft(
+                null,
+                draft.revision(),
+                draft.unitKey(),
+                draft.order(),
+                draft.title(),
+                draft.updatedAt(),
+                draft.updatedAt(),
+                false,
+                draft.stages().stream()
+                        .map(stage ->
+                                new PreviewViews.DraftStage(
+                                        stage.stageKey(),
+                                        stage.title(),
+                                        stage.activities().stream()
+                                                .<JsonNode>map(UnitPreview::draftActivity)
+                                                .toList(),
+                                        stage.completion()))
+                        .toList(),
+                draft.usefulExpressions(),
+                draft.media(),
+                draft.unitProblems());
+    }
+
+    /** A Atividade do rascunho com {@code draftRevision} e {@code problems}. */
+    private static ObjectNode draftActivity(DraftPreviews.DraftActivity activity) {
+        ObjectNode json = activity.json().deepCopy();
+        json.put("draftRevision", activity.revision());
+        json.set("problems", MAPPER.valueToTree(activity.problems()));
+        return json;
+    }
+
+    /**
+     * Corrige a resposta contra a Atividade do rascunho atual, pelo mesmo {@link Grader#grade} e
+     * com as mesmas regras do {@link #attempt}. Não grava nada, nem no rascunho.
+     *
+     * <p>A ordem das recusas: a revisão da Unidade ({@code 409}), a Atividade fora do rascunho
+     * ({@code 404}), a revisão da Atividade ({@code 409}) e a pendência ({@code 422}). Prévia velha
+     * vence a Atividade desconhecida: abrir de novo é o que resolve as duas.
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID} ou {@code 404
+     *     DRAFT_NOT_FOUND} como em {@link #draft}; {@code 409 DRAFT_CONFLICT} (com {@code current})
+     *     se {@code draftRevision} ou {@code activityRevision} não é a atual; {@code 404 NOT_FOUND}
+     *     se a Atividade não está no rascunho; {@code 422 PREVIEW_ACTIVITY_HAS_PROBLEMS} se ela tem
+     *     pendência (inclusive chave repetida); {@code 400 INVALID_ANSWER} pelo corretor
+     */
+    public AttemptResult draftAttempt(String unitKey, PreviewDraftAttempt attempt) {
+        Objects.requireNonNull(attempt, "attempt");
+        DraftPreviews.Draft draft = this.drafts.read(unitKey);
+        if (attempt.draftRevision() != draft.revision()) {
+            Map<String, Object> current = new LinkedHashMap<>();
+            current.put("unitKey", unitKey);
+            current.put("revision", draft.revision());
+            throw draftConflict(attempt.draftRevision(), draft.revision(), current);
+        }
+        DraftPreviews.Located located = draft.find(attempt.activityKey());
+        if (located == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "A Atividade não existe no rascunho.");
+        }
+        DraftPreviews.DraftActivity activity = located.activity();
+        if (attempt.activityRevision() != activity.revision()) {
+            Map<String, Object> current = new LinkedHashMap<>();
+            current.put("activityKey", activity.activityKey());
+            current.put("revision", activity.revision());
+            throw draftConflict(attempt.activityRevision(), activity.revision(), current);
+        }
+        if (activity.activity() == null || !activity.problems().isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    PREVIEW_ACTIVITY_HAS_PROBLEMS,
+                    "A Atividade tem pendências no rascunho; corrija antes de responder.");
+        }
+        return grade(
+                new ContentActivities.Found(
+                        null, unitKey, located.stageKey(), activity.activity(), false),
+                attempt.answer(),
+                attempt.vars(),
+                attempt.pronounSet());
+    }
+
+    /**
+     * A prévia velha: o mesmo {@code DRAFT_CONFLICT} do editor, com {@code current} só com a chave
+     * e a revisão atual da parte (sem o conteúdo, que a prévia relê ao abrir de novo).
+     */
+    private static ApiException draftConflict(long sent, long current, Map<String, Object> view) {
+        return new ApiException(
+                HttpStatus.CONFLICT,
+                DRAFT_CONFLICT,
+                "O rascunho mudou depois que a prévia foi aberta (revisão "
+                        + sent
+                        + ", atual "
+                        + current
+                        + "); abra a prévia de novo.",
+                Map.of("current", view));
     }
 
     /**
@@ -153,14 +280,29 @@ public class UnitPreview {
     public AttemptResult attempt(String versionId, PreviewAttempt attempt) {
         Objects.requireNonNull(attempt, "attempt");
         visible(versionId);
-        ContentActivities.Found found = this.activities.find(versionId, attempt.activityKey());
-        PronounSet pronounSet =
-                (attempt.pronounSet() == null) ? PronounSet.THEY : attempt.pronounSet();
+        return grade(
+                this.activities.find(versionId, attempt.activityKey()),
+                attempt.answer(),
+                attempt.vars(),
+                attempt.pronounSet());
+    }
+
+    /**
+     * A correção das duas prévias: o {@link Grader#grade} com as Variáveis de exemplo e o pronome
+     * (ausente vale {@code THEY}), e o Resultado sempre com {@code expected} e as justificativas e
+     * {@code xpAwarded} 0, sem recibo.
+     */
+    private static AttemptResult grade(
+            ContentActivities.Found found,
+            Answer answer,
+            Map<String, String> vars,
+            PronounSet pronounSet) {
         GradeResult result =
                 Grader.grade(
                         found.activity(),
-                        attempt.answer(),
-                        new StudentVars(graded(attempt.vars()), pronounSet));
+                        answer,
+                        new StudentVars(
+                                graded(vars), (pronounSet == null) ? PronounSet.THEY : pronounSet));
         return AttemptGrading.toResult(found, result, true, 0, null);
     }
 

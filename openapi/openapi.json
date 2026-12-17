@@ -461,6 +461,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponsePreviewDraft" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PreviewDraft"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponsePreviewVersion" : {
         "properties" : {
           "data" : {
@@ -2619,6 +2631,180 @@
         "required" : [ "activityKey", "answer" ],
         "type" : "object"
       },
+      "PreviewDraft" : {
+        "properties" : {
+          "createdAt" : {
+            "description" : "O mesmo valor de updatedAt (a última gravação do rascunho), só para manter a forma da PreviewVersion: o rascunho não tem data de criação.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "draftRevision" : {
+            "description" : "A revisão da parte Unidade do rascunho; vai na Tentativa de prévia do rascunho.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "As imagens enviadas pelo Painel (source remote) que a Unidade usa, por mediaKey, só com a URL, como na visão do aluno (história 8.6); as bundled não aparecem.",
+            "type" : "object"
+          },
+          "order" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "published" : {
+            "description" : "Sempre false.",
+            "type" : "boolean"
+          },
+          "stages" : {
+            "description" : "Na ordem de unit.stages; Estágio vazio vem vazio.",
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewDraftStage"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "unitProblems" : {
+            "description" : "As pendências do rascunho fora de Atividade (Unidade, Estágio, mídia).",
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewDraftProblem"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "description" : "A gravação mais recente de qualquer parte do rascunho (Unidade, Estágio ou Atividade).",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "usefulExpressions" : {
+            "description" : "As Expressões Úteis no formato; as fora dele ficam de fora, com pendência em unitProblems.",
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewUsefulExpression"
+            },
+            "type" : "array"
+          },
+          "versionId" : {
+            "description" : "Sempre null: o rascunho não é uma versão gravada.",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "createdAt", "draftRevision", "media", "order", "published", "stages", "title", "unitKey", "unitProblems", "updatedAt", "usefulExpressions", "versionId" ],
+        "type" : "object"
+      },
+      "PreviewDraftActivity" : {
+        "additionalProperties" : true,
+        "description" : "A Atividade do rascunho como está gravada, com todos os campos (inclusive respostas aceitas e justificativas), mais draftRevision e problems. Com problems vazio, o objeto tem o formato de Activity do tipo dele; com pendência, é o JSON cru que der (pode faltar campo obrigatório) e a Tentativa responde 422 PREVIEW_ACTIVITY_HAS_PROBLEMS.",
+        "properties" : {
+          "activityKey" : {
+            "type" : "string"
+          },
+          "draftRevision" : {
+            "description" : "A revisão da parte Atividade no rascunho; vai como activityRevision na Tentativa de prévia do rascunho.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "problems" : {
+            "description" : "As pendências desta Atividade, no formato das do rascunho; vazia quando ela pode ser respondida.",
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewDraftProblem"
+            },
+            "type" : "array"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "draftRevision", "problems" ],
+        "type" : "object"
+      },
+      "PreviewDraftAttempt" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "activityKey" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "activityRevision" : {
+            "description" : "A draftRevision da Atividade (activities[].draftRevision) na prévia que foi aberta.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "answer" : {
+            "$ref" : "#/components/schemas/Answer"
+          },
+          "draftRevision" : {
+            "description" : "A draftRevision da prévia do rascunho que foi aberta.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pronounSet" : {
+            "description" : "O Conjunto de pronomes de exemplo; ausente vale THEY.",
+            "enum" : [ "HE", "SHE", "THEY" ],
+            "type" : "string"
+          },
+          "vars" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "As Variáveis de exemplo, por placeholder sem as chaves (name, country, avatar.<campo>, likes.<item>). Até 50 entradas; chave de até 64 caracteres, valor de até 100.",
+            "maxProperties" : 50,
+            "type" : "object"
+          }
+        },
+        "required" : [ "activityKey", "activityRevision", "answer", "draftRevision" ],
+        "type" : "object"
+      },
+      "PreviewDraftProblem" : {
+        "properties" : {
+          "file" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "pointer" : {
+            "type" : "string"
+          },
+          "rule" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "file", "message", "pointer", "rule" ],
+        "type" : "object"
+      },
+      "PreviewDraftStage" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PreviewDraftActivity"
+            },
+            "type" : "array"
+          },
+          "completion" : {
+            "$ref" : "#/components/schemas/ContentText"
+          },
+          "stageKey" : {
+            "type" : "string"
+          },
+          "title" : {
+            "$ref" : "#/components/schemas/ContentText"
+          }
+        },
+        "required" : [ "activities", "stageKey", "title" ],
+        "type" : "object"
+      },
       "PreviewStage" : {
         "properties" : {
           "activities" : {
@@ -2689,6 +2875,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "As imagens enviadas pelo Painel (source remote) que a Unidade usa, por mediaKey, só com a URL, como na visão do aluno (história 8.6); as bundled não aparecem.",
+            "type" : "object"
+          },
           "order" : {
             "format" : "int32",
             "type" : "integer"
@@ -2718,7 +2911,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "order", "published", "stages", "title", "unitKey", "usefulExpressions", "versionId" ],
+        "required" : [ "createdAt", "media", "order", "published", "stages", "title", "unitKey", "usefulExpressions", "versionId" ],
         "type" : "object"
       },
       "PreviewVersionSummary" : {
@@ -5528,6 +5721,70 @@
           }
         },
         "tags" : [ "content-admin" ]
+      }
+    },
+    "/api/v1/admin/preview/drafts/{unitKey}" : {
+      "get" : {
+        "description" : "O rascunho atual da Unidade na forma da PreviewVersion (versionId null, published false, createdAt igual a updatedAt), com updatedAt (a última gravação de qualquer parte), draftRevision (a revisão da parte Unidade), media (as imagens remote que o rascunho usa), unitProblems (as pendências fora de Atividade) e, em cada Atividade, draftRevision (a revisão dela) e problems (as pendências dela; activityKey repetida tem pendência em todas as ocorrências). A Atividade vem como está no rascunho, com todos os campos; com pendência, é o JSON cru que der. Estágio vazio e Unidade sem Estágios vêm vazios. Nada é gravado. Só com o editor ligado (fluveny.content.drafts-enabled): desligado, 404 DRAFTS_DISABLED. Unidade sem rascunho: 404 DRAFT_NOT_FOUND; unitKey fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "getPreviewDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePreviewDraft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
+      }
+    },
+    "/api/v1/admin/preview/drafts/{unitKey}/attempts" : {
+      "post" : {
+        "description" : "Corrige a resposta contra a Atividade do rascunho atual, com as mesmas regras de gradePreviewAttempt: mesmo corretor, nome e país como tokens, expected e justificativas sempre, xpAwarded 0 e nada gravado (nem no rascunho). A prévia está velha se draftRevision não é a revisão atual da Unidade ou activityRevision não é a da Atividade: 409 DRAFT_CONFLICT, o mesmo código do editor, com current só com a chave e a revisão atual da parte ({unitKey, revision} ou {activityKey, revision}), sem o conteúdo e o autor que o current do editor traz. Ordem: revisão da Unidade (409), Atividade fora do rascunho (404 NOT_FOUND), revisão da Atividade (409), pendência (422 PREVIEW_ACTIVITY_HAS_PROBLEMS, inclusive activityKey repetida). Tipo expositivo ou resposta fora do formato: 400 INVALID_ANSWER. Campo desconhecido: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Só com o editor ligado (fluveny.content.drafts-enabled): desligado, 404 DRAFTS_DISABLED. Unidade sem rascunho: 404 DRAFT_NOT_FOUND; unitKey fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "gradePreviewDraftAttempt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreviewDraftAttempt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAttemptResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "preview" ]
       }
     },
     "/api/v1/admin/preview/units" : {

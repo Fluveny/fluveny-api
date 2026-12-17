@@ -133,7 +133,7 @@ public class PublishedUnits {
         }
         JsonNode completion = stage.get("completion");
         Set<String> mediaKeys = new HashSet<>();
-        collectMediaKeys(stage.get("activities"), mediaKeys);
+        RemoteMedia.collectMediaKeys(stage.get("activities"), mediaKeys);
         return new StudentViews.Stage(
                 unit.versionId(),
                 stageKey,
@@ -141,21 +141,6 @@ public class PublishedUnits {
                 activities,
                 completion == null ? null : this.projector.read(completion, ContentText.class),
                 RemoteMedia.pick(mediaKeys, unit.remoteMedia()));
-    }
-
-    /** Todo {@code mediaKey} em qualquer profundidade (opção da Escolha, cartaz da Leitura...). */
-    static void collectMediaKeys(JsonNode node, Set<String> keys) {
-        if (node.isArray()) {
-            node.forEach(child -> collectMediaKeys(child, keys));
-        } else if (node.isObject()) {
-            for (var property : node.properties()) {
-                if ("mediaKey".equals(property.getKey()) && property.getValue().isString()) {
-                    keys.add(property.getValue().asString());
-                } else {
-                    collectMediaKeys(property.getValue(), keys);
-                }
-            }
-        }
     }
 
     /**
@@ -291,13 +276,8 @@ public class PublishedUnits {
             }
             // Do catálogo de mídia, só a URL das imagens remote (história 8.6): nada secreto.
             ObjectNode remote = projected.putObject("remoteMedia");
-            for (var entry : raw.path("media").properties()) {
-                JsonNode media = entry.getValue();
-                if ("remote".equals(media.path("source").asString(null))
-                        && media.path("url").isString()) {
-                    remote.put(entry.getKey(), media.get("url").asString());
-                }
-            }
+            RemoteMedia.remoteEntries(raw.path("media"))
+                    .forEach((key, media) -> remote.put(key, media.url()));
             bundle = projected;
             synchronized (this.parsed) {
                 this.parsed.put(version.id(), bundle);

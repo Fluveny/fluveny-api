@@ -24,31 +24,53 @@ import java.util.Map;
 public record PreviewAttempt(
         @Schema(
                         requiredMode = RequiredMode.REQUIRED,
-                        pattern = "^[a-z0-9]+(-[a-z0-9]+)*$",
-                        maxLength = 200)
+                        pattern = PreviewAttempt.KEY_PATTERN,
+                        maxLength = PreviewAttempt.KEY_MAX)
                 @NotNull
-                @Size(max = 200)
-                @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$")
+                @Size(max = PreviewAttempt.KEY_MAX)
+                @Pattern(regexp = PreviewAttempt.KEY_PATTERN)
                 String activityKey,
         @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @Valid Answer answer,
         @Schema(
-                        description =
-                                "As Variáveis de exemplo, por placeholder sem as chaves (name,"
-                                        + " country, avatar.<campo>, likes.<item>). Até "
-                                        + PreviewAttempt.MAX_VARS
-                                        + " entradas; chave de até 64 caracteres, valor de até 100.",
+                        description = PreviewAttempt.VARS_DESCRIPTION,
                         maxProperties = PreviewAttempt.MAX_VARS)
                 @Size(max = PreviewAttempt.MAX_VARS)
                 Map<
-                                @NotNull @Size(max = 64)
-                                @Pattern(regexp = "^[A-Za-z][A-Za-z0-9.]*$") String,
-                                @NotNull @Size(max = 100) String>
+                                @NotNull @Size(max = PreviewAttempt.VAR_KEY_MAX)
+                                @Pattern(regexp = PreviewAttempt.VAR_KEY_PATTERN) String,
+                                @NotNull @Size(max = PreviewAttempt.VAR_VALUE_MAX) String>
                         vars,
         @Schema(description = "O Conjunto de pronomes de exemplo; ausente vale THEY.")
                 PronounSet pronounSet) {
 
     /** Limite de entradas em {@code vars}. */
     public static final int MAX_VARS = 50;
+
+    /** O formato do {@code activityKey} (kebab-case). */
+    public static final String KEY_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
+
+    /** O tamanho máximo do {@code activityKey}. */
+    public static final int KEY_MAX = 200;
+
+    /** O formato de uma chave de {@code vars}. */
+    public static final String VAR_KEY_PATTERN = "^[A-Za-z][A-Za-z0-9.]*$";
+
+    /** O tamanho máximo de uma chave de {@code vars}. */
+    public static final int VAR_KEY_MAX = 64;
+
+    /** O tamanho máximo de um valor de {@code vars}. */
+    public static final int VAR_VALUE_MAX = 100;
+
+    /** A descrição de {@code vars} no contrato. */
+    public static final String VARS_DESCRIPTION =
+            "As Variáveis de exemplo, por placeholder sem as chaves (name, country,"
+                    + " avatar.<campo>, likes.<item>). Até "
+                    + MAX_VARS
+                    + " entradas; chave de até "
+                    + VAR_KEY_MAX
+                    + " caracteres, valor de até "
+                    + VAR_VALUE_MAX
+                    + ".";
 
     public PreviewAttempt {
         vars = (vars == null) ? Map.of() : vars;
