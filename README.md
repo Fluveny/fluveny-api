@@ -131,6 +131,17 @@ O [`publish-content.yml`](.github/workflows/publish-content.yml) é manual (`wor
 
 O job `Publicação (API efêmera)` da CI roda os mesmos comandos contra a API e um `mongo:8` no próprio job, e passa o `actionlint` nos workflows.
 
+### Rascunho do editor (história 8.1)
+
+O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unidade no servidor, em `unit_drafts` (dona `content`). Só liga com `FLUVENY_CONTENT_DRAFTS=true` (homologação e o perfil `local`); sem ela (produção), todas as rotas abaixo respondem `404 DRAFTS_DISABLED` depois da autenticação e do papel (`401`, `403` e `400` de corpo vêm antes), sem tocar no banco.
+
+- **Partes:** um documento por Unidade, por Estágio e por Atividade, com `_id` `<unitKey>:<kind>:<key>`, o JSON da parte como string (para o Mongo não mudar número nem ordem de chave), `revision` (começa em 1), `updatedBy` (o id do usuário, ou `import`) e `updatedAt`. O Estágio guarda `activities` como lista de `activityKey`; a Unidade guarda também o `media` do pacote importado. Remontar dá o mesmo pacote `{unit, stages, media}` da publicação, pela ordem de `unit.stages` e de cada `stage.activities`, com o mesmo JSON canônico e o mesmo hash (o `ContentDraftIT` prova com a `unit-1` de `content/units/`).
+- **`GET /api/v1/admin/content/drafts`:** as Unidades com rascunho, pela `order`, cada uma com o `unit.json` e a revisão.
+- **`GET /api/v1/admin/content/drafts/{unitKey}`:** o rascunho inteiro: Unidade, Estágios e Atividades em ordem, cada parte com `revision`, `updatedBy` e `updatedAt`, a mídia referenciada e `problems`, as pendências de validação (as mesmas da publicação, `ContentValidator.validateBundle`, no formato `{file, pointer, key, rule, message}`). Traz os campos `x-fluveny-secret`. Sem rascunho, `404 DRAFT_NOT_FOUND`.
+- **`PUT /api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}`:** `{revision, activity}`. Grava só se `revision` é a gravada, numa operação condicional do Mongo (`_id` + `revision`): a revisão sobe 1 e o autor é o da sessão. Conteúdo incompleto é gravado, e `problems` traz as pendências. Gravar nunca publica nem cria `UnitVersion`. Revisão velha: `409 DRAFT_CONFLICT`, com a Atividade atual em `current` (`{activityKey, type, activity, revision, updatedBy, updatedAt}`). O `activityKey` e o `type` não mudam (`422 ACTIVITY_KEY_MISMATCH`, `422 ACTIVITY_TYPE_CHANGED`); Atividade inexistente, `404 ACTIVITY_NOT_FOUND`. Com o cookie, exige o `X-Fluveny-Client`.
+- **Papéis:** as três rotas acima são da equipe (`@RequiresRole(CONTENT_CREATOR)`, o `ADMIN` herda; Aluno `403`, sem sessão `401`).
+- **Importação:** `POST /api/v1/admin/content/units/{unitKey}/draft` (`Role.DEPLOY`) recebe o mesmo pacote do `publish`, valida com as regras da publicação (sem a compatibilidade de Tipo; `422 INVALID_CONTENT` ou `UNIT_KEY_MISMATCH`, nada gravado) e grava todas as partes numa transação, com `updatedBy: import`: `201` com `created: true`. Se a Unidade já tem rascunho, `200` com `created: false` sem validar o pacote, e nada muda, nem Atividade editada. O workflow [`import-draft.yml`](.github/workflows/import-draft.yml) (manual, só da `main`, só no Environment `homolog`) chama `node scripts/content-bundle.mjs import-draft <unitKey> --api <url>`. No perfil `local`, o carregador importa o rascunho de cada Unidade válida, só se ausente.
+
 ### Rotas do aluno
 
 Públicas (`@PublicRoute`) e só com `*StudentView`, sobre a versão `published`:
@@ -205,6 +216,7 @@ Toda configuração vem do ambiente. Nenhum segredo fica em arquivo.
 | `FLUVENY_MAIL_DAILY_QUOTA` | Opcional, padrão `300` `[ASSUMPTION: plano grátis do Brevo]`. Quantos e-mails saem por dia, contados pelos `SENT` do dia em `America/Sao_Paulo`. |
 | `BOOTSTRAP_ADMIN_EMAIL` | Opcional, em qualquer perfil (história 4.1). E-mail do primeiro Administrador: na partida, se não existe nenhum usuário `ADMIN` (em qualquer status), a API cria a conta `ADMIN` `INVITED`, sem senha, e põe na fila o e-mail com o link de definição de senha (`{FLUVENY_APP_URL}/definir-senha?token=…`, 7 dias, uso único). Com qualquer `ADMIN`, não cria nada; enquanto o único `ADMIN` segue `INVITED` sem link no prazo, cada partida manda um link novo. Vazia, nada acontece. Não é segredo, mas é dado pessoal: só no painel do host. Veja "Primeiro Administrador". |
 | `PREVIEW_INCLUDE_UNPUBLISHED` | Opcional, padrão `false` (história 4.4). Com `true`, a prévia da equipe mostra todas as Versões de Unidade gravadas, inclusive as candidatas dos PRs: ligue em homologação. Sem ela (produção), a prévia mostra só a versão publicada de cada Unidade. No perfil `local`, o padrão é `true`. Veja "Prévia da equipe". |
+| `FLUVENY_CONTENT_DRAFTS` | Opcional, padrão `false` (história 8.1). Com `true`, liga as rotas do rascunho do editor de conteúdo e a importação: ligue só em homologação. Sem ela (produção), todas respondem `404 DRAFTS_DISABLED` depois da autenticação e do papel. No perfil `local`, o padrão é `true`. Veja "Rascunho do editor". |
 | `FLUVENY_CONTENT_DIR` | Só no perfil `local`. Pasta `content` lida pelo carregador local; padrão `content`. |
 
 Os logs saem no console em JSON (ECS), sem corpo de requisição nem cabeçalhos.
@@ -471,6 +483,7 @@ Contas e termos são aceitos por quem administra o projeto, e cada conta tem pel
    - `SENTRY_ENVIRONMENT=homolog` e, se houver, `SENTRY_DSN`;
    - `BOOTSTRAP_ADMIN_EMAIL` com o e-mail da coordenação, para o primeiro Administrador (veja "Primeiro Administrador");
    - `PREVIEW_INCLUDE_UNPUBLISHED=true`, para a prévia da equipe mostrar as candidatas dos PRs (veja "Prévia da equipe"); em produção, deixe sem;
+   - `FLUVENY_CONTENT_DRAFTS=true`, para o editor de conteúdo (veja "Rascunho do editor"); em produção, deixe sem. Depois do deploy, rode o workflow "Importar rascunho" uma vez por Unidade;
    - quando houver credencial SMTP: `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` e `FLUVENY_MAIL_FROM`. Até lá, os e-mails ficam `PENDING` em `mail_outbox` e saem quando as variáveis entrarem (respeitando a cota do dia).
 
    Depois, em Settings → Deploy Hook, copie a URL do hook. Ela é um segredo.

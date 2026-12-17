@@ -15,6 +15,11 @@
 //   node scripts/content-bundle.mjs check <unitKey> <versionId> --api <url>
 //     GET .../versions/<versionId>: sai com 0 se a versão existe, 1 se não.
 //
+//   node scripts/content-bundle.mjs import-draft <unitKey> --api <url> [--content <dir>]
+//     POST /api/v1/admin/content/units/<unitKey>/draft com o mesmo pacote do publish
+//     (história 8.1): grava o rascunho do editor só se a Unidade ainda não tem um; com
+//     rascunho, nada muda. Com GITHUB_OUTPUT, grava created.
+//
 // O token vem só de FLUVENY_DEPLOY_TOKEN (nunca de argumento, para não ir ao log). Com
 // FLUVENY_PROXY_SECRET, toda chamada leva também o X-Fluveny-Proxy (história 1.6).
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -104,9 +109,13 @@ function headers(extra = {}) {
   };
 }
 
-function versionsUrl(api, unitKey) {
+function unitUrl(api, unitKey) {
   if (!api) fail('falta --api <url da API>');
-  return `${api.replace(/\/+$/, '')}/api/v1/admin/content/units/${encodeURIComponent(unitKey)}/versions`;
+  return `${api.replace(/\/+$/, '')}/api/v1/admin/content/units/${encodeURIComponent(unitKey)}`;
+}
+
+function versionsUrl(api, unitKey) {
+  return `${unitUrl(api, unitKey)}/versions`;
 }
 
 function output(values) {
@@ -117,6 +126,35 @@ function output(values) {
       .map(([name, value]) => `${name}=${value}\n`)
       .join(''),
   );
+}
+
+// Imprime o problem+json da API (com os errors da validação) e sai com 1.
+function failWithProblem(status, text) {
+  console.error(`A API respondeu ${status}:`);
+  try {
+    const problem = JSON.parse(text);
+    console.error(`${problem.code}: ${problem.detail}`);
+    for (const error of problem.errors ?? []) {
+      console.error(`  ${error.file}#${error.pointer} [${error.rule}]${error.key ? ` (${error.key})` : ''} ${error.message}`);
+    }
+  } catch {
+    console.error(text);
+  }
+  process.exit(1);
+}
+
+async function importDraft(unitKey, options) {
+  const bundle = buildBundle(unitKey, resolve(options.content ?? 'content'));
+  const response = await fetch(`${unitUrl(options.api, unitKey)}/draft`, {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(bundle),
+  });
+  const text = await response.text();
+  if (!response.ok) failWithProblem(response.status, text);
+  const { data } = JSON.parse(text);
+  console.log(`${unitKey}: ${data.created ? 'rascunho importado' : 'rascunho já existia, nada mudou'}.`);
+  output({ created: data.created });
 }
 
 async function publish(unitKey, options) {
@@ -131,19 +169,7 @@ async function publish(unitKey, options) {
     body: JSON.stringify(bundle),
   });
   const text = await response.text();
-  if (!response.ok) {
-    console.error(`A API respondeu ${response.status}:`);
-    try {
-      const problem = JSON.parse(text);
-      console.error(`${problem.code}: ${problem.detail}`);
-      for (const error of problem.errors ?? []) {
-        console.error(`  ${error.file}#${error.pointer} [${error.rule}]${error.key ? ` (${error.key})` : ''} ${error.message}`);
-      }
-    } catch {
-      console.error(text);
-    }
-    process.exit(1);
-  }
+  if (!response.ok) failWithProblem(response.status, text);
   const { data } = JSON.parse(text);
   console.log(
     `${unitKey}: ${data.versionId} (${data.created ? 'versão nova' : 'versão já existia'}; ${data.published ? 'publicada' : 'candidata, ponteiro intacto'}).`,
@@ -180,8 +206,11 @@ async function main() {
     case 'check':
       await check(positional[0] ?? '', positional[1], options);
       break;
+    case 'import-draft':
+      await importDraft(positional[0] ?? '', options);
+      break;
     default:
-      fail('uso: content-bundle.mjs bundle|publish|check (veja o cabeçalho do arquivo)');
+      fail('uso: content-bundle.mjs bundle|publish|check|import-draft (veja o cabeçalho do arquivo)');
   }
 }
 

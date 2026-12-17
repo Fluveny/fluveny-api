@@ -1,0 +1,56 @@
+# Importar rascunho (história 8.1): job manual, só em homologação e só da main. Envia
+# o pacote {unit, stages, media} de content/units/<unitKey>/ (o mesmo do "Publicar
+# conteúdo") à rota de importação do editor, com o token de deploy da homologação
+# (secret FLUVENY_DEPLOY_TOKEN e variável FLUVENY_API_URL do GitHub Environment) e o
+# segredo de proxy (FLUVENY_PROXY_SECRET). Grava o rascunho só se a Unidade ainda não
+# tem um: rodar de novo não muda nada, nem Atividade editada no Painel. A API precisa
+# de FLUVENY_CONTENT_DRAFTS=true; sem ela, responde 404 DRAFTS_DISABLED depois da
+# autenticação e do papel.
+name: Importar rascunho
+
+on:
+  workflow_dispatch:
+    inputs:
+      unitKey:
+        description: unitKey (pasta em content/units/)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-draft-${{ inputs.unitKey }}
+  cancel-in-progress: false
+
+env:
+  UNIT_KEY: ${{ inputs.unitKey }}
+
+jobs:
+  import:
+    name: Importar em homologação
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: homolog
+    steps:
+      - name: Só da main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Importe a partir da main (ref atual: $GITHUB_REF)."
+          exit 1
+      - name: unitKey em kebab-case
+        run: |
+          if ! printf '%s' "$UNIT_KEY" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+            echo "::error::unitKey fora do formato kebab-case."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Importar
+        env:
+          FLUVENY_DEPLOY_TOKEN: ${{ secrets.FLUVENY_DEPLOY_TOKEN }}
+          FLUVENY_PROXY_SECRET: ${{ secrets.FLUVENY_PROXY_SECRET }}
+          API_URL: ${{ vars.FLUVENY_API_URL }}
+        run: node scripts/content-bundle.mjs import-draft "$UNIT_KEY" --api "$API_URL"

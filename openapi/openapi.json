@@ -57,6 +57,61 @@
         },
         "required" : [ "type" ]
       },
+      "ActivityDraft" : {
+        "properties" : {
+          "activity" : {
+            "description" : "A Atividade inteira, com os campos x-fluveny-secret."
+          },
+          "activityKey" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activity", "activityKey", "revision", "type", "updatedAt", "updatedBy" ],
+        "type" : "object"
+      },
+      "ActivityDraftSaved" : {
+        "properties" : {
+          "activity" : {
+            "$ref" : "#/components/schemas/ActivityDraft"
+          },
+          "problems" : {
+            "description" : "As pendências do rascunho inteiro depois da gravação.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "activity", "problems" ],
+        "type" : "object"
+      },
+      "ActivityDraftWrite" : {
+        "properties" : {
+          "activity" : {
+            "description" : "A Atividade inteira, no formato do JSON Schema."
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activity", "revision" ],
+        "type" : "object"
+      },
       "ActivityStudentView" : {
         "discriminator" : {
           "mapping" : {
@@ -160,6 +215,18 @@
         },
         "required" : [ "type" ]
       },
+      "ApiResponseActivityDraftSaved" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ActivityDraftSaved"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseAttemptResult" : {
         "properties" : {
           "data" : {
@@ -216,6 +283,21 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/TeamAccount"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseListUnitDraftSummary" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UnitDraftSummary"
             },
             "type" : "array"
           },
@@ -401,6 +483,30 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/TeamAccount"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseUnitDraft" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UnitDraft"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseUnitDraftImport" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UnitDraftImport"
           },
           "message" : {
             "type" : "string"
@@ -1236,6 +1342,27 @@
           }
         },
         "required" : [ "activities", "unitKey" ],
+        "type" : "object"
+      },
+      "ContentProblem" : {
+        "properties" : {
+          "file" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "pointer" : {
+            "type" : "string"
+          },
+          "rule" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "file", "message", "pointer", "rule" ],
         "type" : "object"
       },
       "ContentText" : {
@@ -2773,6 +2900,36 @@
         "required" : [ "activities", "stageKey", "title" ],
         "type" : "object"
       },
+      "StageDraft" : {
+        "properties" : {
+          "activities" : {
+            "description" : "As Atividades na ordem de stage.activities.",
+            "items" : {
+              "$ref" : "#/components/schemas/ActivityDraft"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stage" : {
+            "description" : "O Estágio sem as Atividades (activities como lista de chaves)."
+          },
+          "stageKey" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activities", "revision", "stage", "stageKey", "updatedAt", "updatedBy" ],
+        "type" : "object"
+      },
       "StageStudentView" : {
         "properties" : {
           "activities" : {
@@ -3502,6 +3659,78 @@
         "required" : [ "order", "schemaVersion", "stages", "title", "unitKey", "usefulExpressions" ],
         "type" : "object"
       },
+      "UnitDraft" : {
+        "properties" : {
+          "media" : {
+            "description" : "As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação."
+          },
+          "problems" : {
+            "description" : "As pendências de validação do rascunho remontado; vazia quando ele pode virar versão.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stages" : {
+            "description" : "Os Estágios na ordem de unit.stages.",
+            "items" : {
+              "$ref" : "#/components/schemas/StageDraft"
+            },
+            "type" : "array"
+          },
+          "unit" : {
+            "description" : "O unit.json do rascunho (stages como lista de chaves)."
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "media", "problems", "revision", "stages", "unit", "unitKey", "updatedAt", "updatedBy" ],
+        "type" : "object"
+      },
+      "UnitDraftImport" : {
+        "properties" : {
+          "created" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "created" ],
+        "type" : "object"
+      },
+      "UnitDraftSummary" : {
+        "properties" : {
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "unit" : {
+            "description" : "O unit.json do rascunho (stages como lista de chaves)."
+          },
+          "unitKey" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "revision", "unit", "unitKey", "updatedAt", "updatedBy" ],
+        "type" : "object"
+      },
       "UnitListItemStudentView" : {
         "properties" : {
           "comingSoon" : {
@@ -4084,6 +4313,143 @@
           }
         },
         "tags" : [ "account" ]
+      }
+    },
+    "/api/v1/admin/content/drafts" : {
+      "get" : {
+        "description" : "As Unidades com rascunho, pela order, cada uma com o unit.json e a revisão. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "listUnitDrafts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListUnitDraftSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}" : {
+      "get" : {
+        "description" : "O rascunho inteiro: a Unidade, os Estágios na ordem de unit.stages e as Atividades na ordem de cada Estágio, cada parte com revision, updatedBy e updatedAt; a mídia referenciada; e as pendências de validação (problems), as mesmas da publicação. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Chave fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "getUnitDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUnitDraft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}" : {
+      "put" : {
+        "description" : "Grava a Atividade se revision é a gravada; a revisão sobe 1 e o autor é o da sessão. Conteúdo incompleto é gravado, e problems traz as pendências do rascunho inteiro. Nada é publicado. Revisão velha: 409 DRAFT_CONFLICT, com a Atividade atual em current. activityKey diferente do caminho: 422 ACTIVITY_KEY_MISMATCH; type diferente do gravado: 422 ACTIVITY_TYPE_CHANGED. Atividade inexistente: 404 ACTIVITY_NOT_FOUND; Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Corpo fora do formato: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "saveActivityDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "activityKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivityDraftWrite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseActivityDraftSaved"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/units/{unitKey}/draft" : {
+      "post" : {
+        "description" : "Grava o pacote {unit, stages, media} como rascunho da Unidade, só se ela ainda não tem um: 201 com created true; com rascunho, 200 com created false, sem validar o pacote, e nada muda. Sem rascunho, valida com as regras da publicação: 422 INVALID_CONTENT (com errors) ou UNIT_KEY_MISMATCH, e nada é gravado. Com o editor desligado (produção), 404 DRAFTS_DISABLED depois da autenticação.",
+        "operationId" : "importUnitDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnitBundleContent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUnitDraftImport"
+                }
+              }
+            },
+            "description" : "O rascunho já existia; nada mudou"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUnitDraftImport"
+                }
+              }
+            },
+            "description" : "Rascunho gravado"
+          }
+        },
+        "tags" : [ "content-admin" ]
       }
     },
     "/api/v1/admin/content/units/{unitKey}/versions" : {

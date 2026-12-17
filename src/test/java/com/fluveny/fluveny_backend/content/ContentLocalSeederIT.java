@@ -1,12 +1,16 @@
 package com.fluveny.fluveny_backend.content;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fluveny.fluveny_backend.LocalMongoContainer;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
 import java.nio.file.Path;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * local} a publica sozinha, e {@code GET /api/v1/units} a lista sem nenhuma ação manual. Os Tipos
  * têm {@code sinceAppVersion} de 0.1.0 a 0.3.0 no {@code learning}, acima do mínimo 0.0.0, e passam
  * mesmo assim: o perfil local pula só a compatibilidade de Tipo. O reset apaga o banco e publica de
- * novo.
+ * novo. Com o editor ligado (padrão no {@code local}), cada Unidade também vira rascunho (história
+ * 8.1), e rodar o carregador de novo não sobrescreve uma Atividade editada.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,6 +48,8 @@ class ContentLocalSeederIT {
     }
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private UnitDraftStore drafts;
 
     @Test
     void publishesTheUnitsOnStartupAndAfterReset() throws Exception {
@@ -88,5 +95,34 @@ class ContentLocalSeederIT {
                 .perform(get("/api/v1/units"))
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].unitKey").value("unit-1"));
+    }
+
+    @Test
+    void importsTheDraftsOnceAndNeverOverwritesAnEditedActivity() throws Exception {
+        String id = "unit-1:activity:s1-greetings";
+        UnitDraftEntry imported = this.drafts.findById(id).orElseThrow();
+        assertThat(imported.updatedBy()).isEqualTo(UnitDraftEntry.IMPORT);
+        long activities =
+                this.drafts.findByUnit("unit-1").stream()
+                        .filter(entry -> entry.kind().name().equals("ACTIVITY"))
+                        .count();
+        assertThat(activities).isEqualTo(11);
+
+        String edited = imported.json().replace("\"Greetings\"", "\"Edited\"");
+        assertThat(edited).isNotEqualTo(imported.json());
+        this.drafts
+                .updateIfRevision(id, imported.revision(), edited, "someone", Instant.now())
+                .orElseThrow();
+
+        this.mvc.perform(post("/local/seed")).andExpect(status().isOk());
+        UnitDraftEntry after = this.drafts.findById(id).orElseThrow();
+        assertThat(after.json()).isEqualTo(edited);
+        assertThat(after.revision()).isEqualTo(imported.revision() + 1);
+        assertThat(this.drafts.findByUnit("unit-1")).hasSize(14);
+
+        this.mvc.perform(post("/local/reset")).andExpect(status().isOk());
+        UnitDraftEntry reset = this.drafts.findById(id).orElseThrow();
+        assertThat(reset.revision()).isEqualTo(1);
+        assertThat(reset.updatedBy()).isEqualTo(UnitDraftEntry.IMPORT);
     }
 }

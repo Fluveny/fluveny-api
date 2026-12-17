@@ -83,7 +83,10 @@ final class AccountDeletionInventory {
                     // Agregados com o metricsId, que perde o vínculo com a pessoa (FR-6).
                     new Entry("events", "metrics", List.of(), Treatment.KEPT_WITHOUT_PII),
                     new Entry("unit_versions", "content", List.of(), Treatment.KEPT_WITHOUT_PII),
-                    new Entry("unit_pointers", "content", List.of(), Treatment.KEPT_WITHOUT_PII));
+                    new Entry("unit_pointers", "content", List.of(), Treatment.KEPT_WITHOUT_PII),
+                    // Rascunho do editor (8.1): o updatedBy é o id de uma conta da equipe, nunca
+                    // de Aluno.
+                    new Entry("unit_drafts", "content", List.of(), Treatment.KEPT_WITHOUT_PII));
 
     static final Map<String, Entry> BY_COLLECTION =
             ENTRIES.stream().collect(Collectors.toMap(Entry::collection, Function.identity()));

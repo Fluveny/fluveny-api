@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.content.local;
 
+import com.fluveny.fluveny_backend.content.draft.UnitDrafts;
 import com.fluveny.fluveny_backend.content.infrastructure.ContentIndexes;
 import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion;
 import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion.TypeCheck;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Carregador local de {@code content} (AD-18, Decisão 5 da história 1.7): publica cada pasta de
@@ -27,6 +29,10 @@ import org.springframework.stereotype.Component;
  * admin. Pula só a compatibilidade de Tipo com o {@code minAppVersion}, com um aviso no log; as
  * outras validações valem. Unidade inválida fica de fora, com os erros no log. Idempotente: o id é
  * o hash, e republicar o mesmo conteúdo não cria nada.
+ *
+ * <p>Com o editor ligado ({@code fluveny.content.drafts-enabled}, padrão no {@code local}), cada
+ * Unidade publicada também vira rascunho (história 8.1), só se ela ainda não tem um: rodar de novo
+ * não sobrescreve o que foi editado.
  */
 @Component
 @Profile("local")
@@ -41,16 +47,20 @@ class ContentLocalSeeder implements LocalDataSeeder {
 
     private final ContentIndexes indexes;
 
+    private final UnitDrafts drafts;
+
     private final Path contentDir;
 
     ContentLocalSeeder(
             PublishUnitVersion publisher,
             ContentValidator validator,
             ContentIndexes indexes,
+            UnitDrafts drafts,
             @Value("${fluveny.content.dir:content}") String contentDir) {
         this.publisher = publisher;
         this.validator = validator;
         this.indexes = indexes;
+        this.drafts = drafts;
         this.contentDir = Path.of(contentDir);
     }
 
@@ -87,17 +97,15 @@ class ContentLocalSeeder implements LocalDataSeeder {
                 continue;
             }
             try {
+                ObjectNode bundle = UnitBundle.fromDirectory(unitDir, media);
                 PublishUnitVersion.Result result =
-                        this.publisher.publish(
-                                unitKey,
-                                UnitBundle.fromDirectory(unitDir, media),
-                                true,
-                                TypeCheck.SKIP);
+                        this.publisher.publish(unitKey, bundle, true, TypeCheck.SKIP);
                 log.info(
                         "Unidade {} publicada: {} ({}).",
                         unitKey,
                         result.versionId(),
                         result.created() ? "versão nova" : "versão já existia");
+                importDraft(unitKey, bundle);
             } catch (ApiException ex) {
                 log.error("Unidade {} não publicada: {} {}", unitKey, ex.getCode(), ex.getDetail());
             } catch (RuntimeException ex) {
@@ -105,6 +113,21 @@ class ContentLocalSeeder implements LocalDataSeeder {
                 // carregadores seguem.
                 log.error("Unidade {} não publicada: erro inesperado.", unitKey, ex);
             }
+        }
+    }
+
+    /** O rascunho da Unidade (história 8.1), só com o editor ligado e se ainda não existe. */
+    private void importDraft(String unitKey, ObjectNode bundle) {
+        if (!this.drafts.enabled()) {
+            return;
+        }
+        try {
+            boolean created = this.drafts.importBundle(unitKey, bundle).created();
+            log.info("Rascunho de {} {}.", unitKey, created ? "importado" : "já existia, mantido");
+        } catch (ApiException ex) {
+            log.error("Rascunho de {} não importado: {} {}", unitKey, ex.getCode(), ex.getDetail());
+        } catch (RuntimeException ex) {
+            log.error("Rascunho de {} não importado: erro inesperado.", unitKey, ex);
         }
     }
 

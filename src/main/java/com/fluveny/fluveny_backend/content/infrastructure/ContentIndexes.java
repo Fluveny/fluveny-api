@@ -10,8 +10,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Coleções e índices de {@code content}, criados na partida e de forma idempotente (AD-3): criar um
- * índice que já existe não muda nada. O {@code _id} das duas coleções já é o índice das buscas por
- * chave; {@code unit_versions} ganha o índice por Unidade, para listar as versões de uma.
+ * índice que já existe não muda nada. O {@code _id} das coleções já é o índice das buscas por
+ * chave; {@code unit_versions} ganha o índice por Unidade, para listar as versões de uma, e {@code
+ * unit_drafts} (história 8.1), o índice {@code unitKey}, para ler o rascunho de uma Unidade. A
+ * coleção do rascunho nasce aqui porque a importação grava numa transação.
  *
  * <p>Testes {@code @SpringBootTest} sem Mongo desligam com {@code
  * fluveny.mongo.indexes-on-startup=false}; o carregador local chama {@link #ensure()} antes de
@@ -29,7 +31,11 @@ public class ContentIndexes {
     /** Cria as coleções e os índices que faltam. */
     public void ensure() {
         for (String collection :
-                new String[] {MongoUnitVersionStore.COLLECTION, MongoUnitPointerStore.COLLECTION}) {
+                new String[] {
+                    MongoUnitVersionStore.COLLECTION,
+                    MongoUnitPointerStore.COLLECTION,
+                    MongoUnitDraftStore.COLLECTION
+                }) {
             if (!this.mongo.collectionExists(collection)) {
                 this.mongo.createCollection(collection);
             }
@@ -41,6 +47,10 @@ public class ContentIndexes {
                                 .on("unitKey", Sort.Direction.ASC)
                                 .on("createdAt", Sort.Direction.ASC)
                                 .named("unitKey_createdAt"));
+        // As partes de um rascunho (história 8.1) são lidas juntas, pela Unidade.
+        this.mongo
+                .indexOps(MongoUnitDraftStore.COLLECTION)
+                .createIndex(new Index().on("unitKey", Sort.Direction.ASC).named("unitKey"));
     }
 
     @Component

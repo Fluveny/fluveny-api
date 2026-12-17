@@ -111,12 +111,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # O workflow publish-content.yml precisa ser válido antes de qualquer coisa.
+      # Os workflows publish-content.yml e import-draft.yml precisam ser válidos antes de qualquer coisa.
       - name: actionlint
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color \
             .github/workflows/publish-content.yml .github/workflows/ci.yml \
-            .github/workflows/keep-warm.yml .github/workflows/preview-candidate.yml
+            .github/workflows/keep-warm.yml .github/workflows/preview-candidate.yml \
+            .github/workflows/import-draft.yml
 
       - uses: jdx/mise-action@v5
         with:
@@ -152,6 +153,8 @@ jobs:
           # Mínimo do App explícito (história 1.20): os Tipos têm sinceAppVersion 0.1.0, acima dele,
           # e é isso que faz o step "Recusas" receber 422 UNSUPPORTED_ACTIVITY_TYPE.
           export FLUVENY_MIN_APP_VERSION=0.0.0
+          # Editor de conteúdo (história 8.1): liga a importação do rascunho, como em homologação.
+          export FLUVENY_CONTENT_DRAFTS=true
           # Segredo de proxy (história 1.6), obrigatório em prod; gerado no job e mascarado. O
           # script e os curl abaixo o leem do ambiente, como o publish-content.yml.
           PROXY_SECRET="$(openssl rand -hex 32)"
@@ -239,6 +242,17 @@ jobs:
             echo "::error::O check aceitou um hash que o registro não tem."; exit 1
           fi
           grep -q "não existe em $EMPTY_API_URL" "$RUNNER_TEMP/missing.txt"
+
+      # O comando do import-draft.yml (história 8.1): a primeira importação grava, a segunda
+      # não muda nada.
+      - name: Importar o rascunho duas vezes
+        run: |
+          GITHUB_OUTPUT="$RUNNER_TEMP/draft-first.out" \
+            node scripts/content-bundle.mjs import-draft unit-1 --api "$API_URL" --content src/test/resources/content-fixtures/valid
+          grep -q '^created=true' "$RUNNER_TEMP/draft-first.out"
+          GITHUB_OUTPUT="$RUNNER_TEMP/draft-second.out" \
+            node scripts/content-bundle.mjs import-draft unit-1 --api "$API_URL" --content src/test/resources/content-fixtures/valid
+          grep -q '^created=false' "$RUNNER_TEMP/draft-second.out"
 
       - name: O aluno vê a Unidade em breve
         run: |

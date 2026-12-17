@@ -67,7 +67,7 @@ public final class UnitBundle {
     }
 
     /** Os {@code mediaKey} usados nos documentos, em qualquer profundidade. */
-    static Set<String> referencedMedia(List<JsonNode> documents) {
+    public static Set<String> referencedMedia(List<JsonNode> documents) {
         Set<String> keys = new TreeSet<>();
         documents.forEach(document -> collect(document, keys));
         return keys;

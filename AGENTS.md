@@ -52,3 +52,9 @@ API do Fluveny: Java, Spring Boot e MongoDB, e o alvo é um monólito modular co
 - Os schemas entram no classpath em `content/schema/` (o `pom.xml` copia); em código de aplicação use `ContentSchemas.loadClasspath()` ou o bean `ContentSchemas`, não a pasta do repositório.
 - `@SpringBootTest` sem Mongo passa também `fluveny.mongo.indexes-on-startup=false`, senão os índices da partida tentam conectar.
 - O workflow `publish-content.yml` e o job `Publicação (API efêmera)` da CI usam os mesmos comandos do `scripts/content-bundle.mjs`; mudou um, mude o outro.
+
+## Rascunho do editor (história 8.1)
+
+- `unit_drafts` (dona `content`) guarda o rascunho de cada Unidade em partes (`UNIT`, `STAGE`, `ACTIVITY`), cada uma com `revision`, `updatedBy` e `updatedAt`, e o JSON como string. Remontar (`UnitDrafts`) dá o mesmo pacote da publicação, com o mesmo hash; não mude a remontagem sem o `ContentDraftIT`.
+- Gravação de parte só pela troca condicional `_id` + `revision` (`UnitDraftStore.updateIfRevision`); nunca sobrescreva sem a revisão lida (AD-4). Gravar no rascunho nunca publica nem cria `UnitVersion`.
+- Tudo atrás de `fluveny.content.drafts-enabled` (`FLUVENY_CONTENT_DRAFTS`): rota nova do editor chama o `UnitDrafts`, que responde `404 DRAFTS_DISABLED` depois da autenticação e do papel, antes de tocar no banco. A importação (`Role.DEPLOY`, workflow `import-draft.yml`) nunca sobrescreve rascunho existente.
