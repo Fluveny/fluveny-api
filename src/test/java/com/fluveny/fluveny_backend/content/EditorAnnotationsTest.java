@@ -33,7 +33,9 @@ import tools.jackson.databind.json.JsonMapper;
  * dele, ou pede a presença de um irmão opcional ({@code present}); as referências a item do Swipe
  * ({@code whenLikes}, {@code swipeItemKey}) são {@code swipeItemRef}, com o formato do {@code
  * itemKey} do Swipe; o {@code variableName} e o {@code emoji} só valem nos campos deles; e o {@code
- * exclusive} da raiz (história 8.5) agrupa listas opcionais da Atividade.
+ * exclusive} da raiz (história 8.5) agrupa listas opcionais da Atividade. Desde a história 8.7, as
+ * partes da Unidade com formulário ({@link EditorForm#UNIT_PARTS}) seguem as mesmas regras, com o
+ * {@code ruleByType} da regra do Badge e o {@code stageRef} do {@code stageKey} das regras.
  */
 class EditorAnnotationsTest {
 
@@ -58,7 +60,13 @@ class EditorAnnotationsTest {
 
     /** Os {@code widget} que não valem como {@code itemWidget}. */
     private static final Set<String> NOT_ITEM_WIDGETS =
-            Set.of("exclusiveGroup", "swipeItemRef", "variableName", "emoji");
+            Set.of(
+                    "exclusiveGroup",
+                    "swipeItemRef",
+                    "variableName",
+                    "emoji",
+                    "ruleByType",
+                    "stageRef");
 
     /** As chaves que a anotação da raiz de um Tipo aceita. */
     private static final Set<String> ROOT_KEYS = Set.of("widget", "exclusive");
@@ -312,6 +320,213 @@ class EditorAnnotationsTest {
         }
     }
 
+    // --- As partes da Unidade (história 8.7) ---
+
+    private static final String UNIT = ContentSchemas.ID_PREFIX + "unit.schema.json";
+
+    /**
+     * As partes da Unidade com formulário ({@link EditorForm#UNIT_PARTS}) têm a anotação, com o
+     * conteúdo delas (Expressão Útil, Badge, a regra e os quatro ramos), e nenhum {@code $defs} do
+     * {@code unit.schema.json} fica sem conferir. As outras propriedades da raiz (título e ordem
+     * têm o formulário curto da 8.2) não levam anotação.
+     */
+    @Test
+    void theUnitEditorPartsAreAnnotated() {
+        assertThat(EditorForm.UNIT_PARTS).containsExactly("usefulExpressions", "badges");
+        JsonNode unit = SCHEMAS.document(UNIT);
+        Resolved root = new Resolved(UNIT, unit);
+        Deque<Resolved> ancestors = new ArrayDeque<>();
+        ancestors.push(root);
+        Set<JsonNode> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        visited.add(unit);
+        Set<Integer> orders = new HashSet<>();
+        List<String> errors = new ArrayList<>();
+        for (String part : EditorForm.UNIT_PARTS) {
+            JsonNode schema = unit.path("properties").path(part);
+            assertThat(schema.isObject()).as(part).isTrue();
+            checkProperty(root, part, schema, ancestors, "unit." + part, orders, visited, errors);
+        }
+        for (var def : unit.path("$defs").properties()) {
+            if (!visited.contains(def.getValue())) {
+                errors.add("unit#/$defs/" + def.getKey() + ": $defs fora do formulário");
+            }
+        }
+        for (var property : unit.path("properties").properties()) {
+            if (!EditorForm.UNIT_PARTS.contains(property.getKey()) && property.getValue().has(E)) {
+                errors.add("unit." + property.getKey() + ": anotação fora das partes do editor");
+            }
+        }
+        assertThat(errors).isEmpty();
+    }
+
+    /** A regra do Badge escolhe o tipo por {@code ruleByType}, com um rótulo por tipo. */
+    @Test
+    void theBadgeRuleIsChosenByType() {
+        JsonNode rule = SCHEMAS.document(UNIT).at("/$defs/badge/properties/rule").path(E);
+        assertThat(rule.path("widget").asString()).isEqualTo("ruleByType");
+        assertThat(rule.path("typeLabels").propertyNames())
+                .containsExactly(
+                        "UNIT_COMPLETED",
+                        "STAGE_COMPLETED",
+                        "STAGE_WITHOUT_FIRST_TRY_ERROR",
+                        "FIRST_TRY_CORRECT_COUNT",
+                        "SPEECH_ANSWERED_COUNT",
+                        "EXTRA_HELP_COUNT");
+        assertThat(rule.path("typeLabels").path("UNIT_COMPLETED").asString())
+                .isEqualTo("Concluir a Unidade");
+        assertThat(
+                        SCHEMAS.document(UNIT)
+                                .at("/$defs/badge/properties/mediaKey")
+                                .path(E)
+                                .path("widget")
+                                .asString())
+                .isEqualTo("media");
+        assertThat(
+                        SCHEMAS.document(UNIT)
+                                .at("/$defs/badge/properties/mediaKey")
+                                .path(E)
+                                .path("mediaKinds")
+                                .toString())
+                .isEqualTo("[\"image\"]");
+    }
+
+    @Test
+    void mediaKindsOnlyOnAMediaWidgetWithKnownKinds() {
+        List<String> errors = new ArrayList<>();
+        checkMediaKinds(json("{\"mediaKinds\":[\"image\"]}"), "media", "test", errors);
+        assertThat(errors).isEmpty();
+        checkMediaKinds(json("{\"mediaKinds\":[\"image\"]}"), "textarea", "test", errors);
+        checkMediaKinds(json("{\"mediaKinds\":[]}"), "media", "test", errors);
+        checkMediaKinds(json("{\"mediaKinds\":[\"gif\"]}"), "media", "test", errors);
+        checkMediaKinds(json("{\"mediaKinds\":[\"image\",\"image\"]}"), "media", "test", errors);
+        assertThat(errors).hasSize(4);
+    }
+
+    @Test
+    void aBranchEnumLabelThatDiffersFromTypeLabelsFails() {
+        String rules =
+                "{\"oneOf\":[{\"required\":[\"type\"],\"properties\":{\"type\":"
+                        + "{\"enum\":[\"A\",\"B\"],\"x-fluveny-editor\":{\"enumLabels\":"
+                        + "{\"A\":\"a\",\"B\":\"outro\"}}}}}]}";
+        assertThat(ruleByType(rules, "{\"typeLabels\":{\"A\":\"a\",\"B\":\"b\"}}")).hasSize(1);
+        assertThat(
+                        ruleByType(
+                                rules.replace("outro", "b"),
+                                "{\"typeLabels\":{\"A\":\"a\",\"B\":\"b\"}}"))
+                .isEmpty();
+    }
+
+    /** {@code stageRef} só no {@code stageKey} das regras de Badge, em todo o schema. */
+    @Test
+    void stageRefIsOnlyOnTheStageKeyOfARule() {
+        List<String> found = new ArrayList<>();
+        SCHEMAS.documents()
+                .forEach((id, document) -> collectWidget(document, "stageRef", id + "#", found));
+        assertThat(found)
+                .containsExactlyInAnyOrder(
+                        UNIT + "#/$defs/stageCompletedRule/properties/stageKey",
+                        UNIT + "#/$defs/stageWithoutFirstTryErrorRule/properties/stageKey");
+    }
+
+    private static void collectWidget(
+            JsonNode node, String widget, String pointer, List<String> out) {
+        if (node.isObject()) {
+            if (widget.equals(node.path(E).path("widget").asString(null))
+                    || widget.equals(node.path(E).path("itemWidget").asString(null))) {
+                out.add(pointer);
+            }
+            for (var property : node.properties()) {
+                collectWidget(property.getValue(), widget, pointer + "/" + property.getKey(), out);
+            }
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                collectWidget(node.get(i), widget, pointer + "/" + i, out);
+            }
+        }
+    }
+
+    private static List<String> ruleByType(String schema, String editor) {
+        List<String> errors = new ArrayList<>();
+        checkRuleByType(
+                new Resolved("test", json(schema)), json(editor), "ruleByType", "test", errors);
+        return errors;
+    }
+
+    private static final String RULES =
+            "{\"oneOf\":[{\"type\":\"object\",\"required\":[\"type\"],\"properties\":"
+                    + "{\"type\":{\"const\":\"A\"}}},{\"type\":\"object\",\"required\":"
+                    + "[\"type\"],\"properties\":{\"type\":{\"enum\":[\"B\",\"C\"]}}}]}";
+
+    @Test
+    void aRuleByTypeWithALabelForEveryTypePasses() {
+        assertThat(ruleByType(RULES, "{\"typeLabels\":{\"A\":\"a\",\"B\":\"b\",\"C\":\"c\"}}"))
+                .isEmpty();
+    }
+
+    @Test
+    void aRuleByTypeWithAMissingOrExtraLabelFails() {
+        assertThat(ruleByType(RULES, "{\"typeLabels\":{\"A\":\"a\",\"B\":\"b\"}}")).isNotEmpty();
+        assertThat(
+                        ruleByType(
+                                RULES,
+                                "{\"typeLabels\":{\"A\":\"a\",\"B\":\"b\",\"C\":\"c\","
+                                        + "\"D\":\"d\"}}"))
+                .isNotEmpty();
+        assertThat(ruleByType(RULES, "{}")).isNotEmpty();
+    }
+
+    @Test
+    void aRuleByTypeOutsideADiscriminatedOneOfFails() {
+        String labels = "{\"typeLabels\":{\"A\":\"a\"}}";
+        assertThat(ruleByType("{\"type\":\"object\"}", labels)).isNotEmpty();
+        assertThat(
+                        ruleByType(
+                                "{\"oneOf\":[{\"type\":\"object\",\"properties\":"
+                                        + "{\"type\":{\"const\":\"A\"}}}]}",
+                                labels))
+                .as("type opcional")
+                .isNotEmpty();
+        assertThat(
+                        ruleByType(
+                                "{\"oneOf\":[{\"type\":\"object\",\"required\":[\"type\"],"
+                                        + "\"properties\":{\"type\":{\"type\":\"string\"}}}]}",
+                                labels))
+                .as("type sem const nem enum")
+                .isNotEmpty();
+        assertThat(
+                        ruleByType(
+                                "{\"oneOf\":[{\"required\":[\"type\"],\"properties\":"
+                                        + "{\"type\":{\"const\":\"A\"}}},{\"required\":"
+                                        + "[\"type\"],\"properties\":{\"type\":"
+                                        + "{\"const\":\"A\"}}}]}",
+                                labels))
+                .as("type repetido")
+                .isNotEmpty();
+    }
+
+    @Test
+    void typeLabelsWithoutRuleByTypeFails() {
+        List<String> errors = new ArrayList<>();
+        checkRuleByType(
+                new Resolved("test", json(RULES)),
+                json("{\"typeLabels\":{\"A\":\"a\"}}"),
+                null,
+                "test",
+                errors);
+        assertThat(errors).isNotEmpty();
+    }
+
+    @Test
+    void aStageKeyWithoutStageRefOrAStageRefElsewhereFails() {
+        List<String> errors = new ArrayList<>();
+        checkKeyWidget("stageKey", "generatedKey", "test", errors);
+        checkKeyWidget("badgeKey", "stageRef", "test", errors);
+        assertThat(errors).hasSize(2);
+        errors.clear();
+        checkKeyWidget("stageKey", "stageRef", "test", errors);
+        assertThat(errors).isEmpty();
+    }
+
     private static String typeId(String type) {
         return ContentSchemas.ID_PREFIX + "activities/" + type + ".schema.json";
     }
@@ -440,51 +655,15 @@ class EditorAnnotationsTest {
         ancestors.push(object);
         Set<Integer> orders = new HashSet<>();
         for (var property : object.node().path("properties").properties()) {
-            String name = property.getKey();
-            String at = where + "." + name;
-            JsonNode schema = property.getValue();
-            JsonNode editor = schema.path(E);
-            if (!editor.isObject()) {
-                errors.add(at + ": sem " + E);
-                continue;
-            }
-            if (!editor.path("label").isString() || editor.path("label").asString().isBlank()) {
-                errors.add(at + ": sem label");
-            }
-            if (!editor.path("order").isIntegralNumber()) {
-                errors.add(at + ": sem order inteiro");
-            } else if (!orders.add(editor.path("order").asInt())) {
-                errors.add(at + ": order repetida entre irmãos");
-            }
-            if (editor.has("help")
-                    && (!editor.path("help").isString()
-                            || editor.path("help").asString().isBlank())) {
-                errors.add(at + ": help vazio");
-            }
-            String widget = editor.path("widget").asString(null);
-            if (editor.has("widget") && !EditorForm.WIDGETS.contains(widget)) {
-                errors.add(at + ": widget fora do registro (" + editor.path("widget") + ")");
-            }
-            checkKeyWidget(name, widget, at, errors);
-            checkPlacedWidget(schema, widget, at, errors);
-            checkStringWidget(new Resolved(object.baseId(), schema), widget, at, errors);
-            if ("exclusiveGroup".equals(widget)) {
-                errors.add(at + ": exclusiveGroup só na raiz da Atividade");
-            }
-            if ("keyRef".equals(widget)) {
-                checkRefersTo(editor.path("refersTo").asString(null), ancestors, at, errors);
-            } else if (editor.has("refersTo")) {
-                errors.add(at + ": refersTo sem widget keyRef");
-            }
-            checkEnumLabels(schema, editor, at, errors);
-            checkItemWidget(new Resolved(object.baseId(), schema), editor, at, errors);
-            if (editor.has("visibleWhen")) {
-                checkVisibleWhen(name, editor.path("visibleWhen"), ancestors, at, errors);
-            }
-            Resolved child = content(new Resolved(object.baseId(), schema));
-            if (child != null && !visited.contains(child.node())) {
-                walk(child, ancestors, at, visited, errors);
-            }
+            checkProperty(
+                    object,
+                    property.getKey(),
+                    property.getValue(),
+                    ancestors,
+                    where + "." + property.getKey(),
+                    orders,
+                    visited,
+                    errors);
         }
         ancestors.pop();
         // Ramos de oneOf/anyOf/allOf com propriedades: o mesmo nível do objeto.
@@ -498,6 +677,179 @@ class EditorAnnotationsTest {
                     walk(resolved, ancestors, where + "/" + combinator + "/" + i, visited, errors);
                 }
                 i++;
+            }
+        }
+    }
+
+    /**
+     * Confere a anotação de uma propriedade do objeto (o topo de {@code ancestors}) e desce no
+     * conteúdo dela.
+     */
+    private static void checkProperty(
+            Resolved object,
+            String name,
+            JsonNode schema,
+            Deque<Resolved> ancestors,
+            String at,
+            Set<Integer> orders,
+            Set<JsonNode> visited,
+            List<String> errors) {
+        JsonNode editor = schema.path(E);
+        if (!editor.isObject()) {
+            errors.add(at + ": sem " + E);
+            return;
+        }
+        if (!editor.path("label").isString() || editor.path("label").asString().isBlank()) {
+            errors.add(at + ": sem label");
+        }
+        if (!editor.path("order").isIntegralNumber()) {
+            errors.add(at + ": sem order inteiro");
+        } else if (!orders.add(editor.path("order").asInt())) {
+            errors.add(at + ": order repetida entre irmãos");
+        }
+        if (editor.has("help")
+                && (!editor.path("help").isString() || editor.path("help").asString().isBlank())) {
+            errors.add(at + ": help vazio");
+        }
+        String widget = editor.path("widget").asString(null);
+        if (editor.has("widget") && !EditorForm.WIDGETS.contains(widget)) {
+            errors.add(at + ": widget fora do registro (" + editor.path("widget") + ")");
+        }
+        checkKeyWidget(name, widget, at, errors);
+        checkPlacedWidget(schema, widget, at, errors);
+        checkStringWidget(new Resolved(object.baseId(), schema), widget, at, errors);
+        if ("exclusiveGroup".equals(widget)) {
+            errors.add(at + ": exclusiveGroup só na raiz da Atividade");
+        }
+        if ("keyRef".equals(widget)) {
+            checkRefersTo(editor.path("refersTo").asString(null), ancestors, at, errors);
+        } else if (editor.has("refersTo")) {
+            errors.add(at + ": refersTo sem widget keyRef");
+        }
+        checkEnumLabels(schema, editor, at, errors);
+        checkMediaKinds(editor, widget, at, errors);
+        checkRuleByType(new Resolved(object.baseId(), schema), editor, widget, at, errors);
+        checkItemWidget(new Resolved(object.baseId(), schema), editor, at, errors);
+        if (editor.has("visibleWhen")) {
+            checkVisibleWhen(name, editor.path("visibleWhen"), ancestors, at, errors);
+        }
+        Resolved child = content(new Resolved(object.baseId(), schema));
+        if (child != null && !visited.contains(child.node())) {
+            walk(child, ancestors, at, visited, errors);
+        }
+    }
+
+    /** Os {@code kind} do catálogo de mídia ({@code media.schema.json}). */
+    private static final Set<String> MEDIA_KINDS = mediaKinds();
+
+    private static Set<String> mediaKinds() {
+        Set<String> kinds = new HashSet<>();
+        SCHEMAS.document(ContentSchemas.ID_PREFIX + "media.schema.json")
+                .at("/$defs/media/properties/kind/enum")
+                .forEach(kind -> kinds.add(kind.asString()));
+        return kinds;
+    }
+
+    /**
+     * {@code mediaKinds} (história 8.7) só num {@code widget: media}: o filtro do seletor de mídia
+     * do Painel, uma lista não vazia de {@code kind} do catálogo, sem repetição.
+     */
+    private static void checkMediaKinds(
+            JsonNode editor, String widget, String at, List<String> errors) {
+        if (!editor.has("mediaKinds")) {
+            return;
+        }
+        if (!"media".equals(widget)) {
+            errors.add(at + ": mediaKinds sem widget media");
+        }
+        JsonNode kinds = editor.path("mediaKinds");
+        if (!kinds.isArray() || kinds.isEmpty()) {
+            errors.add(at + ": mediaKinds precisa ser uma lista não vazia");
+            return;
+        }
+        Set<String> seen = new HashSet<>();
+        for (JsonNode kind : kinds) {
+            if (!kind.isString() || !MEDIA_KINDS.contains(kind.asString())) {
+                errors.add(at + ": mediaKinds com kind desconhecido (" + kind + ")");
+            } else if (!seen.add(kind.asString())) {
+                errors.add(at + ": mediaKinds com kind repetido (" + kind + ")");
+            }
+        }
+    }
+
+    /**
+     * {@code ruleByType} (história 8.7) fica numa propriedade cujo schema é um {@code oneOf} em que
+     * cada ramo é um objeto com {@code type} discriminante ({@code const} ou {@code enum}, sem
+     * valor repetido entre ramos), com {@code typeLabels}: um rótulo pt-BR para cada valor, nem um
+     * a mais. {@code typeLabels} sem {@code ruleByType} não vale.
+     */
+    private static void checkRuleByType(
+            Resolved property, JsonNode editor, String widget, String at, List<String> errors) {
+        if (!"ruleByType".equals(widget)) {
+            if (editor.has("typeLabels")) {
+                errors.add(at + ": typeLabels sem widget ruleByType");
+            }
+            return;
+        }
+        Resolved node = follow(property);
+        JsonNode branches = (node == null) ? null : node.node().path("oneOf");
+        if (branches == null || !branches.isArray() || branches.isEmpty()) {
+            errors.add(at + ": ruleByType fora de um oneOf");
+            return;
+        }
+        Set<String> values = new TreeSet<>();
+        List<JsonNode> branchEnumLabels = new ArrayList<>();
+        for (JsonNode branch : branches) {
+            Resolved resolved = follow(new Resolved(node.baseId(), branch));
+            JsonNode type =
+                    (resolved == null) ? null : resolved.node().path("properties").path("type");
+            List<String> own = new ArrayList<>();
+            if (type != null && type.path("const").isString()) {
+                own.add(type.path("const").asString());
+            } else if (type != null && type.path("enum").isArray()) {
+                type.path("enum").forEach(value -> own.add(value.asString()));
+            }
+            boolean required = false;
+            if (resolved != null) {
+                for (JsonNode name : resolved.node().path("required")) {
+                    required |= name.asString().equals("type");
+                }
+            }
+            if (own.isEmpty() || !required) {
+                errors.add(at + ": ramo do oneOf sem type obrigatório com const ou enum");
+            }
+            for (String value : own) {
+                if (!values.add(value)) {
+                    errors.add(at + ": type " + value + " em dois ramos do oneOf");
+                }
+            }
+            if (type != null) {
+                branchEnumLabels.add(type.path(E).path("enumLabels"));
+            }
+        }
+        JsonNode labels = editor.path("typeLabels");
+        // O enumLabels do type de um ramo repete o rótulo do typeLabels, valor a valor.
+        for (JsonNode enumLabels : branchEnumLabels) {
+            for (var label : enumLabels.properties()) {
+                if (!label.getValue().equals(labels.path(label.getKey()))) {
+                    errors.add(
+                            at
+                                    + ": enumLabels."
+                                    + label.getKey()
+                                    + " do ramo difere de typeLabels");
+                }
+            }
+        }
+        if (!labels.isObject()) {
+            errors.add(at + ": ruleByType sem typeLabels");
+            return;
+        }
+        if (!new TreeSet<>(labels.propertyNames()).equals(values)) {
+            errors.add(at + ": as chaves de typeLabels diferem dos tipos " + values);
+        }
+        for (var label : labels.properties()) {
+            if (!label.getValue().isString() || label.getValue().asString().isBlank()) {
+                errors.add(at + ": typeLabels." + label.getKey() + " vazio");
             }
         }
     }
@@ -643,7 +995,13 @@ class EditorAnnotationsTest {
      * Swipe) ou mídia.
      */
     private static void checkKeyWidget(String name, String widget, String at, List<String> errors) {
-        if (ContentValidator.SWIPE_ITEM_REFERENCES.contains(name)) {
+        if (name.equals("stageKey")) {
+            if (!"stageRef".equals(widget)) {
+                errors.add(at + ": stageKey sem widget stageRef");
+            }
+        } else if ("stageRef".equals(widget)) {
+            errors.add(at + ": stageRef fora de stageKey");
+        } else if (ContentValidator.SWIPE_ITEM_REFERENCES.contains(name)) {
             if (!"swipeItemRef".equals(widget)) {
                 errors.add(at + ": referência a item do Swipe sem widget swipeItemRef");
             }

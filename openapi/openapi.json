@@ -641,6 +641,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseUnitContentDraftSaved" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UnitContentDraftSaved"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseUnitDraft" : {
         "properties" : {
           "data" : {
@@ -1491,6 +1503,13 @@
           "files" : {
             "description" : "Os arquivos do JSON Schema do conteúdo, pelo caminho relativo a content/schema (activities/choice.schema.json, text.schema.json…), com as anotações x-fluveny-editor."
           },
+          "unitEditor" : {
+            "description" : "As propriedades do unit.schema.json com formulário no Painel (usefulExpressions e badges), gravadas por PUT .../drafts/{unitKey}/unit-content.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "widgets" : {
             "description" : "O registro dos nomes de widget de x-fluveny-editor, em ordem alfabética.",
             "items" : {
@@ -1499,7 +1518,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "editorTypes", "files", "widgets" ],
+        "required" : [ "editorTypes", "files", "unitEditor", "widgets" ],
         "type" : "object"
       },
       "ContentIndicators" : {
@@ -4066,6 +4085,43 @@
         "required" : [ "order", "schemaVersion", "stages", "title", "unitKey", "usefulExpressions" ],
         "type" : "object"
       },
+      "UnitContentDraftSaved" : {
+        "properties" : {
+          "problems" : {
+            "description" : "As pendências do rascunho inteiro depois da gravação, inclusive as de schema das Expressões Úteis e dos Badges.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/UnitDraftSummary",
+            "description" : "A parte Unidade depois da gravação, com a revisão nova."
+          }
+        },
+        "required" : [ "problems", "unit" ],
+        "type" : "object"
+      },
+      "UnitContentDraftWrite" : {
+        "properties" : {
+          "badges" : {
+            "description" : "O catálogo de Badges da Unidade, cada um {badgeKey, name, mediaKey, criteria, rule}; [] esvazia.",
+            "items" : { },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "usefulExpressions" : {
+            "description" : "As Expressões Úteis da Unidade, cada uma {expressionKey, term, meaning, examples}, no formato do unit.schema.json.",
+            "items" : { },
+            "type" : "array"
+          }
+        },
+        "required" : [ "badges", "revision", "usefulExpressions" ],
+        "type" : "object"
+      },
       "UnitDraft" : {
         "properties" : {
           "catalog" : {
@@ -5275,6 +5331,43 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseUnitDraft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/unit-content" : {
+      "put" : {
+        "description" : "Grava as Expressões Úteis (usefulExpressions) e o catálogo de Badges (badges), as duas listas inteiras, da Unidade se revision é a da Unidade; a revisão sobe 1, e título, order, stages e schemaVersion não mudam. Como na Atividade, conteúdo fora do JSON Schema é gravado e volta em problems (regra de Badge desconhecida, campo faltando, stageKey fora de stages, dois Badges UNIT_COMPLETED, badgeKey ou expressionKey repetido, badgeKey de outra Unidade, arte fora do catálogo ou que não é imagem, marcação [[texto|expressionKey]] de uma Expressão que saiu). Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado. Sem revision, sem uma das listas, ou lista nula ou que não é lista: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "saveUnitContentDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnitContentDraftWrite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUnitContentDraftSaved"
                 }
               }
             },

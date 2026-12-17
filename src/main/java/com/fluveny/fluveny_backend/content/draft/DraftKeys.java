@@ -6,8 +6,10 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -112,6 +114,8 @@ public class DraftKeys {
             List<UnitDraftEntry> entries) {
         Set<String> taken = takenInUnit(unitKey, entries);
         taken.addAll(avoid);
+        // badgeKey é único entre as Unidades (o índice userId_badgeKey de learning).
+        taken.addAll(otherUnitsBadgeKeys(unitKey).keySet());
         for (UnitDraftEntry entry : entries) {
             collectKeys(MAPPER.readTree(entry.json()), taken);
             if (entry.media() != null) {
@@ -168,6 +172,38 @@ public class DraftKeys {
                 keys.addAll(value.propertyNames());
             }
             collectKeys(value, keys);
+        }
+    }
+
+    /**
+     * O {@code badgeKey} de cada Badge das outras Unidades, no rascunho e em todas as versões, com
+     * a Unidade dona (história 8.7): {@code badgeKey} é único entre todas as Unidades, porque
+     * {@code learning} guarda o Badge ganho por {@code (userId, badgeKey)}.
+     */
+    public Map<String, String> otherUnitsBadgeKeys(String unitKey) {
+        Map<String, String> keys = new LinkedHashMap<>();
+        for (UnitDraftEntry entry : this.drafts.findUnits()) {
+            if (!entry.unitKey().equals(unitKey)) {
+                badgeKeys(MAPPER.readTree(entry.json()), entry.unitKey(), keys);
+            }
+        }
+        Set<String> others = new HashSet<>();
+        this.versions.findAllMeta().forEach(meta -> others.add(meta.unitKey()));
+        others.remove(unitKey);
+        for (String other : others) {
+            for (UnitVersion version : this.versions.findByUnit(other)) {
+                badgeKeys(MAPPER.readTree(version.canonicalJson()).path("unit"), other, keys);
+            }
+        }
+        return keys;
+    }
+
+    private static void badgeKeys(JsonNode unit, String unitKey, Map<String, String> keys) {
+        for (JsonNode badge : unit.path("badges")) {
+            JsonNode key = badge.path("badgeKey");
+            if (key.isString()) {
+                keys.putIfAbsent(key.asString(), unitKey);
+            }
         }
     }
 

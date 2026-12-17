@@ -9,7 +9,8 @@ import java.util.Set;
  * (README, seção {@code x-fluveny-editor}). Um {@code widget} fora do registro falha o build (o
  * {@code EditorAnnotationsTest}). A história 8.5 completou os 14 Tipos e acrescentou os componentes
  * dos Tipos ricos ({@code variableName}, {@code swipeItemRef}, {@code emoji} e {@code
- * exclusiveGroup}).
+ * exclusiveGroup}); a 8.7, as partes da Unidade com formulário ({@link #UNIT_PARTS}) e os
+ * componentes da regra do Badge ({@code ruleByType} e {@code stageRef}).
  */
 public final class EditorForm {
 
@@ -53,5 +54,14 @@ public final class EditorForm {
                     "variableName",
                     "swipeItemRef",
                     "emoji",
-                    "exclusiveGroup");
+                    "exclusiveGroup",
+                    "ruleByType",
+                    "stageRef");
+
+    /**
+     * As propriedades do {@code unit.schema.json} que o Painel edita pelo formulário (história
+     * 8.7), gravadas por {@code PUT .../drafts/{unitKey}/unit-content}. Título e ordem têm o
+     * formulário curto da história 8.2.
+     */
+    public static final List<String> UNIT_PARTS = List.of("usefulExpressions", "badges");
 }

@@ -194,6 +194,20 @@ public final class DraftViews {
                             description = "As pendências do rascunho inteiro depois do envio.")
                     List<ContentProblem> problems) {}
 
+    @Schema(name = "UnitContentDraftSaved")
+    public record UnitContentSaved(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "A parte Unidade depois da gravação, com a revisão nova.")
+                    Summary unit,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "As pendências do rascunho inteiro depois da gravação,"
+                                            + " inclusive as de schema das Expressões Úteis e dos"
+                                            + " Badges.")
+                    List<ContentProblem> problems) {}
+
     @Schema(name = "ContentEditorSchema")
     public record EditorSchema(
             @Schema(
@@ -214,5 +228,12 @@ public final class DraftViews {
                             description =
                                     "O registro dos nomes de widget de x-fluveny-editor, em ordem"
                                             + " alfabética.")
-                    List<String> widgets) {}
+                    List<String> widgets,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "As propriedades do unit.schema.json com formulário no Painel"
+                                            + " (usefulExpressions e badges), gravadas por PUT"
+                                            + " .../drafts/{unitKey}/unit-content.")
+                    List<String> unitEditor) {}
 }

@@ -215,16 +215,27 @@ class StudentBadgeCatalogTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.media['badge-campus-explorer'].alt").doesNotExist());
     }
 
+    /**
+     * Badge que sai do catálogo (AD-9; também pelo editor da história 8.7): quem ganhou continua
+     * com ele, com nome, arte e critério copiados na concessão.
+     */
     @Test
     void aBadgeThatLeavesTheCatalogStaysWithWhoEarnedIt() throws Exception {
         send(ATTEMPTS, allRight()).andExpect(status().isOk());
         ObjectNode bundle = BadgeCatalogFixture.withSpineCatalog(validBundle());
         ArrayNode badges = (ArrayNode) bundle.at("/unit/badges");
+        assertThat(badges.get(3).path("badgeKey").asString()).isEqualTo(SHARP_MIND);
         badges.remove(3);
         this.versionId = publish(bundle);
 
         read(BADGES)
+                .andExpect(jsonPath("$.data.badges.length()").value(1))
                 .andExpect(jsonPath("$.data.badges[0].badgeKey").value(SHARP_MIND))
+                .andExpect(jsonPath("$.data.badges[0].name").value("Sharp Mind"))
+                .andExpect(jsonPath("$.data.badges[0].mediaKey").value("badge-campus-explorer"))
+                .andExpect(
+                        jsonPath("$.data.badges[0].criteria")
+                                .value("Get an activity right on the first try."))
                 .andExpect(jsonPath("$.data.catalog.length()").value(6))
                 .andExpect(jsonPath("$.data.catalog[5].badgeKey").value(SHARP_MIND))
                 .andExpect(jsonPath("$.data.catalog[5].earned").value(true));

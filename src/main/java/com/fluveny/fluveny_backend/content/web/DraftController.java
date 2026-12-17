@@ -156,6 +156,32 @@ class DraftController {
     }
 
     @Operation(
+            operationId = "saveUnitContentDraft",
+            description =
+                    "Grava as Expressões Úteis (usefulExpressions) e o catálogo de Badges (badges),"
+                            + " as duas listas inteiras, da Unidade se revision é a da Unidade;"
+                            + " a revisão sobe 1, e título, order, stages e schemaVersion não"
+                            + " mudam. Como na Atividade, conteúdo fora do JSON Schema é gravado e"
+                            + " volta em problems (regra de Badge desconhecida, campo faltando,"
+                            + " stageKey fora de stages, dois Badges UNIT_COMPLETED, badgeKey ou"
+                            + " expressionKey repetido, badgeKey de outra Unidade, arte fora do"
+                            + " catálogo ou que não é imagem, marcação [[texto|expressionKey]] de"
+                            + " uma Expressão que saiu). Revisão velha:"
+                            + " 409 DRAFT_CONFLICT, com a Unidade atual em current. Unidade sem"
+                            + " rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado. Sem revision, sem"
+                            + " uma das listas, ou lista nula ou que não é lista: 400"
+                            + " VALIDATION_FAILED. Com a sessão do navegador (cookie), exige"
+                            + " X-Fluveny-Client."
+                            + ACCESS)
+    @PutMapping("/{unitKey}/unit-content")
+    ApiResponse<DraftViews.UnitContentSaved> saveUnitContent(
+            @PathVariable String unitKey, @Valid @RequestBody UnitContentWrite body) {
+        return ApiResponse.of(
+                this.drafts.updateUnitContent(
+                        unitKey, body.revision(), body.usefulExpressions(), body.badges()));
+    }
+
+    @Operation(
             operationId = "addStageDraft",
             description =
                     "Cria o Estágio vazio (activities vazio, que aparece em problems) no fim de"
@@ -462,6 +488,38 @@ class DraftController {
                     String title,
             @Schema(requiredMode = RequiredMode.REQUIRED, minimum = "1") @NotNull @Min(1)
                     Integer order) {}
+
+    /**
+     * @param revision a revisão lida da Unidade
+     * @param usefulExpressions a lista inteira de Expressões Úteis, no formato do JSON Schema
+     * @param badges o catálogo inteiro de Badges
+     */
+    @Schema(name = "UnitContentDraftWrite")
+    record UnitContentWrite(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
+            @ArraySchema(
+                            arraySchema =
+                                    @Schema(
+                                            requiredMode = RequiredMode.REQUIRED,
+                                            description =
+                                                    "As Expressões Úteis da Unidade, cada uma"
+                                                            + " {expressionKey, term, meaning,"
+                                                            + " examples}, no formato do"
+                                                            + " unit.schema.json."),
+                            schema = @Schema(implementation = Object.class))
+                    @NotNull
+                    List<JsonNode> usefulExpressions,
+            @ArraySchema(
+                            arraySchema =
+                                    @Schema(
+                                            requiredMode = RequiredMode.REQUIRED,
+                                            description =
+                                                    "O catálogo de Badges da Unidade, cada um"
+                                                            + " {badgeKey, name, mediaKey,"
+                                                            + " criteria, rule}; [] esvazia."),
+                            schema = @Schema(implementation = Object.class))
+                    @NotNull
+                    List<JsonNode> badges) {}
 
     /**
      * @param title o título do Estágio

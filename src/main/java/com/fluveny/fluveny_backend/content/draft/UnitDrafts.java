@@ -11,6 +11,7 @@ import com.fluveny.fluveny_backend.content.draft.DraftViews.StageDraft;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageRemoved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageSaved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.Summary;
+import com.fluveny.fluveny_backend.content.draft.DraftViews.UnitContentSaved;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
 import com.fluveny.fluveny_backend.content.publication.ContentKeys;
@@ -342,7 +343,10 @@ public class UnitDrafts {
                                 entry.getKey().substring(ContentSchemas.ID_PREFIX.length()),
                                 entry.getValue()));
         return new EditorSchema(
-                files, EditorForm.TYPES, EditorForm.WIDGETS.stream().sorted().toList());
+                files,
+                EditorForm.TYPES,
+                EditorForm.WIDGETS.stream().sorted().toList(),
+                EditorForm.UNIT_PARTS);
     }
 
     /** Quantas vezes uma escrita que só perdeu a corrida pela revisão da Unidade é refeita. */
@@ -409,6 +413,56 @@ public class UnitDrafts {
                 .orElseThrow(() -> unitConflict(unitKey, revision));
         log.info("Unidade {} do rascunho gravada.", unitKey);
         return draft(unitKey);
+    }
+
+    /**
+     * Grava as Expressões Úteis e os Badges da Unidade (história 8.7), se {@code revision} é a
+     * gravada: só esses dois campos mudam (título, ordem, {@code stages} e {@code schemaVersion}
+     * ficam). Como na Atividade, conteúdo fora do schema é gravado e volta como pendência; as
+     * pendências saem do estado que esta gravação deixou. As duas listas são obrigatórias (o
+     * controller recusa corpo sem elas).
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 404
+     *     DRAFT_NOT_FOUND} ou {@code 409 DRAFT_CONFLICT} (com {@code current}, a Unidade gravada)
+     */
+    public UnitContentSaved updateUnitContent(
+            String unitKey,
+            long revision,
+            List<JsonNode> usefulExpressions,
+            List<JsonNode> badges) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        String author = SessionPrincipal.current().userId();
+        List<UnitDraftEntry> entries = new ArrayList<>(this.store.findByUnit(unitKey));
+        UnitDraftEntry stored =
+                entries.stream()
+                        .filter(entry -> entry.kind() == DraftKind.UNIT)
+                        .findFirst()
+                        .orElseThrow(UnitDrafts::draftNotFound);
+        if (stored.revision() != revision) {
+            throw unitConflict(unitKey, revision);
+        }
+        ObjectNode unit = (ObjectNode) parse(stored.json());
+        unit.set("usefulExpressions", list(usefulExpressions));
+        unit.set("badges", list(badges));
+        String id = unitId(unitKey);
+        UnitDraftEntry saved =
+                this.store
+                        .updateIfRevision(id, revision, write(unit), author, now())
+                        .orElseThrow(() -> unitConflict(unitKey, revision));
+        log.info(
+                "Expressões Úteis e Badges do rascunho de {} gravados na revisão {}.",
+                unitKey,
+                saved.revision());
+        entries.replaceAll(entry -> entry.kind() == DraftKind.UNIT ? saved : entry);
+        return new UnitContentSaved(
+                new Summary(
+                        unitKey,
+                        parse(saved.json()),
+                        saved.revision(),
+                        saved.updatedBy(),
+                        saved.updatedAt()),
+                problems(unitKey, assemble(unitKey, entries).bundle()));
     }
 
     /**
@@ -961,11 +1015,38 @@ public class UnitDrafts {
         return conflictOf(revision, current.revision(), view);
     }
 
-    /** As pendências de validação do pacote, no formato da publicação. */
+    /**
+     * As pendências de validação do pacote, no formato da publicação, e o {@code badgeKey} que já
+     * existe em outra Unidade, no rascunho ou numa versão ({@code DUPLICATE_KEY}, história 8.7): o
+     * pacote sozinho não vê as outras Unidades.
+     */
     private List<ContentProblem> problems(String unitKey, JsonNode bundle) {
-        return this.validator.validateBundle(unitKey, bundle).stream()
+        List<ContentProblem> problems = new ArrayList<>();
+        this.validator.validateBundle(unitKey, bundle).stream()
                 .map(ContentProblem::of)
-                .toList();
+                .forEach(problems::add);
+        JsonNode badges = bundle.path("unit").path("badges");
+        if (badges.isArray() && !badges.isEmpty()) {
+            Map<String, String> others = this.keys.otherUnitsBadgeKeys(unitKey);
+            for (int i = 0; i < badges.size(); i++) {
+                JsonNode key = badges.get(i).path("badgeKey");
+                String owner = key.isString() ? others.get(key.asString()) : null;
+                if (owner != null) {
+                    problems.add(
+                            new ContentProblem(
+                                    "units/" + unitKey + "/unit.json",
+                                    "/badges/" + i + "/badgeKey",
+                                    key.asString(),
+                                    "DUPLICATE_KEY",
+                                    "O badgeKey "
+                                            + key.asString()
+                                            + " já existe na Unidade "
+                                            + owner
+                                            + "; badgeKey é único entre as Unidades."));
+                }
+            }
+        }
+        return problems;
     }
 
     /** As partes do pacote: a Unidade com a mídia, cada Estágio e cada Atividade. */
@@ -1083,6 +1164,19 @@ public class UnitDrafts {
         bundle.set("stages", stages);
         bundle.set("media", media);
         return new Assembled(unitEntry, bundle, stageViews);
+    }
+
+    /** A lista como {@code ArrayNode}; um item {@code null} vira o {@code null} do JSON. */
+    private static ArrayNode list(List<JsonNode> items) {
+        ArrayNode array = MAPPER.createArrayNode();
+        for (JsonNode item : items) {
+            if (item == null) {
+                array.addNull();
+            } else {
+                array.add(item.deepCopy());
+            }
+        }
+        return array;
     }
 
     private static Set<String> keys(JsonNode list) {

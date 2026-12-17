@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -115,6 +116,10 @@ class DraftRoutesTest {
     private static final String IMPORT = "/api/v1/admin/content/units/unit-1/draft";
 
     private static final String SCHEMA = "/api/v1/admin/content/schema";
+
+    private static final String UNIT_CONTENT = DRAFT + "/unit-content";
+
+    private static final String UNIT_FILE = "units/unit-1/unit.json";
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -1057,7 +1062,24 @@ class DraftRoutesTest {
                 new ArrayList<>(unitAndStageRoutes());
         routes.addAll(activityRoutes());
         routes.addAll(editorRoutes());
+        routes.add(unitContentRoute());
         return routes;
+    }
+
+    /** A rota das Expressões Úteis e dos Badges da 8.7, com um corpo válido. */
+    static MockHttpServletRequestBuilder unitContentRoute() throws Exception {
+        return put(UNIT_CONTENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(unitContent(1, validBundle().get("unit")).toString());
+    }
+
+    /** {@code {revision, usefulExpressions, badges}} com as listas da Unidade dada. */
+    static ObjectNode unitContent(long revision, JsonNode unit) {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("revision", revision);
+        body.set("usefulExpressions", unit.get("usefulExpressions").deepCopy());
+        body.set("badges", unit.get("badges").deepCopy());
+        return body;
     }
 
     @Test
@@ -1824,7 +1846,27 @@ class DraftRoutesTest {
                 .andExpect(jsonPath("$.data.files['unit.schema.json']").exists())
                 .andExpect(jsonPath("$.data.files['stage.schema.json']").exists())
                 .andExpect(jsonPath("$.data.files['activities/venn.schema.json']").exists())
-                .andExpect(jsonPath("$.data.widgets.length()").value(14))
+                .andExpect(jsonPath("$.data.widgets.length()").value(16))
+                .andExpect(jsonPath("$.data.widgets").value(hasItems("ruleByType", "stageRef")))
+                .andExpect(
+                        jsonPath("$.data.unitEditor")
+                                .value(contains("usefulExpressions", "badges")))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['unit.schema.json'].$defs.badge.properties"
+                                                + ".rule['x-fluveny-editor'].widget")
+                                .value("ruleByType"))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['unit.schema.json'].$defs.badge.properties"
+                                                + ".rule['x-fluveny-editor'].typeLabels"
+                                                + ".STAGE_COMPLETED")
+                                .value("Concluir um Estágio"))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.files['unit.schema.json'].$defs.stageCompletedRule"
+                                                + ".properties.stageKey['x-fluveny-editor'].widget")
+                                .value("stageRef"))
                 .andExpect(jsonPath("$.data.widgets[0]").value("contentText"))
                 .andExpect(
                         jsonPath("$.data.widgets")
@@ -2287,6 +2329,361 @@ class DraftRoutesTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.created").value(false));
         assertThat(this.store.entries).hasSize(before);
+    }
+
+    // --- Expressões Úteis e Badges (história 8.7) ---
+
+    private ResultActions saveUnitContent(ObjectNode body) throws Exception {
+        return send(put(UNIT_CONTENT), body.toString());
+    }
+
+    private static String problem(String rule, String pointer) {
+        return "$.data.problems[?(@.rule == '" + rule + "' && @.pointer == '" + pointer + "')]";
+    }
+
+    /** Uma Unidade com um Badge a mais, de {@code STAGE_COMPLETED} no Estágio dado. */
+    private static ObjectNode withStageBadge(ObjectNode body, String stageKey) {
+        ((ArrayNode) body.get("badges"))
+                .addObject()
+                .put("badgeKey", "stage-one")
+                .put("name", "Stage 1")
+                .put("mediaKey", "badge-campus-explorer")
+                .put("criteria", "Finish stage 1.")
+                .putObject("rule")
+                .put("type", "STAGE_COMPLETED")
+                .put("stageKey", stageKey);
+        return body;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CONTENT_CREATOR", "ADMIN"})
+    void savingTheUnitContentKeepsTheRestOfTheUnit(String role) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = withStageBadge(unitContent(1, validBundle().get("unit")), "s1-meet-alex");
+        ((ArrayNode) body.get("usefulExpressions"))
+                .addObject()
+                .put("expressionKey", "see-you")
+                .put("term", "See you")
+                .put("meaning", "Até mais")
+                .putArray("examples")
+                .add("See you tomorrow!");
+        asSession(
+                        put(UNIT_CONTENT)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body.toString()),
+                        token(Role.valueOf(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unit.unitKey").value("unit-1"))
+                .andExpect(jsonPath("$.data.unit.revision").value(2))
+                .andExpect(jsonPath("$.data.unit.unit.title").value("Unit 1: Hello!"))
+                .andExpect(jsonPath("$.data.unit.unit.order").value(1))
+                .andExpect(jsonPath("$.data.unit.unit.schemaVersion").value(1))
+                .andExpect(
+                        jsonPath("$.data.unit.unit.stages")
+                                .value(contains("s1-meet-alex", "s2-where-from")))
+                .andExpect(jsonPath("$.data.unit.unit.usefulExpressions.length()").value(3))
+                .andExpect(
+                        jsonPath("$.data.unit.unit.usefulExpressions[2].expressionKey")
+                                .value("see-you"))
+                .andExpect(jsonPath("$.data.unit.unit.badges.length()").value(2))
+                .andExpect(
+                        jsonPath("$.data.unit.unit.badges[1].rule.stageKey").value("s1-meet-alex"))
+                .andExpect(jsonPath("$.data.problems").isEmpty());
+        // A mídia do catálogo fica, e o rascunho remontado traz a Unidade nova.
+        assertThat(this.store.entries.get("unit-1:unit:unit-1").media())
+                .contains("badge-campus-explorer");
+        send(get(DRAFT), "")
+                .andExpect(jsonPath("$.data.revision").value(2))
+                .andExpect(jsonPath("$.data.unit.badges.length()").value(2));
+    }
+
+    @Test
+    void aStaleRevisionOnTheUnitContentIs409WithTheUnit() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        send(put(DRAFT + "/unit"), "{\"revision\":1,\"title\":\"Hello again\",\"order\":1}")
+                .andExpect(status().isOk());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ArrayNode) body.get("usefulExpressions")).removeAll();
+        expectProblem(saveUnitContent(body), 409, "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current.unitKey").value("unit-1"))
+                .andExpect(jsonPath("$.current.revision").value(2))
+                .andExpect(jsonPath("$.current.unit.title").value("Hello again"))
+                .andExpect(jsonPath("$.current.unit.usefulExpressions.length()").value(2));
+        // Nada mudou no rascunho.
+        send(get(DRAFT), "")
+                .andExpect(jsonPath("$.data.revision").value(2))
+                .andExpect(jsonPath("$.data.unit.usefulExpressions.length()").value(2))
+                .andExpect(jsonPath("$.data.unit.badges.length()").value(1));
+    }
+
+    @Test
+    void emptyListsEmptyTheExpressionsAndTheBadges() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        saveUnitContent(
+                        (ObjectNode)
+                                MAPPER.readTree(
+                                        "{\"revision\":1,\"usefulExpressions\":[],\"badges\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unit.unit.usefulExpressions").isEmpty())
+                .andExpect(jsonPath("$.data.unit.unit.badges").isEmpty());
+        send(get(DRAFT), "")
+                .andExpect(jsonPath("$.data.unit.usefulExpressions").isEmpty())
+                .andExpect(jsonPath("$.data.unit.badges").isEmpty());
+    }
+
+    @Test
+    void savingTheUnitContentRecordsTheAuthorAndTheTime() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        UnitDraftEntry before = this.store.entries.get("unit-1:unit:unit-1");
+        assertThat(before.updatedBy()).isEqualTo(UnitDraftEntry.IMPORT);
+        saveUnitContent(unitContent(1, validBundle().get("unit"))).andExpect(status().isOk());
+        UnitDraftEntry after = this.store.entries.get("unit-1:unit:unit-1");
+        assertThat(after.updatedBy()).isNotEqualTo(UnitDraftEntry.IMPORT).isNotBlank();
+        assertThat(after.updatedAt()).isAfterOrEqualTo(before.updatedAt());
+        send(get(DRAFT), "")
+                .andExpect(jsonPath("$.data.updatedBy").value(after.updatedBy()))
+                .andExpect(jsonPath("$.data.updatedAt").value(after.updatedAt().toString()));
+    }
+
+    @Test
+    void aNullItemIsASchemaProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ArrayNode) body.get("badges")).addNull();
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unit.unit.badges[1]").value(nullValue()))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'SCHEMA_VIOLATION' && @.file"
+                                                + " == '"
+                                                + UNIT_FILE
+                                                + "' && @.pointer =~ /\\/badges\\/1(\\/.*)?/)]")
+                                .isNotEmpty());
+    }
+
+    @Test
+    void aRepeatedBadgeKeyOrExpressionKeyIsADuplicateKey() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ArrayNode badges = (ArrayNode) body.get("badges");
+        badges.add(badges.get(0).deepCopy());
+        ((ObjectNode) badges.get(1)).putObject("rule").put("type", "EXTRA_HELP_COUNT").put("n", 1);
+        ArrayNode expressions = (ArrayNode) body.get("usefulExpressions");
+        expressions.add(expressions.get(0).deepCopy());
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'DUPLICATE_KEY' && @.key =="
+                                                + " 'campus-explorer')]")
+                                .isNotEmpty())
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'DUPLICATE_KEY' && @.key =="
+                                                + " 'nice-to-meet-you')]")
+                                .isNotEmpty());
+    }
+
+    @Test
+    void aBadgeArtOutsideTheCatalogIsMediaNotFound() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ObjectNode) body.get("badges").get(0)).put("mediaKey", "badge-nowhere");
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(problem("MEDIA_NOT_FOUND", "/badges/0/mediaKey")).isNotEmpty());
+    }
+
+    /** Um rascunho de outra Unidade com um Badge {@code badgeKey}. */
+    private void otherUnitDraftWithBadge(String unitKey, String badgeKey) {
+        UnitDraftEntry entry =
+                new UnitDraftEntry(
+                        unitKey,
+                        DraftKind.UNIT,
+                        unitKey,
+                        "{\"unitKey\":\""
+                                + unitKey
+                                + "\",\"order\":2,\"badges\":[{\"badgeKey\":\""
+                                + badgeKey
+                                + "\"}]}",
+                        "{}",
+                        1,
+                        UnitDraftEntry.IMPORT,
+                        Instant.now());
+        this.store.entries.put(entry.id(), entry);
+    }
+
+    /** Uma versão publicada de outra Unidade com um Badge {@code badgeKey}. */
+    private void otherUnitVersionWithBadge(String unitKey, String badgeKey) {
+        ObjectNode bundle = MAPPER.createObjectNode();
+        bundle.putObject("unit")
+                .put("unitKey", unitKey)
+                .putArray("badges")
+                .addObject()
+                .put("badgeKey", badgeKey);
+        this.versions.insertIfAbsent(
+                new UnitVersion(
+                        "sha256:" + "7".repeat(64),
+                        unitKey,
+                        1,
+                        3,
+                        bundle.toString(),
+                        Instant.now()));
+    }
+
+    /**
+     * {@code badgeKey} é único entre as Unidades ({@code userId_badgeKey} em {@code learning}): um
+     * Badge cuja chave já existe no rascunho ou numa versão de outra Unidade é {@code
+     * DUPLICATE_KEY} no ponteiro {@code /badges/i/badgeKey}.
+     */
+    @Test
+    void aBadgeKeyOfAnotherUnitIsADuplicateKey() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        otherUnitDraftWithBadge("unit-2", "stage-one");
+        otherUnitVersionWithBadge("unit-3", "campus-explorer");
+        saveUnitContent(withStageBadge(unitContent(1, validBundle().get("unit")), "s1-meet-alex"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(problem("DUPLICATE_KEY", "/badges/0/badgeKey")).isNotEmpty())
+                .andExpect(jsonPath(problem("DUPLICATE_KEY", "/badges/1/badgeKey")).isNotEmpty());
+        // O mesmo badgeKey numa versão da própria Unidade não é repetição.
+        this.versions.versions.clear();
+        this.versions.insertIfAbsent(
+                new UnitVersion(
+                        "sha256:" + "8".repeat(64),
+                        "unit-1",
+                        1,
+                        1,
+                        validBundle().toString(),
+                        Instant.now()));
+        send(get(DRAFT), "")
+                .andExpect(jsonPath(problem("DUPLICATE_KEY", "/badges/0/badgeKey")).isEmpty());
+    }
+
+    @Test
+    void aNewKeyAvoidsTheBadgeKeysOfOtherUnits() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        otherUnitDraftWithBadge("unit-2", "badge-aaaa");
+        otherUnitVersionWithBadge("unit-3", "badge-bbbb");
+        this.suffixes.script.addAll(List.of("aaaa", "bbbb", "cccc"));
+        send(post(DRAFT + "/keys"), "{\"prefix\":\"badge\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("badge-cccc"));
+    }
+
+    @Test
+    void aRuleOnAStageOutsideTheUnitIsAProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        saveUnitContent(withStageBadge(unitContent(1, validBundle().get("unit")), "s9-nowhere"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unit.revision").value(2))
+                .andExpect(
+                        jsonPath(problem("BADGE_STAGE_NOT_FOUND", "/badges/1/rule/stageKey"))
+                                .isNotEmpty());
+    }
+
+    @Test
+    void twoUnitCompletedBadgesAreAProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ArrayNode) body.get("badges"))
+                .addObject()
+                .put("badgeKey", "unit-done")
+                .put("name", "Unit Done")
+                .put("mediaKey", "badge-campus-explorer")
+                .put("criteria", "Finish the unit again.")
+                .putObject("rule")
+                .put("type", "UNIT_COMPLETED");
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(problem("DUPLICATE_BADGE_RULE", "/badges/0/rule")).isNotEmpty())
+                .andExpect(
+                        jsonPath(problem("DUPLICATE_BADGE_RULE", "/badges/1/rule")).isNotEmpty());
+    }
+
+    /**
+     * Expressão que sai mas ainda é usada: o {@code [[texto|expressionKey]]} das Atividades vira
+     * pendência {@code INVALID_MARKUP} no texto da Atividade (a regra que já existia).
+     */
+    @Test
+    void removingAnExpressionInUseIsAProblemInTheActivityText() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ArrayNode) body.get("usefulExpressions")).remove(1);
+        assertThat(validBundle().at("/unit/usefulExpressions/1/expressionKey").asString())
+                .isEqualTo("be-from");
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'INVALID_MARKUP' && @.file =="
+                                                + " '"
+                                                + S2_FILE
+                                                + "' && @.pointer =="
+                                                + " '/activities/0/items/0/justification')]")
+                                .isNotEmpty());
+    }
+
+    @Test
+    void aBadgeOutsideTheSchemaIsSavedAsAProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode body = unitContent(1, validBundle().get("unit"));
+        ((ArrayNode) body.get("badges"))
+                .addObject()
+                .put("badgeKey", "mystery")
+                .put("name", "Mystery")
+                .put("mediaKey", "badge-campus-explorer")
+                .put("criteria", "Who knows.")
+                .putObject("rule")
+                .put("type", "LOGGED_IN_TODAY");
+        ((ArrayNode) body.get("usefulExpressions")).add("not an expression");
+        saveUnitContent(body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unit.revision").value(2))
+                .andExpect(
+                        jsonPath("$.data.unit.unit.badges[1].rule.type").value("LOGGED_IN_TODAY"))
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'SCHEMA_VIOLATION' && @.file"
+                                                + " == '"
+                                                + UNIT_FILE
+                                                + "' && @.pointer =~ /\\/badges\\/1(\\/.*)?/)]")
+                                .isNotEmpty())
+                .andExpect(
+                        jsonPath(
+                                        "$.data.problems[?(@.rule == 'SCHEMA_VIOLATION' && @.file"
+                                                + " == '"
+                                                + UNIT_FILE
+                                                + "' && @.pointer =~"
+                                                + " /\\/usefulExpressions\\/2(\\/.*)?/)]")
+                                .isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"revision\":1,\"usefulExpressions\":{},\"badges\":[]}",
+                "{\"revision\":1,\"usefulExpressions\":\"x\",\"badges\":[]}",
+                "{\"revision\":1,\"usefulExpressions\":null,\"badges\":[]}",
+                "{\"revision\":1,\"badges\":[]}",
+                "{\"revision\":1,\"usefulExpressions\":[],\"badges\":{}}",
+                "{\"revision\":1,\"usefulExpressions\":[],\"badges\":3}",
+                "{\"revision\":1,\"usefulExpressions\":[],\"badges\":null}",
+                "{\"revision\":1,\"usefulExpressions\":[]}",
+                "{\"usefulExpressions\":[],\"badges\":[]}"
+            })
+    void aUnitContentThatIsNotAListIs400(String body) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(send(put(UNIT_CONTENT), body), 400, "VALIDATION_FAILED");
+        assertThat(this.store.entries.get("unit-1:unit:unit-1").revision()).isEqualTo(1);
+    }
+
+    @Test
+    void theUnitContentOfAUnitWithoutDraftIs404() throws Exception {
+        expectProblem(
+                send(put(UNIT_CONTENT), "{\"revision\":1,\"usefulExpressions\":[],\"badges\":[]}"),
+                404,
+                "DRAFT_NOT_FOUND");
     }
 
     @Nested
