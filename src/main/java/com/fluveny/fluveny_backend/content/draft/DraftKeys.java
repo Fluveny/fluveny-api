@@ -16,11 +16,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * As chaves que o servidor gera (AD-5, história 8.2): o slug ASCII do título (sem acento, em
- * kebab-case, até {@link #SLUG_MAX} caracteres; vazio vira o padrão, {@code unit} ou {@code
- * stage}), um hífen e {@link #SUFFIX_LENGTH} caracteres {@code [a-z0-9]}. Antes de aceitar, confere
- * que a chave não existe no rascunho nem em nenhuma versão da Unidade, para uma chave que já
- * existiu nunca voltar; tenta {@link #ATTEMPTS} vezes. A chave nunca muda depois de criada.
+ * As chaves que o servidor gera (AD-5, histórias 8.2 e 8.3): o slug ASCII do título, ou do Tipo na
+ * Atividade (sem acento, em kebab-case, até {@link #SLUG_MAX} caracteres; vazio vira o padrão,
+ * {@code unit}, {@code stage} ou {@code activity}), um hífen e {@link #SUFFIX_LENGTH} caracteres
+ * {@code [a-z0-9]}. Antes de aceitar, confere que a chave não existe no rascunho nem em nenhuma
+ * versão da Unidade, para uma chave que já existiu nunca voltar; tenta {@link #ATTEMPTS} vezes. A
+ * chave nunca muda depois de criada.
  */
 @Component
 public class DraftKeys {
@@ -66,11 +67,24 @@ public class DraftKeys {
      * rascunho ({@code entries}) e de todas as versões da Unidade.
      */
     public String stageKey(String unitKey, String title, List<UnitDraftEntry> entries) {
+        return generate(title, "stage", takenInUnit(unitKey, entries)::contains);
+    }
+
+    /**
+     * Um {@code activityKey} novo para a Unidade (história 8.3): o slug do Tipo (a Atividade nova
+     * não tem título) + sufixo, fora de toda chave de Estágio ou de Atividade do rascunho ({@code
+     * entries}) e de todas as versões da Unidade.
+     */
+    public String activityKey(String unitKey, String type, List<UnitDraftEntry> entries) {
+        return generate(type, "activity", takenInUnit(unitKey, entries)::contains);
+    }
+
+    private Set<String> takenInUnit(String unitKey, List<UnitDraftEntry> entries) {
         Set<String> taken = usedKeys(unitKey);
         entries.stream()
                 .filter(entry -> entry.kind() != DraftKind.UNIT)
                 .forEach(entry -> taken.add(entry.key()));
-        return generate(title, "stage", taken::contains);
+        return taken;
     }
 
     /**

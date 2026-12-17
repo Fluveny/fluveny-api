@@ -1,15 +1,19 @@
 package com.fluveny.fluveny_backend.content.draft;
 
+import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivityCreated;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivityDraft;
+import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivityRemoved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivitySaved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.Draft;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageDraft;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageRemoved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageSaved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.Summary;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
 import com.fluveny.fluveny_backend.content.publication.ContentKeys;
 import com.fluveny.fluveny_backend.content.publication.ContentProblem;
+import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
@@ -29,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,13 +47,14 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * O rascunho de Unidade no servidor (AD-4, histórias 8.1 e 8.2): importa o pacote do repositório
+ * O rascunho de Unidade no servidor (AD-4, histórias 8.1 a 8.3): importa o pacote do repositório
  * uma vez, lê o rascunho remontado com as pendências, grava uma Atividade com controle de revisão,
- * cria e edita Unidades e cria, edita, reordena e remove Estágios. As chaves novas vêm do {@link
- * DraftKeys} (AD-5). O pacote remontado é o mesmo {@code {unit, stages, media}} da publicação, com
- * o mesmo JSON canônico e o mesmo hash. Gravar aceita conteúdo inválido (as pendências vão na
- * resposta) e nunca publica. Tudo só funciona com {@code fluveny.content.drafts-enabled}; sem ela,
- * {@code 404 DRAFTS_DISABLED} depois da autenticação e do papel, antes de tocar no banco.
+ * cria e edita Unidades, cria, edita, reordena e remove Estágios e cria, reordena e remove
+ * Atividades. As chaves novas vêm do {@link DraftKeys} (AD-5). O pacote remontado é o mesmo {@code
+ * {unit, stages, media}} da publicação, com o mesmo JSON canônico e o mesmo hash. Gravar aceita
+ * conteúdo inválido (as pendências vão na resposta) e nunca publica. Tudo só funciona com {@code
+ * fluveny.content.drafts-enabled}; sem ela, {@code 404 DRAFTS_DISABLED} depois da autenticação e do
+ * papel, antes de tocar no banco.
  */
 @Service
 @EnableConfigurationProperties(DraftProperties.class)
@@ -76,17 +82,21 @@ public class UnitDrafts {
 
     private final UnitVersionStore versions;
 
+    private final PublishUnitVersion publisher;
+
     UnitDrafts(
             UnitDraftStore store,
             ContentValidator validator,
             DraftProperties properties,
             DraftKeys keys,
-            UnitVersionStore versions) {
+            UnitVersionStore versions,
+            PublishUnitVersion publisher) {
         this.store = store;
         this.validator = validator;
         this.properties = properties;
         this.keys = keys;
         this.versions = versions;
+        this.publisher = publisher;
     }
 
     /** Se as rotas de rascunho estão ligadas neste ambiente. */
@@ -485,6 +495,217 @@ public class UnitDrafts {
             }
         }
         throw unitChanged();
+    }
+
+    /**
+     * Cria uma Atividade vazia do Tipo ({@code {type, activityKey}}) no fim do Estágio, com {@code
+     * activityKey} gerado do Tipo; a revisão do Estágio sobe 1. Não pede a revisão do Estágio (só
+     * acrescenta no fim). As pendências do Tipo vêm da validação do rascunho.
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 422
+     *     UNSUPPORTED_ACTIVITY_TYPE}, {@code 404 DRAFT_NOT_FOUND}, {@code 404 STAGE_NOT_FOUND} ou
+     *     {@code 409 DRAFT_CONFLICT} (o Estágio mudou em todas as tentativas, sem {@code current})
+     */
+    public ActivityCreated createActivity(String unitKey, String stageKey, String type) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        ContentKeys.key(stageKey);
+        String author = SessionPrincipal.current().userId();
+        requireCreatableType(type);
+        for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+            List<UnitDraftEntry> entries = this.store.findByUnit(unitKey);
+            UnitDraftEntry stageEntry = stageIn(entries, unitKey, stageKey);
+            String activityKey = this.keys.activityKey(unitKey, type, entries);
+            ObjectNode activity = MAPPER.createObjectNode();
+            activity.put("type", type);
+            activity.put("activityKey", activityKey);
+            ObjectNode stage = (ObjectNode) parse(stageEntry.json());
+            ArrayNode activities = MAPPER.createArrayNode();
+            stage.path("activities").forEach(activities::add);
+            activities.add(activityKey);
+            stage.set("activities", activities);
+            Instant at = now();
+            UnitDraftEntry activityEntry =
+                    new UnitDraftEntry(
+                            unitKey,
+                            DraftKind.ACTIVITY,
+                            activityKey,
+                            write(activity),
+                            null,
+                            1,
+                            author,
+                            at);
+            Optional<UnitDraftEntry> saved =
+                    this.store.insertActivity(
+                            activityEntry,
+                            stageKey,
+                            stageEntry.revision(),
+                            write(stage),
+                            author,
+                            at);
+            if (saved.isPresent()) {
+                log.info(
+                        "Atividade {} ({}) criada no Estágio {} do rascunho de {}.",
+                        activityKey,
+                        type,
+                        stageKey,
+                        unitKey);
+                return new ActivityCreated(
+                        activityView(activityEntry),
+                        saved.get().revision(),
+                        problems(
+                                unitKey,
+                                assemble(unitKey, this.store.findByUnit(unitKey)).bundle()));
+            }
+        }
+        throw stageChanged();
+    }
+
+    /**
+     * Troca a ordem das Atividades do Estágio, se {@code revision} é a do Estágio. A lista precisa
+     * ter exatamente os mesmos {@code activityKey}.
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 404
+     *     DRAFT_NOT_FOUND}, {@code 404 STAGE_NOT_FOUND}, {@code 422 ACTIVITY_ORDER_MISMATCH} ou
+     *     {@code 409 DRAFT_CONFLICT} (com {@code current}, o Estágio gravado)
+     */
+    public StageSaved reorderActivities(
+            String unitKey, String stageKey, long revision, List<String> activityKeys) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        ContentKeys.key(stageKey);
+        String author = SessionPrincipal.current().userId();
+        UnitDraftEntry stored = findStage(unitKey, stageKey);
+        if (stored.revision() != revision) {
+            throw stageConflict(unitKey, stageKey, revision);
+        }
+        ObjectNode stage = (ObjectNode) parse(stored.json());
+        List<String> current = new ArrayList<>();
+        stage.path("activities").forEach(key -> current.add(key.asString()));
+        List<String> wanted = (activityKeys == null) ? List.of() : new ArrayList<>(activityKeys);
+        if (wanted.stream().anyMatch(Objects::isNull)
+                || !current.stream().sorted().toList().equals(wanted.stream().sorted().toList())) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "ACTIVITY_ORDER_MISMATCH",
+                    "A lista precisa ter exatamente as Atividades do Estágio, cada uma uma vez.");
+        }
+        ArrayNode activities = MAPPER.createArrayNode();
+        wanted.forEach(activities::add);
+        stage.set("activities", activities);
+        this.store
+                .updateIfRevision(stored.id(), revision, write(stage), author, now())
+                .orElseThrow(() -> stageConflict(unitKey, stageKey, revision));
+        log.info(
+                "Ordem das Atividades do Estágio {} do rascunho de {} gravada.", stageKey, unitKey);
+        return stageSaved(unitKey, stageKey);
+    }
+
+    /**
+     * Remove a Atividade do Estágio, se {@code revision} é a da Atividade, e tira o {@code
+     * activityKey} de {@code stage.activities}; a revisão do Estágio sobe 1. Tudo numa transação.
+     * Progresso e XP já ganhos ficam em {@code learning}, pelo {@code activityKey} (FR-29).
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 404
+     *     DRAFT_NOT_FOUND}, {@code 404 STAGE_NOT_FOUND}, {@code 404 ACTIVITY_NOT_FOUND} (inclusive
+     *     fora do Estágio) ou {@code 409 DRAFT_CONFLICT} (com {@code current}, a Atividade
+     *     gravada); nada é removido
+     */
+    public ActivityRemoved removeActivity(
+            String unitKey, String stageKey, String activityKey, long revision) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        ContentKeys.key(stageKey);
+        ContentKeys.key(activityKey);
+        String author = SessionPrincipal.current().userId();
+        String activityId = UnitDraftEntry.id(unitKey, DraftKind.ACTIVITY, activityKey);
+        for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+            UnitDraftEntry stageEntry = findStage(unitKey, stageKey);
+            ObjectNode stage = (ObjectNode) parse(stageEntry.json());
+            if (!keys(stage.path("activities")).contains(activityKey)) {
+                throw activityNotFound();
+            }
+            UnitDraftEntry activity =
+                    this.store.findById(activityId).orElseThrow(UnitDrafts::activityNotFound);
+            if (activity.revision() != revision) {
+                throw conflict(activityId, revision);
+            }
+            ArrayNode activities = MAPPER.createArrayNode();
+            stage.path("activities")
+                    .forEach(key -> {
+                        if (!activityKey.equals(key.asString(null))) {
+                            activities.add(key);
+                        }
+                    });
+            stage.set("activities", activities);
+            ActivityRemoval removal =
+                    this.store.removeActivity(
+                            unitKey,
+                            stageKey,
+                            activityKey,
+                            revision,
+                            stageEntry.revision(),
+                            write(stage),
+                            author,
+                            now());
+            switch (removal.outcome()) {
+                case REMOVED -> {
+                    log.info(
+                            "Atividade {} removida do Estágio {} do rascunho de {}.",
+                            activityKey,
+                            stageKey,
+                            unitKey);
+                    return new ActivityRemoved(
+                            removal.stage().revision(),
+                            problems(
+                                    unitKey,
+                                    assemble(unitKey, this.store.findByUnit(unitKey)).bundle()));
+                }
+                case ACTIVITY_CHANGED -> throw conflict(activityId, revision);
+                case STAGE_CHANGED -> {
+                    // Outra gravação subiu a revisão do Estágio: lê de novo e refaz.
+                }
+            }
+        }
+        throw stageChanged();
+    }
+
+    /**
+     * Só um Tipo que a publicação deste ambiente aceita ({@link PublishUnitVersion#publishable}:
+     * {@code sinceAppVersion} preenchido e ≤ {@code FLUVENY_MIN_APP_VERSION}); as entradas {@code
+     * <tipo>:<variante>} de {@code GET /api/v1/meta} não são Tipos.
+     */
+    private void requireCreatableType(String type) {
+        if (type == null || type.contains(":") || !this.publisher.publishable(type)) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "UNSUPPORTED_ACTIVITY_TYPE",
+                    "O Tipo não pode ser criado: não existe ou a versão mínima do App deste"
+                            + " ambiente não o renderiza.");
+        }
+    }
+
+    /** O Estágio entre as partes, ou {@code 404}. */
+    private static UnitDraftEntry stageIn(
+            List<UnitDraftEntry> entries, String unitKey, String stageKey) {
+        if (entries.stream().noneMatch(entry -> entry.kind() == DraftKind.UNIT)) {
+            throw draftNotFound();
+        }
+        return entries.stream()
+                .filter(entry -> entry.kind() == DraftKind.STAGE && entry.key().equals(stageKey))
+                .findFirst()
+                .orElseThrow(UnitDrafts::stageNotFound);
+    }
+
+    /**
+     * O 409 quando o Estágio mudou em todas as tentativas de uma escrita que não envia a revisão
+     * dele.
+     */
+    private static ApiException stageChanged() {
+        return new ApiException(
+                HttpStatus.CONFLICT,
+                "DRAFT_CONFLICT",
+                "O Estágio mudou durante a gravação; tente de novo.");
     }
 
     private UnitDraftEntry findStage(String unitKey, String stageKey) {

@@ -1,6 +1,8 @@
 package com.fluveny.fluveny_backend.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,18 +20,22 @@ import com.fluveny.fluveny_backend.content.draft.DraftKind;
 import com.fluveny.fluveny_backend.content.draft.KeySuffixes;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
 import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
 import com.fluveny.fluveny_backend.platform.DeployTokenTest;
+import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
+import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
@@ -50,6 +56,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -58,6 +66,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -74,7 +83,8 @@ import tools.jackson.databind.node.ObjectNode;
             "SPRING_DATA_MONGODB_URI=mongodb://localhost:27017/fluveny_unit_tests",
             "fluveny.mongo.indexes-on-startup=false",
             "fluveny.mail.dispatch.enabled=false",
-            "fluveny.content.drafts-enabled=true"
+            "fluveny.content.drafts-enabled=true",
+            "fluveny.app.min-version=0.3.0"
         })
 class DraftRoutesTest {
 
@@ -85,6 +95,8 @@ class DraftRoutesTest {
     private static final String DRAFT = LIST + "/unit-1";
 
     private static final String SAVE = DRAFT + "/activities/s1-greetings";
+
+    private static final String STAGE = DRAFT + "/stages/s1-meet-alex";
 
     private static final String IMPORT = "/api/v1/admin/content/units/unit-1/draft";
 
@@ -114,6 +126,8 @@ class DraftRoutesTest {
         this.accounts.clear();
         this.store.entries.clear();
         this.store.calls.set(0);
+        this.store.insertActivityMisses.set(0);
+        this.store.stageChangesOnRemove.set(0);
         this.versions.versions.clear();
         this.suffixes.reset();
     }
@@ -137,6 +151,19 @@ class DraftRoutesTest {
         @Primary
         ScriptedSuffixes scriptedSuffixes() {
             return new ScriptedSuffixes();
+        }
+
+        /**
+         * Antes do source real (história 8.3): o Venn sem versão do App e o Swipe acima do mínimo
+         * (0.3.0) não podem ser criados.
+         */
+        @Bean
+        @Order(Ordered.HIGHEST_PRECEDENCE)
+        ActivityTypeSource draftTestTypes() {
+            return () ->
+                    List.of(
+                            new ActivityTypeSupport("venn", null),
+                            new ActivityTypeSupport("swipe", "0.4.0"));
         }
     }
 
@@ -207,6 +234,15 @@ class DraftRoutesTest {
         final Map<String, UnitDraftEntry> entries = new ConcurrentHashMap<>();
 
         final AtomicInteger calls = new AtomicInteger();
+
+        /** Quantas vezes {@code insertActivity} perde a corrida pelo Estágio (sem gravar nada). */
+        final AtomicInteger insertActivityMisses = new AtomicInteger();
+
+        /**
+         * Quantas vezes {@code removeActivity} vê o Estágio mudar antes: acrescenta a chave {@code
+         * other-<n>} ao Estágio (subindo a revisão) e não remove nada.
+         */
+        final AtomicInteger stageChangesOnRemove = new AtomicInteger();
 
         @Override
         public synchronized boolean insertAll(List<UnitDraftEntry> list) {
@@ -285,6 +321,61 @@ class DraftRoutesTest {
                     updateIfRevision(unitId, unitRevision, unitJson, updatedBy, at);
             unit.ifPresent(ignored -> this.entries.put(stage.id(), stage));
             return unit;
+        }
+
+        @Override
+        public synchronized Optional<UnitDraftEntry> insertActivity(
+                UnitDraftEntry activity,
+                String stageKey,
+                long stageRevision,
+                String stageJson,
+                String updatedBy,
+                Instant at) {
+            this.calls.incrementAndGet();
+            String stageId = UnitDraftEntry.id(activity.unitKey(), DraftKind.STAGE, stageKey);
+            if (this.insertActivityMisses.getAndUpdate(n -> Math.max(0, n - 1)) > 0
+                    || this.entries.containsKey(activity.id())) {
+                return Optional.empty();
+            }
+            Optional<UnitDraftEntry> stage =
+                    updateIfRevision(stageId, stageRevision, stageJson, updatedBy, at);
+            stage.ifPresent(ignored -> this.entries.put(activity.id(), activity));
+            return stage;
+        }
+
+        @Override
+        public synchronized ActivityRemoval removeActivity(
+                String unitKey,
+                String stageKey,
+                String activityKey,
+                long activityRevision,
+                long stageRevision,
+                String stageJson,
+                String updatedBy,
+                Instant at) {
+            this.calls.incrementAndGet();
+            String activityId = UnitDraftEntry.id(unitKey, DraftKind.ACTIVITY, activityKey);
+            String stageId = UnitDraftEntry.id(unitKey, DraftKind.STAGE, stageKey);
+            UnitDraftEntry activity = this.entries.get(activityId);
+            if (activity == null || activity.revision() != activityRevision) {
+                return new ActivityRemoval(ActivityRemoval.Outcome.ACTIVITY_CHANGED, null);
+            }
+            UnitDraftEntry stage = this.entries.get(stageId);
+            if (stage == null || stage.revision() != stageRevision) {
+                return new ActivityRemoval(ActivityRemoval.Outcome.STAGE_CHANGED, null);
+            }
+            int change = this.stageChangesOnRemove.getAndUpdate(n -> Math.max(0, n - 1));
+            if (change > 0) {
+                ObjectNode changed = (ObjectNode) MAPPER.readTree(stage.json());
+                ((ArrayNode) changed.get("activities")).add("other-" + change);
+                updateIfRevision(stageId, stage.revision(), changed.toString(), "other", at);
+                return new ActivityRemoval(ActivityRemoval.Outcome.STAGE_CHANGED, null);
+            }
+            this.entries.remove(activityId);
+            UnitDraftEntry saved =
+                    updateIfRevision(stageId, stageRevision, stageJson, updatedBy, at)
+                            .orElseThrow();
+            return new ActivityRemoval(ActivityRemoval.Outcome.REMOVED, saved);
         }
 
         @Override
@@ -408,9 +499,27 @@ class DraftRoutesTest {
                 delete(DRAFT + "/stages/s1-meet-alex").param("revision", "1"));
     }
 
+    /** As rotas da 8.3, com corpos válidos. */
+    static List<MockHttpServletRequestBuilder> activityRoutes() {
+        return List.of(
+                post(STAGE + "/activities")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"choice\"}"),
+                put(STAGE + "/activity-order")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":1,\"activities\":[\"s1-greetings\"]}"),
+                delete(STAGE + "/activities/s1-greetings").param("revision", "1"));
+    }
+
+    static List<MockHttpServletRequestBuilder> allWriteRoutes() {
+        List<MockHttpServletRequestBuilder> routes = new ArrayList<>(unitAndStageRoutes());
+        routes.addAll(activityRoutes());
+        return routes;
+    }
+
     @Test
-    void anonymousIs401OnTheUnitAndStageRoutes() throws Exception {
-        for (MockHttpServletRequestBuilder request : unitAndStageRoutes()) {
+    void anonymousIs401OnTheDraftWriteRoutes() throws Exception {
+        for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
             expectProblem(
                     this.mvc.perform(request.header("X-Fluveny-Client", "web")),
                     401,
@@ -420,9 +529,9 @@ class DraftRoutesTest {
     }
 
     @Test
-    void aStudentIs403OnTheUnitAndStageRoutes() throws Exception {
+    void aStudentIs403OnTheDraftWriteRoutes() throws Exception {
         String token = token(Role.STUDENT);
-        for (MockHttpServletRequestBuilder request : unitAndStageRoutes()) {
+        for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
             expectProblem(asSession(request, token), 403, "ACCESS_DENIED");
         }
         assertThat(this.store.calls).hasValue(0);
@@ -825,6 +934,309 @@ class DraftRoutesTest {
                 "VALIDATION_FAILED");
     }
 
+    // --- Atividades (história 8.3) ---
+
+    private long revisionOf(String id) {
+        return this.store.entries.get(id).revision();
+    }
+
+    private List<String> activitiesOf(String stageKey) throws Exception {
+        List<String> keys = new ArrayList<>();
+        MAPPER.readTree(this.store.entries.get("unit-1:stage:" + stageKey).json())
+                .get("activities")
+                .forEach(key -> keys.add(key.asString()));
+        return keys;
+    }
+
+    private static String orderBody(long revision, List<String> keys) {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("revision", revision);
+        keys.forEach(body.putArray("activities")::add);
+        return body.toString();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CONTENT_CREATOR", "ADMIN"})
+    void contentCreatorAndAdminUseTheActivityRoutes(String role) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        String token = token(Role.valueOf(role));
+        asSession(activityRoutes().get(0), token).andExpect(status().isCreated());
+        List<String> reversed = new ArrayList<>(activitiesOf("s1-meet-alex")).reversed();
+        asSession(
+                        put(STAGE + "/activity-order")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        orderBody(
+                                                revisionOf("unit-1:stage:s1-meet-alex"), reversed)),
+                        token)
+                .andExpect(status().isOk());
+        asSession(activityRoutes().get(2), token).andExpect(status().isOk());
+    }
+
+    @Test
+    void aNewChoiceGoesToTheEndEmptyAndPointsItsRequiredFields() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        String body =
+                send(post(STAGE + "/activities"), "{\"type\":\"choice\"}")
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.data.activity.activityKey").value("choice-a000"))
+                        .andExpect(jsonPath("$.data.activity.type").value("choice"))
+                        .andExpect(jsonPath("$.data.activity.revision").value(1))
+                        .andExpect(jsonPath("$.data.activity.activity.type").value("choice"))
+                        .andExpect(
+                                jsonPath("$.data.activity.activity.activityKey")
+                                        .value("choice-a000"))
+                        .andExpect(jsonPath("$.data.activity.activity.length()").value(2))
+                        .andExpect(jsonPath("$.data.stageRevision").value(2))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        List<String> pointers = new ArrayList<>();
+        MAPPER.readTree(body)
+                .at("/data/problems")
+                .forEach(problem -> {
+                    if ("units/unit-1/stages/s1-meet-alex.json"
+                            .equals(problem.get("file").asString())) {
+                        pointers.add(problem.get("pointer").asString());
+                    }
+                });
+        assertThat(pointers).isNotEmpty().allMatch(p -> p.startsWith("/activities/10"));
+        // Os campos obrigatórios da Escolha (title, items, xp) aparecem como pendência.
+        List<String> required = new ArrayList<>();
+        MAPPER.readTree(body)
+                .at("/data/problems")
+                .forEach(problem -> {
+                    if ("SCHEMA_VIOLATION".equals(problem.get("rule").asString())
+                            && "choice-a000".equals(problem.get("key").asString())) {
+                        required.add(problem.get("pointer").asString());
+                    }
+                });
+        assertThat(required)
+                .contains("/activities/10/title", "/activities/10/items", "/activities/10/xp");
+        assertThat(activitiesOf("s1-meet-alex")).hasSize(11).last().isEqualTo("choice-a000");
+        asSession(get(DRAFT), token(Role.CONTENT_CREATOR))
+                .andExpect(
+                        jsonPath("$.data.stages[0].activities[10].activityKey")
+                                .value("choice-a000"))
+                .andExpect(jsonPath("$.data.stages[0].revision").value(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"choice:truefalse", "venn", "swipe", "nao-existe", "CHOICE"})
+    void aTypeThatThePublicationRefusesIs422(String type) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        int before = this.store.entries.size();
+        expectProblem(
+                        send(post(STAGE + "/activities"), "{\"type\":\"" + type + "\"}"),
+                        422,
+                        "UNSUPPORTED_ACTIVITY_TYPE")
+                .andExpect(jsonPath("$.detail").value(not(containsString(type))));
+        assertThat(this.store.entries).hasSize(before);
+        assertThat(revisionOf("unit-1:stage:s1-meet-alex")).isEqualTo(1);
+    }
+
+    @Test
+    void creatingWithoutTypeIs400() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(send(post(STAGE + "/activities"), "{}"), 400, "VALIDATION_FAILED");
+        expectProblem(
+                send(post(STAGE + "/activities"), "{\"type\":\" \"}"), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void anActivityOnAMissingStageOrUnitIs404() throws Exception {
+        expectProblem(
+                send(post(STAGE + "/activities"), "{\"type\":\"choice\"}"), 404, "DRAFT_NOT_FOUND");
+        importDraft().andExpect(status().isCreated());
+        expectProblem(
+                send(post(DRAFT + "/stages/nao-existe/activities"), "{\"type\":\"choice\"}"),
+                404,
+                "STAGE_NOT_FOUND");
+    }
+
+    @Test
+    void anActivityKeyUsedByTheDraftOrByAVersionNeverComesBack() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ObjectNode published = validBundle();
+        ((ObjectNode) published.get("stages").get(1).get("activities").get(0))
+                .put("activityKey", "gaps-bbbb");
+        this.versions.insertIfAbsent(
+                new UnitVersion(
+                        "sha256:" + "4".repeat(64),
+                        "unit-1",
+                        1,
+                        1,
+                        published.toString(),
+                        Instant.now()));
+        // aaaa: chave de um Estágio do rascunho; bbbb: chave de Atividade de uma versão.
+        this.store.entries.put(
+                "unit-1:stage:gaps-aaaa",
+                new UnitDraftEntry(
+                        "unit-1",
+                        DraftKind.STAGE,
+                        "gaps-aaaa",
+                        "{}",
+                        null,
+                        1,
+                        "import",
+                        Instant.now()));
+        // dddd: chave de outra Atividade do rascunho.
+        this.store.entries.put(
+                "unit-1:activity:gaps-dddd",
+                new UnitDraftEntry(
+                        "unit-1",
+                        DraftKind.ACTIVITY,
+                        "gaps-dddd",
+                        "{}",
+                        null,
+                        1,
+                        "import",
+                        Instant.now()));
+        this.suffixes.script.addAll(List.of("aaaa", "bbbb", "dddd", "cccc"));
+        send(post(STAGE + "/activities"), "{\"type\":\"gaps\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.activity.activityKey").value("gaps-cccc"));
+    }
+
+    @Test
+    void reorderingActivitiesNeedsAnExactPermutation() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        List<String> keys = activitiesOf("s1-meet-alex");
+        List<String> missing = keys.subList(1, keys.size());
+        List<String> repeated = new ArrayList<>(missing);
+        repeated.add(keys.get(1));
+        List<String> foreign = new ArrayList<>(missing);
+        foreign.add("s2-flags");
+        for (List<String> wrong : List.of(missing, repeated, foreign, List.<String>of())) {
+            expectProblem(
+                    send(put(STAGE + "/activity-order"), orderBody(1, wrong)),
+                    422,
+                    "ACTIVITY_ORDER_MISMATCH");
+        }
+        List<String> reversed = new ArrayList<>(keys).reversed();
+        send(put(STAGE + "/activity-order"), orderBody(1, reversed))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stage.revision").value(2))
+                .andExpect(jsonPath("$.data.stage.stage.activities[0]").value(reversed.get(0)))
+                .andExpect(
+                        jsonPath("$.data.stage.activities[0].activityKey").value(reversed.get(0)))
+                .andExpect(jsonPath("$.data.unitRevision").value(1));
+        assertThat(activitiesOf("s1-meet-alex")).isEqualTo(reversed);
+        expectProblem(
+                        send(put(STAGE + "/activity-order"), orderBody(1, keys)),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current.stageKey").value("s1-meet-alex"))
+                .andExpect(jsonPath("$.current.revision").value(2));
+        expectProblem(
+                send(put(DRAFT + "/stages/nao-existe/activity-order"), orderBody(1, keys)),
+                404,
+                "STAGE_NOT_FOUND");
+        expectProblem(
+                send(put(STAGE + "/activity-order"), "{\"revision\":2}"), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void creatingRetriesWithAFreshKeyWhenTheStageChanged() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.store.insertActivityMisses.set(1);
+        int before = this.store.entries.size();
+        send(post(STAGE + "/activities"), "{\"type\":\"choice\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.activity.activityKey").value("choice-a001"))
+                .andExpect(jsonPath("$.data.stageRevision").value(2));
+        assertThat(this.store.entries).hasSize(before + 1);
+        assertThat(activitiesOf("s1-meet-alex")).hasSize(11).last().isEqualTo("choice-a001");
+    }
+
+    @Test
+    void creatingIs409WhenTheStageKeepsChanging() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.store.insertActivityMisses.set(100);
+        int before = this.store.entries.size();
+        expectProblem(
+                        send(post(STAGE + "/activities"), "{\"type\":\"choice\"}"),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current").doesNotExist());
+        assertThat(this.store.entries).hasSize(before);
+        assertThat(revisionOf("unit-1:stage:s1-meet-alex")).isEqualTo(1);
+    }
+
+    @Test
+    void removingRetriesWhenTheStageChangedAndKeepsTheOtherChange() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.store.stageChangesOnRemove.set(1);
+        asSession(
+                        delete(STAGE + "/activities/s1-greetings").param("revision", "1"),
+                        token(Role.CONTENT_CREATOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stageRevision").value(3));
+        assertThat(this.store.entries).doesNotContainKey("unit-1:activity:s1-greetings");
+        assertThat(activitiesOf("s1-meet-alex"))
+                .hasSize(10)
+                .contains("other-1")
+                .doesNotContain("s1-greetings");
+    }
+
+    @Test
+    void removingIs409WhenTheStageKeepsChanging() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.store.stageChangesOnRemove.set(100);
+        expectProblem(
+                        asSession(
+                                delete(STAGE + "/activities/s1-greetings").param("revision", "1"),
+                                token(Role.CONTENT_CREATOR)),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current").doesNotExist());
+        assertThat(this.store.entries).containsKey("unit-1:activity:s1-greetings");
+        assertThat(activitiesOf("s1-meet-alex")).contains("s1-greetings");
+    }
+
+    @Test
+    void removingAnActivityTakesTheDocumentAndTheKey() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        String token = token(Role.CONTENT_CREATOR);
+        int before = this.store.entries.size();
+        expectProblem(
+                        asSession(
+                                delete(STAGE + "/activities/s1-greetings").param("revision", "2"),
+                                token),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current.activityKey").value("s1-greetings"))
+                .andExpect(jsonPath("$.current.revision").value(1));
+        assertThat(this.store.entries).hasSize(before);
+        expectProblem(
+                asSession(delete(STAGE + "/activities/s2-flags").param("revision", "1"), token),
+                404,
+                "ACTIVITY_NOT_FOUND");
+        expectProblem(
+                asSession(delete(STAGE + "/activities/s1-greetings"), token),
+                400,
+                "VALIDATION_FAILED");
+
+        asSession(delete(STAGE + "/activities/s1-greetings").param("revision", "1"), token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stageRevision").value(2))
+                .andExpect(jsonPath("$.data.problems").isArray());
+        assertThat(this.store.entries).hasSize(before - 1);
+        assertThat(this.store.entries).doesNotContainKey("unit-1:activity:s1-greetings");
+        assertThat(activitiesOf("s1-meet-alex")).hasSize(9).doesNotContain("s1-greetings");
+        expectProblem(
+                asSession(delete(STAGE + "/activities/s1-greetings").param("revision", "1"), token),
+                404,
+                "ACTIVITY_NOT_FOUND");
+        expectProblem(
+                asSession(
+                        delete(DRAFT + "/stages/nao-existe/activities/s1-greetings")
+                                .param("revision", "1"),
+                        token),
+                404,
+                "STAGE_NOT_FOUND");
+    }
+
     @Test
     void anonymousIs401OnTheTeamRoutesAndTheImport() throws Exception {
         for (MockHttpServletRequestBuilder request :
@@ -984,7 +1396,7 @@ class DraftRoutesTest {
                     List.of(get(LIST), get(DRAFT), saveRequest())) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
-            for (MockHttpServletRequestBuilder request : unitAndStageRoutes()) {
+            for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
             assertThat(store.calls).hasValue(0);

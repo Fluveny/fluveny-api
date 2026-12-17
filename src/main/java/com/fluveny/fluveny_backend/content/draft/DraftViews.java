@@ -8,7 +8,7 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O que as rotas do rascunho devolvem (histórias 8.1 e 8.2). O conteúdo vai como JSON cru, com os
+ * O que as rotas do rascunho devolvem (histórias 8.1 a 8.3). O conteúdo vai como JSON cru, com os
  * campos {@code x-fluveny-secret} (rota da equipe): o rascunho aceita conteúdo incompleto, e o
  * formato é o do JSON Schema de {@code content/schema/}, não um tipo do contrato.
  */
@@ -120,6 +120,31 @@ public final class DraftViews {
                             requiredMode = RequiredMode.REQUIRED,
                             description = "A revisão da Unidade depois da remoção.")
                     long unitRevision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "As pendências do rascunho inteiro depois da remoção.")
+                    List<ContentProblem> problems) {}
+
+    @Schema(name = "ActivityDraftCreated")
+    public record ActivityCreated(
+            @Schema(requiredMode = RequiredMode.REQUIRED) ActivityDraft activity,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "A revisão do Estágio depois da criação (criar Atividade a"
+                                            + " sobe).")
+                    long stageRevision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "As pendências do rascunho inteiro depois da criação.")
+                    List<ContentProblem> problems) {}
+
+    @Schema(name = "ActivityDraftRemoved")
+    public record ActivityRemoved(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "A revisão do Estágio depois da remoção.")
+                    long stageRevision,
             @Schema(
                             requiredMode = RequiredMode.REQUIRED,
                             description = "As pendências do rascunho inteiro depois da remoção.")

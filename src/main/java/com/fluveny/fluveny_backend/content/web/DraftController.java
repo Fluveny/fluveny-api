@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O rascunho de Unidade do editor de conteúdo (AD-4, histórias 8.1 e 8.2): só a equipe, Criador de
+ * O rascunho de Unidade do editor de conteúdo (AD-4, histórias 8.1 a 8.3): só a equipe, Criador de
  * Conteúdo e Administrador (que herda). As respostas trazem os campos {@code x-fluveny-secret}, por
  * isso a rota fica em {@code /api/v1/admin/}. Só liga com {@code FLUVENY_CONTENT_DRAFTS=true}.
  */
@@ -216,6 +216,79 @@ class DraftController {
         return ApiResponse.of(this.drafts.removeStage(unitKey, stageKey, revision));
     }
 
+    @Operation(
+            operationId = "addActivityDraft",
+            description =
+                    "Cria a Atividade vazia ({type, activityKey}, revisão 1) no fim de"
+                            + " stage.activities, com o activityKey gerado pelo servidor do Tipo"
+                            + " (slug + sufixo curto; nunca uma chave do rascunho ou de uma versão"
+                            + " da Unidade). As pendências do Tipo (campos obrigatórios) vêm em"
+                            + " problems. Não pede a revisão do Estágio; ela sobe 1 e volta em"
+                            + " stageRevision; se o Estágio muda em todas as tentativas, 409"
+                            + " DRAFT_CONFLICT sem current. Só Tipos de GET /api/v1/meta que a"
+                            + " publicação deste ambiente aceita (sinceAppVersion preenchido e até"
+                            + " a versão mínima do App; variante como choice:truefalse não é"
+                            + " Tipo); senão, 422 UNSUPPORTED_ACTIVITY_TYPE. Estágio inexistente: 404"
+                            + " STAGE_NOT_FOUND; Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é"
+                            + " publicado. Corpo sem type: 400 VALIDATION_FAILED. Com a sessão do"
+                            + " navegador (cookie), exige X-Fluveny-Client."
+                            + ACCESS)
+    @PostMapping("/{unitKey}/stages/{stageKey}/activities")
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<DraftViews.ActivityCreated> createActivity(
+            @PathVariable String unitKey,
+            @PathVariable String stageKey,
+            @Valid @RequestBody ActivityCreate body) {
+        return ApiResponse.of(this.drafts.createActivity(unitKey, stageKey, body.type()));
+    }
+
+    @Operation(
+            operationId = "reorderActivityDrafts",
+            description =
+                    "Troca a ordem de stage.activities se revision é a do Estágio; a revisão sobe"
+                            + " 1 e as chaves não mudam. A lista precisa ser uma permutação exata"
+                            + " das Atividades do Estágio: senão, 422 ACTIVITY_ORDER_MISMATCH."
+                            + " Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em"
+                            + " current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é"
+                            + " publicado; problems traz as pendências do rascunho inteiro. Corpo"
+                            + " fora do formato (sem revision ou sem activities): 400"
+                            + " VALIDATION_FAILED. Com a sessão do navegador (cookie), exige"
+                            + " X-Fluveny-Client."
+                            + ACCESS)
+    @PutMapping("/{unitKey}/stages/{stageKey}/activity-order")
+    ApiResponse<DraftViews.StageSaved> reorderActivities(
+            @PathVariable String unitKey,
+            @PathVariable String stageKey,
+            @Valid @RequestBody ActivityOrderWrite body) {
+        return ApiResponse.of(
+                this.drafts.reorderActivities(
+                        unitKey, stageKey, body.revision(), body.activities()));
+    }
+
+    @Operation(
+            operationId = "removeActivityDraft",
+            description =
+                    "Remove a Atividade, se revision é a da Atividade, e a tira de"
+                            + " stage.activities, numa transação; a revisão do Estágio sobe 1 e"
+                            + " volta em stageRevision. Progresso e XP já ganhos pelos alunos não"
+                            + " mudam. Revisão velha: 409 DRAFT_CONFLICT, com a Atividade atual em"
+                            + " current, e nada é removido; se o Estágio muda em todas as"
+                            + " tentativas, 409 DRAFT_CONFLICT sem current. Atividade inexistente"
+                            + " ou fora do"
+                            + " Estágio: 404 ACTIVITY_NOT_FOUND; Estágio inexistente: 404"
+                            + " STAGE_NOT_FOUND. Sem revision: 400 VALIDATION_FAILED. Nada é"
+                            + " publicado; problems traz as pendências do rascunho inteiro. Com a"
+                            + " sessão do navegador (cookie), exige X-Fluveny-Client."
+                            + ACCESS)
+    @DeleteMapping("/{unitKey}/stages/{stageKey}/activities/{activityKey}")
+    ApiResponse<DraftViews.ActivityRemoved> removeActivity(
+            @PathVariable String unitKey,
+            @PathVariable String stageKey,
+            @PathVariable String activityKey,
+            @RequestParam long revision) {
+        return ApiResponse.of(this.drafts.removeActivity(unitKey, stageKey, activityKey, revision));
+    }
+
     /**
      * @param title o título da Unidade (inglês, o Aluno vê)
      * @param order a posição da Unidade no curso, única entre os rascunhos
@@ -288,6 +361,28 @@ class DraftController {
     record StageOrderWrite(
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull List<String> stages) {}
+
+    /**
+     * @param type o Tipo da Atividade nova, um {@code type} de {@code GET /api/v1/meta}
+     */
+    @Schema(name = "ActivityDraftCreate")
+    record ActivityCreate(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "O Tipo, como em GET /api/v1/meta (com sinceAppVersion, sem"
+                                            + " variante).")
+                    @NotBlank
+                    String type) {}
+
+    /**
+     * @param revision a revisão lida do Estágio
+     * @param activities os {@code activityKey} na ordem nova, todos os do Estágio
+     */
+    @Schema(name = "ActivityOrderWrite")
+    record ActivityOrderWrite(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull List<String> activities) {}
 
     /**
      * @param revision a revisão lida da Atividade

@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.content.infrastructure;
 import com.fluveny.fluveny_backend.content.draft.DraftKind;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval.Outcome;
 import com.fluveny.fluveny_backend.platform.events.TransientTransactions;
 import java.time.Instant;
@@ -120,28 +121,67 @@ class MongoUnitDraftStore implements UnitDraftStore {
             String unitJson,
             String updatedBy,
             Instant updatedAt) {
-        String unitId = UnitDraftEntry.id(stage.unitKey(), DraftKind.UNIT, stage.unitKey());
-        Document document = toDocument(stage);
+        return insertChild(
+                "Criação de Estágio do rascunho",
+                stage,
+                UnitDraftEntry.id(stage.unitKey(), DraftKind.UNIT, stage.unitKey()),
+                unitRevision,
+                unitJson,
+                updatedBy,
+                updatedAt);
+    }
+
+    @Override
+    public Optional<UnitDraftEntry> insertActivity(
+            UnitDraftEntry activity,
+            String stageKey,
+            long stageRevision,
+            String stageJson,
+            String updatedBy,
+            Instant updatedAt) {
+        return insertChild(
+                "Criação de Atividade do rascunho",
+                activity,
+                UnitDraftEntry.id(activity.unitKey(), DraftKind.STAGE, stageKey),
+                stageRevision,
+                stageJson,
+                updatedBy,
+                updatedAt);
+    }
+
+    /**
+     * Numa transação, troca o JSON da parte {@code parentId} se a revisão dela for {@code
+     * parentRevision} e insere {@code child}; devolve a parte trocada, ou vazio se nada mudou.
+     */
+    private Optional<UnitDraftEntry> insertChild(
+            String operation,
+            UnitDraftEntry child,
+            String parentId,
+            long parentRevision,
+            String parentJson,
+            String updatedBy,
+            Instant updatedAt) {
+        Document document = toDocument(child);
         try {
             return TransientTransactions.run(
-                    "Criação de Estágio do rascunho",
+                    operation,
                     () ->
                             this.transaction.execute(status -> {
-                                Optional<UnitDraftEntry> unit =
+                                Optional<UnitDraftEntry> parent =
                                         updateIfRevision(
-                                                unitId,
-                                                unitRevision,
-                                                unitJson,
+                                                parentId,
+                                                parentRevision,
+                                                parentJson,
                                                 updatedBy,
                                                 updatedAt);
-                                if (unit.isEmpty()) {
+                                if (parent.isEmpty()) {
                                     return Optional.<UnitDraftEntry>empty();
                                 }
                                 this.mongo.insert(document, COLLECTION);
-                                return unit;
+                                return parent;
                             }));
         } catch (DuplicateKeyException ex) {
-            // O Estágio já existia; a transação desfez a troca da Unidade.
+            // A parte nova já existia; a transação desfez a troca da parte de cima.
             return Optional.empty();
         }
     }
@@ -203,6 +243,67 @@ class MongoUnitDraftStore implements UnitDraftStore {
         } catch (Abort abort) {
             // A exceção desfez a transação inteira: nada mudou.
             return new StageRemoval(abort.outcome, 0, null);
+        }
+    }
+
+    @Override
+    public ActivityRemoval removeActivity(
+            String unitKey,
+            String stageKey,
+            String activityKey,
+            long activityRevision,
+            long stageRevision,
+            String stageJson,
+            String updatedBy,
+            Instant updatedAt) {
+        String activityId = UnitDraftEntry.id(unitKey, DraftKind.ACTIVITY, activityKey);
+        String stageId = UnitDraftEntry.id(unitKey, DraftKind.STAGE, stageKey);
+        try {
+            return TransientTransactions.run(
+                    "Remoção de Atividade do rascunho",
+                    () ->
+                            this.transaction.execute(status -> {
+                                long removed =
+                                        this.mongo
+                                                .remove(
+                                                        Query.query(
+                                                                Criteria.where("_id")
+                                                                        .is(activityId)
+                                                                        .and("revision")
+                                                                        .is(activityRevision)),
+                                                        COLLECTION)
+                                                .getDeletedCount();
+                                if (removed == 0) {
+                                    throw new ActivityAbort(
+                                            ActivityRemoval.Outcome.ACTIVITY_CHANGED);
+                                }
+                                UnitDraftEntry stage =
+                                        updateIfRevision(
+                                                        stageId,
+                                                        stageRevision,
+                                                        stageJson,
+                                                        updatedBy,
+                                                        updatedAt)
+                                                .orElseThrow(() ->
+                                                        new ActivityAbort(
+                                                                ActivityRemoval.Outcome
+                                                                        .STAGE_CHANGED));
+                                return new ActivityRemoval(ActivityRemoval.Outcome.REMOVED, stage);
+                            }));
+        } catch (ActivityAbort abort) {
+            // A exceção desfez a transação inteira: nada mudou.
+            return new ActivityRemoval(abort.outcome, null);
+        }
+    }
+
+    /** Desfaz a transação da remoção de Atividade quando uma revisão diverge. */
+    private static final class ActivityAbort extends RuntimeException {
+
+        private final transient ActivityRemoval.Outcome outcome;
+
+        ActivityAbort(ActivityRemoval.Outcome outcome) {
+            super(outcome.name(), null, false, false);
+            this.outcome = outcome;
         }
     }
 

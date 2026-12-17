@@ -83,6 +83,56 @@
         "required" : [ "activity", "activityKey", "revision", "type", "updatedAt", "updatedBy" ],
         "type" : "object"
       },
+      "ActivityDraftCreate" : {
+        "properties" : {
+          "type" : {
+            "description" : "O Tipo, como em GET /api/v1/meta (com sinceAppVersion, sem variante).",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "type" ],
+        "type" : "object"
+      },
+      "ActivityDraftCreated" : {
+        "properties" : {
+          "activity" : {
+            "$ref" : "#/components/schemas/ActivityDraft"
+          },
+          "problems" : {
+            "description" : "As pendências do rascunho inteiro depois da criação.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          },
+          "stageRevision" : {
+            "description" : "A revisão do Estágio depois da criação (criar Atividade a sobe).",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activity", "problems", "stageRevision" ],
+        "type" : "object"
+      },
+      "ActivityDraftRemoved" : {
+        "properties" : {
+          "problems" : {
+            "description" : "As pendências do rascunho inteiro depois da remoção.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          },
+          "stageRevision" : {
+            "description" : "A revisão do Estágio depois da remoção.",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "problems", "stageRevision" ],
+        "type" : "object"
+      },
       "ActivityDraftSaved" : {
         "properties" : {
           "activity" : {
@@ -110,6 +160,22 @@
           }
         },
         "required" : [ "activity", "revision" ],
+        "type" : "object"
+      },
+      "ActivityOrderWrite" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "activities", "revision" ],
         "type" : "object"
       },
       "ActivityStudentView" : {
@@ -214,6 +280,30 @@
           }
         },
         "required" : [ "type" ]
+      },
+      "ApiResponseActivityDraftCreated" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ActivityDraftCreated"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseActivityDraftRemoved" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ActivityDraftRemoved"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
       },
       "ApiResponseActivityDraftSaved" : {
         "properties" : {
@@ -4728,6 +4818,143 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/StageDraftWrite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStageDraftSaved"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities" : {
+      "post" : {
+        "description" : "Cria a Atividade vazia ({type, activityKey}, revisão 1) no fim de stage.activities, com o activityKey gerado pelo servidor do Tipo (slug + sufixo curto; nunca uma chave do rascunho ou de uma versão da Unidade). As pendências do Tipo (campos obrigatórios) vêm em problems. Não pede a revisão do Estágio; ela sobe 1 e volta em stageRevision; se o Estágio muda em todas as tentativas, 409 DRAFT_CONFLICT sem current. Só Tipos de GET /api/v1/meta que a publicação deste ambiente aceita (sinceAppVersion preenchido e até a versão mínima do App; variante como choice:truefalse não é Tipo); senão, 422 UNSUPPORTED_ACTIVITY_TYPE. Estágio inexistente: 404 STAGE_NOT_FOUND; Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado. Corpo sem type: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "addActivityDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "stageKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivityDraftCreate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseActivityDraftCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}" : {
+      "delete" : {
+        "description" : "Remove a Atividade, se revision é a da Atividade, e a tira de stage.activities, numa transação; a revisão do Estágio sobe 1 e volta em stageRevision. Progresso e XP já ganhos pelos alunos não mudam. Revisão velha: 409 DRAFT_CONFLICT, com a Atividade atual em current, e nada é removido; se o Estágio muda em todas as tentativas, 409 DRAFT_CONFLICT sem current. Atividade inexistente ou fora do Estágio: 404 ACTIVITY_NOT_FOUND; Estágio inexistente: 404 STAGE_NOT_FOUND. Sem revision: 400 VALIDATION_FAILED. Nada é publicado; problems traz as pendências do rascunho inteiro. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "removeActivityDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "stageKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "activityKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseActivityDraftRemoved"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activity-order" : {
+      "put" : {
+        "description" : "Troca a ordem de stage.activities se revision é a do Estágio; a revisão sobe 1 e as chaves não mudam. A lista precisa ser uma permutação exata das Atividades do Estágio: senão, 422 ACTIVITY_ORDER_MISMATCH. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato (sem revision ou sem activities): 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "reorderActivityDrafts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "stageKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivityOrderWrite"
               }
             }
           },

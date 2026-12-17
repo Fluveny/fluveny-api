@@ -66,6 +66,57 @@ public interface UnitDraftStore {
             Instant updatedAt);
 
     /**
+     * Cria uma Atividade (história 8.3), numa transação: troca o JSON do Estágio (com o {@code
+     * activityKey} novo no fim de {@code activities}) só se a revisão dele for {@code
+     * stageRevision}, subindo-a 1, e insere a Atividade.
+     *
+     * @return o Estágio gravado, ou vazio se a revisão do Estágio é outra ou a Atividade já existia
+     *     (aí nada é gravado)
+     */
+    Optional<UnitDraftEntry> insertActivity(
+            UnitDraftEntry activity,
+            String stageKey,
+            long stageRevision,
+            String stageJson,
+            String updatedBy,
+            Instant updatedAt);
+
+    /**
+     * Remove uma Atividade (história 8.3), numa transação: apaga a Atividade só se a revisão dela
+     * for {@code activityRevision} e troca o JSON do Estágio (sem a Atividade em {@code
+     * activities}) só se a revisão dele for {@code stageRevision}, subindo-a 1. Se algo diverge,
+     * nada muda.
+     */
+    ActivityRemoval removeActivity(
+            String unitKey,
+            String stageKey,
+            String activityKey,
+            long activityRevision,
+            long stageRevision,
+            String stageJson,
+            String updatedBy,
+            Instant updatedAt);
+
+    /**
+     * O resultado de {@link #removeActivity}.
+     *
+     * @param outcome o que aconteceu
+     * @param stage o Estágio gravado, só com {@link Outcome#REMOVED}
+     */
+    record ActivityRemoval(Outcome outcome, UnitDraftEntry stage) {
+
+        /** O que a remoção fez. */
+        public enum Outcome {
+            /** A Atividade saiu, e o Estágio foi gravado. */
+            REMOVED,
+            /** A Atividade não existe ou tem outra revisão: nada mudou. */
+            ACTIVITY_CHANGED,
+            /** O Estágio tem outra revisão: nada mudou. */
+            STAGE_CHANGED
+        }
+    }
+
+    /**
      * O resultado de {@link #removeStage}.
      *
      * @param outcome o que aconteceu

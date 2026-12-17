@@ -169,16 +169,17 @@ public class PublishUnitVersion {
             boolean published) {}
 
     /**
-     * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
-     * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
-     * (história 3.1); a Fala com {@code personalized}, {@code listener} ou {@code expressions},
-     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo; a Lacuna
-     * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
-     * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
-     * com um erro por campo; a Escolha com item com {@code personalized}, também a entrada {@code
-     * choice:personalized} (história 3.8), com um erro por item.
+     * Se a publicação neste ambiente aceita uma Atividade do Tipo (história 8.3): a entrada de
+     * {@code GET /api/v1/meta} tem {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}, a
+     * mesma regra de {@link #checkTypes}.
      */
-    private void checkTypes(String unitKey, JsonNode bundle) {
+    public boolean publishable(String type) {
+        String version = sinceVersions().get(type);
+        return version != null && atMost(version, this.meta.minVersion());
+    }
+
+    /** O {@code sinceAppVersion} de cada entrada de {@code GET /api/v1/meta}. */
+    private Map<String, String> sinceVersions() {
         Map<String, String> since = new HashMap<>();
         this.typeSources
                 .orderedStream()
@@ -190,6 +191,21 @@ public class PublishUnitVersion {
                         since.put(support.type(), support.sinceAppVersion());
                     }
                 });
+        return since;
+    }
+
+    /**
+     * Cada Tipo usado precisa de {@code sinceAppVersion} não nulo e ≤ {@code minAppVersion}; a
+     * Escolha {@code truefalse} ou {@code guesswho}, também a entrada {@code choice:<variant>}
+     * (história 3.1); a Fala com {@code personalized}, {@code listener} ou {@code expressions},
+     * também a entrada {@code speech:personalized} (história 3.6), com um erro por campo; a Lacuna
+     * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
+     * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
+     * com um erro por campo; a Escolha com item com {@code personalized}, também a entrada {@code
+     * choice:personalized} (história 3.8), com um erro por item.
+     */
+    private void checkTypes(String unitKey, JsonNode bundle) {
+        Map<String, String> since = sinceVersions();
         String min = this.meta.minVersion();
         List<ContentProblem> problems = new ArrayList<>();
         JsonNode stages = bundle.get("stages");
