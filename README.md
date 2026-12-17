@@ -131,7 +131,7 @@ O [`publish-content.yml`](.github/workflows/publish-content.yml) é manual (`wor
 
 O job `Publicação (API efêmera)` da CI roda os mesmos comandos contra a API e um `mongo:8` no próprio job, e passa o `actionlint` nos workflows.
 
-### Rascunho do editor (história 8.1)
+### Rascunho do editor (histórias 8.1 e 8.2)
 
 O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unidade no servidor, em `unit_drafts` (dona `content`). Só liga com `FLUVENY_CONTENT_DRAFTS=true` (homologação e o perfil `local`); sem ela (produção), todas as rotas abaixo respondem `404 DRAFTS_DISABLED` depois da autenticação e do papel (`401`, `403` e `400` de corpo vêm antes), sem tocar no banco.
 
@@ -139,7 +139,15 @@ O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unida
 - **`GET /api/v1/admin/content/drafts`:** as Unidades com rascunho, pela `order`, cada uma com o `unit.json` e a revisão.
 - **`GET /api/v1/admin/content/drafts/{unitKey}`:** o rascunho inteiro: Unidade, Estágios e Atividades em ordem, cada parte com `revision`, `updatedBy` e `updatedAt`, a mídia referenciada e `problems`, as pendências de validação (as mesmas da publicação, `ContentValidator.validateBundle`, no formato `{file, pointer, key, rule, message}`). Traz os campos `x-fluveny-secret`. Sem rascunho, `404 DRAFT_NOT_FOUND`.
 - **`PUT /api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}`:** `{revision, activity}`. Grava só se `revision` é a gravada, numa operação condicional do Mongo (`_id` + `revision`): a revisão sobe 1 e o autor é o da sessão. Conteúdo incompleto é gravado, e `problems` traz as pendências. Gravar nunca publica nem cria `UnitVersion`. Revisão velha: `409 DRAFT_CONFLICT`, com a Atividade atual em `current` (`{activityKey, type, activity, revision, updatedBy, updatedAt}`). O `activityKey` e o `type` não mudam (`422 ACTIVITY_KEY_MISMATCH`, `422 ACTIVITY_TYPE_CHANGED`); Atividade inexistente, `404 ACTIVITY_NOT_FOUND`. Com o cookie, exige o `X-Fluveny-Client`.
-- **Papéis:** as três rotas acima são da equipe (`@RequiresRole(CONTENT_CREATOR)`, o `ADMIN` herda; Aluno `403`, sem sessão `401`).
+- **Unidades e Estágios (8.2):** toda resposta traz `problems` do rascunho inteiro, e `409 DRAFT_CONFLICT` leva a parte atual em `current` (`{unitKey, unit, ...}` ou `{stageKey, stage, ...}`). Título vazio: `400 VALIDATION_FAILED`.
+  - **`POST /api/v1/admin/content/drafts`:** `{title, order}`. Cria a Unidade vazia (`stages` e `usefulExpressions` vazios, sem mídia, revisão 1): `201` com o rascunho. Outra Unidade com a mesma `order`: `409 UNIT_ORDER_TAKEN`.
+  - **`PUT .../drafts/{unitKey}/unit`:** `{revision, title, order}`, com a revisão da Unidade; o `unitKey` não muda.
+  - **`POST .../drafts/{unitKey}/stages`:** `{title, completion?}`. Cria o Estágio com `activities: []` (pendência esperada) no fim de `unit.stages`, numa transação que sobe a revisão da Unidade (volta em `unitRevision`). Não pede a revisão da Unidade.
+  - **`PUT .../drafts/{unitKey}/stages/{stageKey}`:** `{revision, title, completion?}`, com a revisão do Estágio; `completion` vazia tira a frase. Estágio inexistente: `404 STAGE_NOT_FOUND`.
+  - **`PUT .../drafts/{unitKey}/stage-order`:** `{revision, stages}`, com a revisão da Unidade; a lista tem de ser permutação exata de `unit.stages` (`422 STAGE_ORDER_MISMATCH`).
+  - **`DELETE .../drafts/{unitKey}/stages/{stageKey}?revision=N`:** com a revisão do Estágio. Numa transação, apaga o Estágio e as Atividades dele e o tira de `unit.stages`; `200 {removedActivities, unitRevision, problems}`. Revisão velha: `409`, nada removido.
+- **Chaves geradas (AD-5):** `unitKey` e `stageKey` são do servidor: slug ASCII do título (sem acento, kebab-case, até 24 caracteres; vazio vira `unit`/`stage`) + `-` + 4 caracteres `[a-z0-9]` (`DraftKeys`). A chave nunca é uma que existe no rascunho ou em alguma `UnitVersion` da Unidade (para `unitKey`, em nenhum rascunho nem versão); depois de 5 sufixos ocupados, `500`. A chave nunca muda.
+- **Papéis:** as rotas acima são da equipe (`@RequiresRole(CONTENT_CREATOR)`, o `ADMIN` herda; Aluno `403`, sem sessão `401`).
 - **Importação:** `POST /api/v1/admin/content/units/{unitKey}/draft` (`Role.DEPLOY`) recebe o mesmo pacote do `publish`, valida com as regras da publicação (sem a compatibilidade de Tipo; `422 INVALID_CONTENT` ou `UNIT_KEY_MISMATCH`, nada gravado) e grava todas as partes numa transação, com `updatedBy: import`: `201` com `created: true`. Se a Unidade já tem rascunho, `200` com `created: false` sem validar o pacote, e nada muda, nem Atividade editada. O workflow [`import-draft.yml`](.github/workflows/import-draft.yml) (manual, só da `main`, só no Environment `homolog`) chama `node scripts/content-bundle.mjs import-draft <unitKey> --api <url>`. No perfil `local`, o carregador importa o rascunho de cada Unidade válida, só se ausente.
 
 ### Rotas do aluno

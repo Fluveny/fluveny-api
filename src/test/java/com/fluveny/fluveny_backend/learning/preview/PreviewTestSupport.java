@@ -335,6 +335,13 @@ abstract class PreviewTestSupport {
                 }
 
                 @Override
+                public List<UnitVersion> findByUnit(String unitKey) {
+                    return InMemoryContent.this.versions.values().stream()
+                            .filter(version -> version.unitKey().equals(unitKey))
+                            .toList();
+                }
+
+                @Override
                 public List<UnitVersionMeta> findAllMeta() {
                     return InMemoryContent.this.versions.values().stream()
                             .map(version ->

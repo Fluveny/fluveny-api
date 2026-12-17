@@ -33,4 +33,55 @@ public interface UnitDraftStore {
      */
     Optional<UnitDraftEntry> updateIfRevision(
             String id, long expectedRevision, String json, String updatedBy, Instant updatedAt);
+
+    /**
+     * Cria um Estágio (história 8.2), numa transação: troca o JSON da Unidade (com o {@code
+     * stageKey} novo no fim de {@code stages}) só se a revisão dela for {@code unitRevision},
+     * subindo-a 1, e insere o Estágio.
+     *
+     * @return a Unidade gravada, ou vazio se a revisão da Unidade é outra ou o Estágio já existia
+     *     (aí nada é gravado)
+     */
+    Optional<UnitDraftEntry> insertStage(
+            UnitDraftEntry stage,
+            long unitRevision,
+            String unitJson,
+            String updatedBy,
+            Instant updatedAt);
+
+    /**
+     * Remove um Estágio (história 8.2), numa transação: apaga o Estágio só se a revisão dele for
+     * {@code stageRevision}, apaga as Atividades {@code activityKeys} da Unidade e troca o JSON da
+     * Unidade (sem o Estágio em {@code stages}) só se a revisão dela for {@code unitRevision},
+     * subindo-a 1. Se algo diverge, nada muda.
+     */
+    StageRemoval removeStage(
+            String unitKey,
+            String stageKey,
+            long stageRevision,
+            List<String> activityKeys,
+            long unitRevision,
+            String unitJson,
+            String updatedBy,
+            Instant updatedAt);
+
+    /**
+     * O resultado de {@link #removeStage}.
+     *
+     * @param outcome o que aconteceu
+     * @param removedActivities quantas Atividades saíram (0 se nada mudou)
+     * @param unit a Unidade gravada, só com {@link Outcome#REMOVED}
+     */
+    record StageRemoval(Outcome outcome, long removedActivities, UnitDraftEntry unit) {
+
+        /** O que a remoção fez. */
+        public enum Outcome {
+            /** O Estágio e as Atividades saíram, e a Unidade foi gravada. */
+            REMOVED,
+            /** O Estágio não existe ou tem outra revisão: nada mudou. */
+            STAGE_CHANGED,
+            /** A Unidade tem outra revisão: nada mudou. */
+            UNIT_CHANGED
+        }
+    }
 }

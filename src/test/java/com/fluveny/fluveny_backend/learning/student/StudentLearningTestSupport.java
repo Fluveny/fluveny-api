@@ -667,6 +667,13 @@ abstract class StudentLearningTestSupport {
                 }
 
                 @Override
+                public List<UnitVersion> findByUnit(String unitKey) {
+                    return InMemoryLearning.this.versions.values().stream()
+                            .filter(version -> version.unitKey().equals(unitKey))
+                            .toList();
+                }
+
+                @Override
                 public List<com.fluveny.fluveny_backend.content.publication.UnitVersionMeta>
                         findAllMeta() {
                     throw new UnsupportedOperationException("Só a prévia (4.4) lista as versões.");

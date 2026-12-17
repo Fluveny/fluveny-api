@@ -1,6 +1,7 @@
 package com.fluveny.fluveny_backend.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -12,6 +13,8 @@ import com.fluveny.fluveny_backend.account.AccountStatus;
 import com.fluveny.fluveny_backend.account.infrastructure.User;
 import com.fluveny.fluveny_backend.account.infrastructure.UserStore;
 import com.fluveny.fluveny_backend.auth.Sessions;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDrafts;
 import com.fluveny.fluveny_backend.content.infrastructure.ContentIndexes;
 import com.fluveny.fluveny_backend.content.publication.CanonicalJson;
@@ -39,8 +42,11 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
@@ -50,19 +56,21 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * O rascunho de Unidade contra o Mongo 8 em replica set (história 8.1): a matriz de I/O da spec
- * inteira, o hash do rascunho remontado igual ao da publicação e a gravação concorrente com a mesma
- * revisão (uma passa, a outra recebe {@code 409 DRAFT_CONFLICT}).
+ * O rascunho de Unidade contra o Mongo 8 em replica set (histórias 8.1 e 8.2): a matriz de I/O da
+ * spec inteira, o hash do rascunho remontado igual ao da publicação, a gravação concorrente com a
+ * mesma revisão (uma passa, a outra recebe {@code 409 DRAFT_CONFLICT}), as transações de criar e
+ * remover Estágio e a chave de uma versão publicada que nunca volta.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(LocalMongoContainer.class)
+@Import({LocalMongoContainer.class, ContentDraftIT.Suffixes.class})
 @TestPropertySource(
         properties = {"fluveny.content.drafts-enabled=true", "fluveny.mail.dispatch.enabled=false"})
 class ContentDraftIT {
@@ -96,8 +104,23 @@ class ContentDraftIT {
 
     @Autowired private PublishUnitVersion publisher;
 
+    @Autowired private UnitDraftStore store;
+
+    @Autowired private DraftRoutesTest.ScriptedSuffixes suffixes;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Suffixes {
+
+        @Bean
+        @Primary
+        DraftRoutesTest.ScriptedSuffixes scriptedSuffixes() {
+            return new DraftRoutesTest.ScriptedSuffixes();
+        }
+    }
+
     @BeforeEach
     void clean() {
+        this.suffixes.reset();
         for (String collection :
                 List.of("unit_drafts", "unit_versions", "unit_pointers", "users", "sessions")) {
             this.mongo.remove(new Query(), collection);
@@ -440,5 +463,263 @@ class ContentDraftIT {
         save("nao-existe", 1, activity, token)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ACTIVITY_NOT_FOUND"));
+    }
+
+    // --- Unidades e Estágios (história 8.2) ---
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String body, String token)
+            throws Exception {
+        return this.mvc.perform(
+                request.cookie(new Cookie("fluveny_session", token))
+                        .header("X-Fluveny-Client", "web")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
+    }
+
+    private ResultActions remove(String stageKey, long revision, String token) throws Exception {
+        return this.mvc.perform(
+                delete(DRAFT + "/stages/" + stageKey)
+                        .param("revision", String.valueOf(revision))
+                        .cookie(new Cookie("fluveny_session", token))
+                        .header("X-Fluveny-Client", "web"));
+    }
+
+    private Document stored(String id) {
+        return this.mongo.findById(id, Document.class, "unit_drafts");
+    }
+
+    @Test
+    void aUnitCreatedByThePanelGetsAStageThatIsStillAProblem() throws Exception {
+        String[] creator = account(Role.CONTENT_CREATOR);
+        String unitKey =
+                json(send(
+                                        post("/api/v1/admin/content/drafts"),
+                                        "{\"title\":\"Second day\",\"order\":2}",
+                                        creator[1])
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.revision").value(1))
+                                .andExpect(jsonPath("$.data.updatedBy").value(creator[0])))
+                        .at("/data/unitKey")
+                        .asString();
+        assertThat(unitKey).matches("second-day-[a-z0-9]{4}");
+        expectTaken(creator[1]);
+
+        String path = "/api/v1/admin/content/drafts/" + unitKey;
+        String stageKey =
+                json(send(post(path + "/stages"), "{\"title\":\"Getting there\"}", creator[1])
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.unitRevision").value(2)))
+                        .at("/data/stage/stageKey")
+                        .asString();
+
+        // A transação gravou o Estágio e a Unidade juntos.
+        Document unit = stored(unitKey + ":unit:" + unitKey);
+        assertThat(((Number) unit.get("revision")).longValue()).isEqualTo(2);
+        assertThat(MAPPER.readTree(unit.getString("json")).get("stages").get(0).asString())
+                .isEqualTo(stageKey);
+        assertThat(stored(unitKey + ":stage:" + stageKey)).isNotNull();
+
+        JsonNode draft =
+                json(
+                        read(path, creator[1])
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.unit.stages.length()").value(1))
+                                .andExpect(jsonPath("$.data.unit.stages[0]").value(stageKey))
+                                .andExpect(jsonPath("$.data.stages[0].activities").isEmpty())
+                                .andExpect(
+                                        jsonPath("$.data.stages[0].stage.activities").isEmpty()));
+        List<String> files = new ArrayList<>();
+        draft.at("/data/problems").forEach(problem -> files.add(problem.get("file").asString()));
+        assertThat(files).contains("units/" + unitKey + "/stages/" + stageKey + ".json");
+        assertThat(this.mongo.getCollection("unit_versions").countDocuments()).isZero();
+    }
+
+    private void expectTaken(String token) throws Exception {
+        send(post("/api/v1/admin/content/drafts"), "{\"title\":\"Other\",\"order\":2}", token)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("UNIT_ORDER_TAKEN"));
+    }
+
+    @Test
+    void removingAStageTakesItAndItsActivitiesInOneTransaction() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String token = account(Role.CONTENT_CREATOR)[1];
+
+        remove("s1-meet-alex", 2, token)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DRAFT_CONFLICT"))
+                .andExpect(jsonPath("$.current.stageKey").value("s1-meet-alex"));
+        assertThat(count("STAGE")).isEqualTo(2);
+        assertThat(count("ACTIVITY")).isEqualTo(11);
+
+        remove("s1-meet-alex", 1, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removedActivities").value(10))
+                .andExpect(jsonPath("$.data.unitRevision").value(2));
+        assertThat(count("STAGE")).isEqualTo(1);
+        assertThat(count("ACTIVITY")).isEqualTo(1);
+        assertThat(stored("unit-1:stage:s1-meet-alex")).isNull();
+        assertThat(stored("unit-1:activity:s1-greetings")).isNull();
+        Document unit = stored("unit-1:unit:unit-1");
+        assertThat(((Number) unit.get("revision")).longValue()).isEqualTo(2);
+        assertThat(MAPPER.readTree(unit.getString("json")).get("stages").toString())
+                .isEqualTo("[\"s2-where-from\"]");
+    }
+
+    @Test
+    void aKeyOfAPublishedVersionNeverComesBack() throws Exception {
+        ObjectNode bundle = fixture("valid");
+        importDraft(bundle).andExpect(status().isCreated());
+        this.publisher.publish("unit-1", bundle, false, TypeCheck.SKIP);
+        String token = account(Role.CONTENT_CREATOR)[1];
+        remove("s1-meet-alex", 1, token).andExpect(status().isOk());
+
+        // "S1 meet" + "alex" daria a chave removida, que existiu na versão publicada.
+        this.suffixes.script.addAll(List.of("alex", "zzzz"));
+        send(post(DRAFT + "/stages"), "{\"title\":\"S1 meet\"}", token)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.stage.stageKey").value("s1-meet-zzzz"));
+
+        // A chave criada agora também conta.
+        this.suffixes.script.addAll(List.of("alex", "zzzz", "yyyy"));
+        send(post(DRAFT + "/stages"), "{\"title\":\"S1 meet\"}", token)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.stage.stageKey").value("s1-meet-yyyy"));
+    }
+
+    @RepeatedTest(5)
+    void twoReordersWithTheSameRevisionLetOnlyOnePass() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String a = account(Role.CONTENT_CREATOR)[1];
+        String b = account(Role.ADMIN)[1];
+        String body = "{\"revision\":1,\"stages\":[\"s2-where-from\",\"s1-meet-alex\"]}";
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<Integer> statuses = new ArrayList<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (String token : List.of(a, b)) {
+                futures.add(
+                        pool.submit(() -> {
+                            start.await();
+                            return send(put(DRAFT + "/stage-order"), body, token)
+                                    .andReturn()
+                                    .getResponse()
+                                    .getStatus();
+                        }));
+            }
+            start.countDown();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(((Number) stored("unit-1:unit:unit-1").get("revision")).longValue())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void creatingAStageWhileTheUnitChangesStillAppendsIt() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String token = account(Role.CONTENT_CREATOR)[1];
+        send(put(DRAFT + "/unit"), "{\"revision\":1,\"title\":\"Hello\",\"order\":1}", token)
+                .andExpect(status().isOk());
+        send(post(DRAFT + "/stages"), "{\"title\":\"Stage 3\"}", token)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.unitRevision").value(3));
+        read(DRAFT, token)
+                .andExpect(jsonPath("$.data.unit.title").value("Hello"))
+                .andExpect(jsonPath("$.data.unit.stages.length()").value(3));
+    }
+
+    @Test
+    void aStaleRevisionRollsTheWholeRemovalBack() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        Document unitBefore = stored("unit-1:unit:unit-1");
+        Document stageBefore = stored("unit-1:stage:s1-meet-alex");
+        Document activityBefore = stored("unit-1:activity:s1-greetings");
+        List<String> activities = new ArrayList<>();
+        MAPPER.readTree(stageBefore.getString("json"))
+                .get("activities")
+                .forEach(key -> activities.add(key.asString()));
+        Instant at = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+        StageRemoval staleUnit =
+                this.store.removeStage(
+                        "unit-1",
+                        "s1-meet-alex",
+                        1,
+                        activities,
+                        9,
+                        "{\"changed\":true}",
+                        "someone",
+                        at);
+        assertThat(staleUnit.outcome()).isEqualTo(StageRemoval.Outcome.UNIT_CHANGED);
+        assertThat(staleUnit.removedActivities()).isZero();
+
+        StageRemoval staleStage =
+                this.store.removeStage(
+                        "unit-1",
+                        "s1-meet-alex",
+                        9,
+                        activities,
+                        1,
+                        "{\"changed\":true}",
+                        "someone",
+                        at);
+        assertThat(staleStage.outcome()).isEqualTo(StageRemoval.Outcome.STAGE_CHANGED);
+
+        // A exceção desfez a transação: o Estágio e as Atividades já apagados voltaram.
+        assertThat(stored("unit-1:unit:unit-1")).isEqualTo(unitBefore);
+        assertThat(stored("unit-1:stage:s1-meet-alex")).isEqualTo(stageBefore);
+        assertThat(stored("unit-1:activity:s1-greetings")).isEqualTo(activityBefore);
+        assertThat(count("STAGE")).isEqualTo(2);
+        assertThat(count("ACTIVITY")).isEqualTo(11);
+    }
+
+    @RepeatedTest(5)
+    void twoStagesCreatedAtOnceBothLand() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String a = account(Role.CONTENT_CREATOR)[1];
+        String b = account(Role.ADMIN)[1];
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<String> keys = new ArrayList<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<String>> futures = new ArrayList<>();
+            for (String[] call :
+                    List.of(new String[] {a, "Stage A"}, new String[] {b, "Stage B"})) {
+                futures.add(
+                        pool.submit(() -> {
+                            start.await();
+                            return json(send(
+                                                    post(DRAFT + "/stages"),
+                                                    "{\"title\":\"" + call[1] + "\"}",
+                                                    call[0])
+                                            .andExpect(status().isCreated()))
+                                    .at("/data/stage/stageKey")
+                                    .asString();
+                        }));
+            }
+            start.countDown();
+            for (Future<String> future : futures) {
+                keys.add(future.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        Document unit = stored("unit-1:unit:unit-1");
+        List<String> stages = new ArrayList<>();
+        MAPPER.readTree(unit.getString("json"))
+                .get("stages")
+                .forEach(key -> stages.add(key.asString()));
+        assertThat(stages).hasSize(4).containsAll(keys);
+        assertThat(((Number) unit.get("revision")).longValue()).isEqualTo(3);
+        assertThat(count("STAGE")).isEqualTo(4);
+        keys.forEach(key -> assertThat(stored("unit-1:stage:" + key)).isNotNull());
     }
 }

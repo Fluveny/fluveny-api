@@ -10,18 +10,26 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O rascunho de Unidade do editor de conteúdo (AD-4, história 8.1): só a equipe, Criador de
+ * O rascunho de Unidade do editor de conteúdo (AD-4, histórias 8.1 e 8.2): só a equipe, Criador de
  * Conteúdo e Administrador (que herda). As respostas trazem os campos {@code x-fluveny-secret}, por
  * isso a rota fica em {@code /api/v1/admin/}. Só liga com {@code FLUVENY_CONTENT_DRAFTS=true}.
  */
@@ -35,6 +43,19 @@ class DraftController {
     private static final String ACCESS =
             " Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado"
                     + " (produção), 404 DRAFTS_DISABLED.";
+
+    /**
+     * O tamanho máximo do título e da frase de conclusão. O {@code text.schema.json} não tem {@code
+     * maxLength}; 200 é o mesmo teto do {@code criteria} do Badge.
+     */
+    static final int TEXT_MAX = 200;
+
+    /** O que vale para toda rota que grava. */
+    private static final String WRITE =
+            " Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do"
+                    + " formato, título vazio ou texto com mais de 200 caracteres: 400"
+                    + " VALIDATION_FAILED. Com a sessão do navegador"
+                    + " (cookie), exige X-Fluveny-Client.";
 
     private final UnitDrafts drafts;
 
@@ -88,6 +109,185 @@ class DraftController {
         return ApiResponse.of(
                 this.drafts.saveActivity(unitKey, activityKey, body.revision(), body.activity()));
     }
+
+    @Operation(
+            operationId = "createUnitDraft",
+            description =
+                    "Cria a Unidade vazia (stages e usefulExpressions vazios, sem mídia, revisão 1),"
+                            + " com o unitKey gerado pelo servidor do título (slug + sufixo"
+                            + " curto, nunca reaproveitado). Outra Unidade com a mesma order: 409"
+                            + " UNIT_ORDER_TAKEN."
+                            + WRITE
+                            + ACCESS)
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<DraftViews.Draft> createUnit(@Valid @RequestBody UnitCreate body) {
+        return ApiResponse.of(this.drafts.createUnit(body.title(), body.order()));
+    }
+
+    @Operation(
+            operationId = "saveUnitDraft",
+            description =
+                    "Troca o título e a order da Unidade se revision é a da Unidade; a revisão"
+                            + " sobe 1 e o unitKey não muda. Revisão velha: 409 DRAFT_CONFLICT,"
+                            + " com a Unidade atual em current. Outra Unidade com a mesma order:"
+                            + " 409 UNIT_ORDER_TAKEN. Unidade sem rascunho: 404 DRAFT_NOT_FOUND."
+                            + WRITE
+                            + ACCESS)
+    @PutMapping("/{unitKey}/unit")
+    ApiResponse<DraftViews.Draft> saveUnit(
+            @PathVariable String unitKey, @Valid @RequestBody UnitWrite body) {
+        return ApiResponse.of(
+                this.drafts.updateUnit(unitKey, body.revision(), body.title(), body.order()));
+    }
+
+    @Operation(
+            operationId = "addStageDraft",
+            description =
+                    "Cria o Estágio vazio (activities vazio, que aparece em problems) no fim de"
+                            + " unit.stages, com o stageKey gerado pelo servidor do título (slug"
+                            + " + sufixo curto; nunca uma chave do rascunho ou de uma versão da"
+                            + " Unidade). Não pede a revisão da Unidade; ela sobe 1 e volta em"
+                            + " unitRevision. Unidade sem rascunho: 404 DRAFT_NOT_FOUND."
+                            + WRITE
+                            + ACCESS)
+    @PostMapping("/{unitKey}/stages")
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<DraftViews.StageSaved> createStage(
+            @PathVariable String unitKey, @Valid @RequestBody StageCreate body) {
+        return ApiResponse.of(this.drafts.createStage(unitKey, body.title(), body.completion()));
+    }
+
+    @Operation(
+            operationId = "saveStageDraft",
+            description =
+                    "Troca o título e a frase de conclusão (completion; vazia ou ausente tira a"
+                            + " frase) do Estágio se revision é a do Estágio; a revisão sobe 1,"
+                            + " stageKey e Atividades não mudam. Revisão velha: 409"
+                            + " DRAFT_CONFLICT, com o Estágio atual em current. Estágio"
+                            + " inexistente: 404 STAGE_NOT_FOUND."
+                            + WRITE
+                            + ACCESS)
+    @PutMapping("/{unitKey}/stages/{stageKey}")
+    ApiResponse<DraftViews.StageSaved> saveStage(
+            @PathVariable String unitKey,
+            @PathVariable String stageKey,
+            @Valid @RequestBody StageWrite body) {
+        return ApiResponse.of(
+                this.drafts.updateStage(
+                        unitKey, stageKey, body.revision(), body.title(), body.completion()));
+    }
+
+    @Operation(
+            operationId = "reorderStageDrafts",
+            description =
+                    "Troca a ordem de unit.stages se revision é a da Unidade; a revisão sobe 1. A"
+                            + " lista precisa ser uma permutação exata dos Estágios: senão, 422"
+                            + " STAGE_ORDER_MISMATCH. Revisão velha: 409 DRAFT_CONFLICT, com a"
+                            + " Unidade atual em current. Unidade sem rascunho: 404"
+                            + " DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do"
+                            + " rascunho inteiro. Corpo fora do formato (sem revision ou sem"
+                            + " stages): 400 VALIDATION_FAILED. Com a sessão do navegador"
+                            + " (cookie), exige X-Fluveny-Client."
+                            + ACCESS)
+    @PutMapping("/{unitKey}/stage-order")
+    ApiResponse<DraftViews.Draft> reorderStages(
+            @PathVariable String unitKey, @Valid @RequestBody StageOrderWrite body) {
+        return ApiResponse.of(this.drafts.reorderStages(unitKey, body.revision(), body.stages()));
+    }
+
+    @Operation(
+            operationId = "removeStageDraft",
+            description =
+                    "Remove o Estágio, se revision é a do Estágio, com as Atividades dele, e o"
+                            + " tira de unit.stages, numa transação; a revisão da Unidade sobe 1."
+                            + " removedActivities diz quantas Atividades saíram. Revisão velha:"
+                            + " 409 DRAFT_CONFLICT, com o Estágio atual em current, e nada é"
+                            + " removido. Estágio inexistente: 404 STAGE_NOT_FOUND. Sem revision:"
+                            + " 400 VALIDATION_FAILED. Nada é publicado; problems traz as"
+                            + " pendências do rascunho inteiro. Com a sessão do navegador"
+                            + " (cookie), exige X-Fluveny-Client."
+                            + ACCESS)
+    @DeleteMapping("/{unitKey}/stages/{stageKey}")
+    ApiResponse<DraftViews.StageRemoved> removeStage(
+            @PathVariable String unitKey,
+            @PathVariable String stageKey,
+            @RequestParam long revision) {
+        return ApiResponse.of(this.drafts.removeStage(unitKey, stageKey, revision));
+    }
+
+    /**
+     * @param title o título da Unidade (inglês, o Aluno vê)
+     * @param order a posição da Unidade no curso, única entre os rascunhos
+     */
+    @Schema(name = "UnitDraftCreate")
+    record UnitCreate(
+            @Schema(requiredMode = RequiredMode.REQUIRED, maxLength = TEXT_MAX)
+                    @NotBlank
+                    @Size(max = TEXT_MAX)
+                    String title,
+            @Schema(requiredMode = RequiredMode.REQUIRED, minimum = "1") @NotNull @Min(1)
+                    Integer order) {}
+
+    /**
+     * @param revision a revisão lida da Unidade
+     * @param title o título novo
+     * @param order a ordem nova
+     */
+    @Schema(name = "UnitDraftWrite")
+    record UnitWrite(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
+            @Schema(requiredMode = RequiredMode.REQUIRED, maxLength = TEXT_MAX)
+                    @NotBlank
+                    @Size(max = TEXT_MAX)
+                    String title,
+            @Schema(requiredMode = RequiredMode.REQUIRED, minimum = "1") @NotNull @Min(1)
+                    Integer order) {}
+
+    /**
+     * @param title o título do Estágio
+     * @param completion a frase opcional do fim do Estágio
+     */
+    @Schema(name = "StageDraftCreate")
+    record StageCreate(
+            @Schema(requiredMode = RequiredMode.REQUIRED, maxLength = TEXT_MAX)
+                    @NotBlank
+                    @Size(max = TEXT_MAX)
+                    String title,
+            @Schema(
+                            maxLength = TEXT_MAX,
+                            description =
+                                    "Opcional: a frase do que o aluno aprendeu, no fim do Estágio.")
+                    @Size(max = TEXT_MAX)
+                    String completion) {}
+
+    /**
+     * @param revision a revisão lida do Estágio
+     * @param title o título novo
+     * @param completion a frase nova; vazia ou ausente tira a frase
+     */
+    @Schema(name = "StageDraftWrite")
+    record StageWrite(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
+            @Schema(requiredMode = RequiredMode.REQUIRED, maxLength = TEXT_MAX)
+                    @NotBlank
+                    @Size(max = TEXT_MAX)
+                    String title,
+            @Schema(
+                            maxLength = TEXT_MAX,
+                            description =
+                                    "A frase do fim do Estágio; vazia ou ausente tira a frase.")
+                    @Size(max = TEXT_MAX)
+                    String completion) {}
+
+    /**
+     * @param revision a revisão lida da Unidade
+     * @param stages os {@code stageKey} na ordem nova, todos os da Unidade
+     */
+    @Schema(name = "StageOrderWrite")
+    record StageOrderWrite(
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long revision,
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull List<String> stages) {}
 
     /**
      * @param revision a revisão lida da Atividade

@@ -8,9 +8,9 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O que as rotas do rascunho devolvem (história 8.1). O conteúdo vai como JSON cru, com os campos
- * {@code x-fluveny-secret} (rota da equipe): o rascunho aceita conteúdo incompleto, e o formato é o
- * do JSON Schema de {@code content/schema/}, não um tipo do contrato.
+ * O que as rotas do rascunho devolvem (histórias 8.1 e 8.2). O conteúdo vai como JSON cru, com os
+ * campos {@code x-fluveny-secret} (rota da equipe): o rascunho aceita conteúdo incompleto, e o
+ * formato é o do JSON Schema de {@code content/schema/}, não um tipo do contrato.
  */
 public final class DraftViews {
 
@@ -94,5 +94,34 @@ public final class DraftViews {
             @Schema(
                             requiredMode = RequiredMode.REQUIRED,
                             description = "As pendências do rascunho inteiro depois da gravação.")
+                    List<ContentProblem> problems) {}
+
+    @Schema(name = "StageDraftSaved")
+    public record StageSaved(
+            @Schema(requiredMode = RequiredMode.REQUIRED) StageDraft stage,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "A revisão da Unidade depois da gravação (criar Estágio a"
+                                            + " sobe).")
+                    long unitRevision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "As pendências do rascunho inteiro depois da gravação.")
+                    List<ContentProblem> problems) {}
+
+    @Schema(name = "StageDraftRemoved")
+    public record StageRemoved(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "Quantas Atividades saíram junto com o Estágio.")
+                    long removedActivities,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "A revisão da Unidade depois da remoção.")
+                    long unitRevision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "As pendências do rascunho inteiro depois da remoção.")
                     List<ContentProblem> problems) {}
 }

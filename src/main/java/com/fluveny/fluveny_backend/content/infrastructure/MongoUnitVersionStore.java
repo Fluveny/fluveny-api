@@ -77,6 +77,18 @@ class MongoUnitVersionStore implements UnitVersionStore {
     }
 
     @Override
+    public List<UnitVersion> findByUnit(String unitKey) {
+        return this.mongo
+                .find(
+                        Query.query(Criteria.where("unitKey").is(unitKey)),
+                        Document.class,
+                        COLLECTION)
+                .stream()
+                .map(MongoUnitVersionStore::toVersion)
+                .toList();
+    }
+
+    @Override
     public List<UnitVersionMeta> findAllMeta() {
         // A ordem inversa do índice unitKey_createdAt; o desempate pelo id fica na memória.
         Query query =

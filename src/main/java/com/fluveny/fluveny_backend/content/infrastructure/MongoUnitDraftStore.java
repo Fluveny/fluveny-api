@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.content.infrastructure;
 import com.fluveny.fluveny_backend.content.draft.DraftKind;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
+import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval.Outcome;
 import com.fluveny.fluveny_backend.platform.events.TransientTransactions;
 import java.time.Instant;
 import java.util.Date;
@@ -110,6 +111,110 @@ class MongoUnitDraftStore implements UnitDraftStore {
                         Document.class,
                         COLLECTION);
         return Optional.ofNullable(updated).map(MongoUnitDraftStore::toEntry);
+    }
+
+    @Override
+    public Optional<UnitDraftEntry> insertStage(
+            UnitDraftEntry stage,
+            long unitRevision,
+            String unitJson,
+            String updatedBy,
+            Instant updatedAt) {
+        String unitId = UnitDraftEntry.id(stage.unitKey(), DraftKind.UNIT, stage.unitKey());
+        Document document = toDocument(stage);
+        try {
+            return TransientTransactions.run(
+                    "Criação de Estágio do rascunho",
+                    () ->
+                            this.transaction.execute(status -> {
+                                Optional<UnitDraftEntry> unit =
+                                        updateIfRevision(
+                                                unitId,
+                                                unitRevision,
+                                                unitJson,
+                                                updatedBy,
+                                                updatedAt);
+                                if (unit.isEmpty()) {
+                                    return Optional.<UnitDraftEntry>empty();
+                                }
+                                this.mongo.insert(document, COLLECTION);
+                                return unit;
+                            }));
+        } catch (DuplicateKeyException ex) {
+            // O Estágio já existia; a transação desfez a troca da Unidade.
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public StageRemoval removeStage(
+            String unitKey,
+            String stageKey,
+            long stageRevision,
+            List<String> activityKeys,
+            long unitRevision,
+            String unitJson,
+            String updatedBy,
+            Instant updatedAt) {
+        String stageId = UnitDraftEntry.id(unitKey, DraftKind.STAGE, stageKey);
+        String unitId = UnitDraftEntry.id(unitKey, DraftKind.UNIT, unitKey);
+        List<String> activityIds =
+                activityKeys.stream()
+                        .map(key -> UnitDraftEntry.id(unitKey, DraftKind.ACTIVITY, key))
+                        .toList();
+        try {
+            return TransientTransactions.run(
+                    "Remoção de Estágio do rascunho",
+                    () ->
+                            this.transaction.execute(status -> {
+                                long stages =
+                                        this.mongo
+                                                .remove(
+                                                        Query.query(
+                                                                Criteria.where("_id")
+                                                                        .is(stageId)
+                                                                        .and("revision")
+                                                                        .is(stageRevision)),
+                                                        COLLECTION)
+                                                .getDeletedCount();
+                                if (stages == 0) {
+                                    throw new Abort(Outcome.STAGE_CHANGED);
+                                }
+                                long activities =
+                                        activityIds.isEmpty()
+                                                ? 0
+                                                : this.mongo
+                                                        .remove(
+                                                                Query.query(
+                                                                        Criteria.where("_id")
+                                                                                .in(activityIds)),
+                                                                COLLECTION)
+                                                        .getDeletedCount();
+                                UnitDraftEntry unit =
+                                        updateIfRevision(
+                                                        unitId,
+                                                        unitRevision,
+                                                        unitJson,
+                                                        updatedBy,
+                                                        updatedAt)
+                                                .orElseThrow(() -> new Abort(Outcome.UNIT_CHANGED));
+                                return new StageRemoval(Outcome.REMOVED, activities, unit);
+                            }));
+        } catch (Abort abort) {
+            // A exceção desfez a transação inteira: nada mudou.
+            return new StageRemoval(abort.outcome, 0, null);
+        }
+    }
+
+    /** Desfaz a transação da remoção quando uma revisão diverge. */
+    private static final class Abort extends RuntimeException {
+
+        private final transient Outcome outcome;
+
+        Abort(Outcome outcome) {
+            super(outcome.name(), null, false, false);
+            this.outcome = outcome;
+        }
     }
 
     private static Document toDocument(UnitDraftEntry entry) {
