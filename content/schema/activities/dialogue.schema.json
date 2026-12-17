@@ -7,18 +7,43 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "lines"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "dialogue" },
-    "title": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "dialogue",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
     "scene": {
       "description": "História 3.8: o cenário desenhado atrás da conversa (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto. x-fluveny-open-enum: o enum vale só no conteúdo; na API o campo é string, para um cenário novo não quebrar o contrato.",
       "enum": ["room", "office", "cafe", "board"],
-      "x-fluveny-open-enum": true
+      "x-fluveny-open-enum": true,
+      "x-fluveny-editor": {
+        "label": "Cenário",
+        "order": 4,
+        "help": "O cenário desenhado atrás (quarto, Admissions Office, cafeteria ou mural). Vazio vale o quarto.",
+        "enumLabels": {
+          "room": "Quarto",
+          "office": "Admissions Office",
+          "cafe": "Cafeteria",
+          "board": "Mural"
+        }
+      }
     },
     "lines": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/line" }
+      "items": { "$ref": "#/$defs/line" },
+      "x-fluveny-editor": { "label": "Falas", "order": 5, "help": "As falas em sequência." }
     }
   },
   "$defs": {
@@ -27,16 +52,36 @@
       "additionalProperties": false,
       "required": ["lineKey", "speaker", "text"],
       "properties": {
-        "lineKey": { "$ref": "../key.schema.json" },
+        "lineKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da fala", "order": 1, "widget": "generatedKey" }
+        },
         "speaker": {
           "description": "O nome exibido de quem fala (ex. Alex).",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "Quem fala",
+            "order": 2,
+            "help": "O nome exibido de quem fala (ex.: Alex)."
+          }
         },
-        "text": { "$ref": "../text.schema.json" },
+        "text": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Fala", "order": 3 }
+        },
         "ask": {
           "description": "A pergunta que esta fala faz ao aluno: o nome ou o país. A resposta fica no aparelho e nunca chega à API. {name} renderiza o que o aluno digitou; {country} renderiza o name em inglês do país escolhido em countries.json, que o App guarda.",
-          "enum": ["name", "country"]
+          "enum": ["name", "country"],
+          "x-fluveny-editor": {
+            "label": "Pergunta ao aluno",
+            "order": 4,
+            "help": "Opcional: a fala pergunta o nome ou o país do aluno. Cada um no máximo uma vez por Atividade.",
+            "enumLabels": {
+              "name": "O nome",
+              "country": "O país"
+            }
+          }
         }
       }
     }

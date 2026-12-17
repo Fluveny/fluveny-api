@@ -113,9 +113,7 @@ class StudentViewProjectorTest {
         Files.writeString(
                 text,
                 Files.readString(text)
-                        .replace(
-                                "\"he\": { \"type\": \"string\", \"minLength\": 1 },",
-                                "\"he\": { \"type\": \"string\", \"minLength\": 1, \"x-fluveny-secret\": true },"));
+                        .replace("\"he\": {", "\"he\": { \"x-fluveny-secret\": true,"));
         assertThatThrownBy(() -> new StudentViewProjector(ContentSchemas.load(dir)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("oneOf");

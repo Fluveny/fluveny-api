@@ -53,6 +53,12 @@ public final class ContentSchemas {
     /** Marca a definição do texto do conteúdo. */
     public static final String TEXT_MARKER = "x-fluveny-text";
 
+    /**
+     * Anotação do formulário do editor (história 8.4): rótulo pt-BR, ordem, ajuda e {@code widget}
+     * de cada campo. A validação, a projeção e a publicação a ignoram.
+     */
+    public static final String EDITOR = "x-fluveny-editor";
+
     /** Regex da gramática fechada de placeholders, no {@code text.schema.json}. */
     public static final String PLACEHOLDER_MARKER = "x-fluveny-placeholder";
 

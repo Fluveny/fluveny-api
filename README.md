@@ -131,7 +131,7 @@ O [`publish-content.yml`](.github/workflows/publish-content.yml) é manual (`wor
 
 O job `Publicação (API efêmera)` da CI roda os mesmos comandos contra a API e um `mongo:8` no próprio job, e passa o `actionlint` nos workflows.
 
-### Rascunho do editor (histórias 8.1 e 8.2)
+### Rascunho do editor (histórias 8.1 a 8.4)
 
 O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unidade no servidor, em `unit_drafts` (dona `content`). Só liga com `FLUVENY_CONTENT_DRAFTS=true` (homologação e o perfil `local`); sem ela (produção), todas as rotas abaixo respondem `404 DRAFTS_DISABLED` depois da autenticação e do papel (`401`, `403` e `400` de corpo vêm antes), sem tocar no banco.
 
@@ -150,9 +150,49 @@ O editor de conteúdo do Painel (Épico 8, AD-4) trabalha num rascunho por Unida
   - **`POST .../drafts/{unitKey}/stages/{stageKey}/activities`:** `{type}`. Só um `type` de `GET /api/v1/meta` que a publicação do ambiente aceita (`sinceAppVersion` preenchido e ≤ `FLUVENY_MIN_APP_VERSION`, pelo `PublishUnitVersion.publishable`) e sem `:` (variante como `choice:truefalse` não é Tipo); senão, `422 UNSUPPORTED_ACTIVITY_TYPE`. No perfil `local`, o mínimo padrão é `0.3.0`. Cria a Atividade vazia `{type, activityKey}` (revisão 1; as pendências do Tipo vêm em `problems`) no fim de `stage.activities`, numa transação que sobe a revisão do Estágio (volta em `stageRevision`): `201 {activity, stageRevision, problems}`. Não pede a revisão do Estágio; se ele muda em todas as tentativas (3), `409 DRAFT_CONFLICT` sem `current`. Estágio inexistente: `404 STAGE_NOT_FOUND`.
   - **`PUT .../drafts/{unitKey}/stages/{stageKey}/activity-order`:** `{revision, activities}`, com a revisão do Estágio; a lista tem de ser permutação exata de `stage.activities` (`422 ACTIVITY_ORDER_MISMATCH`). Devolve o Estágio como a edição de Estágio.
   - **`DELETE .../drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}?revision=N`:** com a revisão da Atividade. Numa transação, apaga a Atividade e a tira de `stage.activities`; `200 {stageRevision, problems}`. Revisão velha: `409` com a Atividade em `current`, nada removido; Estágio que muda em todas as tentativas: `409 DRAFT_CONFLICT` sem `current`; Atividade fora do Estágio: `404 ACTIVITY_NOT_FOUND`. Progresso e XP já ganhos ficam em `learning`, pelo `activityKey` (FR-29).
+- **Formulário de Atividade (8.4):**
+  - **`GET /api/v1/admin/content/schema`:** `{files, editorTypes, widgets}`. `files` tem todos os `.schema.json` do classpath pelo caminho relativo a `content/schema` (`activities/choice.schema.json`, `text.schema.json`, `key.schema.json`, `media.schema.json`, `unit.schema.json`, `stage.schema.json`…), com as anotações `x-fluveny-editor`; `editorTypes`, os Tipos que já têm formulário (`EditorForm.TYPES`); `widgets`, o registro de `widget` (`EditorForm.WIDGETS`), contra o qual a CI do Painel confere. Não toca no banco.
+  - **`POST .../drafts/{unitKey}/keys`:** `{prefix, count?, avoid?}`. `prefix` em kebab-case, até 24 caracteres (`DraftKeys.KEY_PREFIX`, a mesma regra no DTO e no serviço); `count` de 1 a 10 (ausente, 1); `avoid` com até 200 chaves; fora disso, `400 VALIDATION_FAILED`. Devolve `{key, keys}`: `count` chaves `<prefix>-<sufixo>` distintas (`key` é a primeira) para o Painel pôr nos itens que acrescenta (`itemKey`, `optionKey`, `wordKey`…). Ficam fora de `avoid`, de toda chave do rascunho e de todas as versões da Unidade: todo valor de propriedade que termina em `Key` em qualquer profundidade (inclusive os itens dentro das Atividades e `usefulExpressions[].expressionKey`), as chaves de Estágio e de Atividade, os nomes do catálogo de mídia (o `media` da Unidade do rascunho e o das versões) e o `expressionKey` de cada marcação `[[texto|expressionKey]]` nos textos. Nada é reservado: duas chamadas antes de gravar podem devolver a mesma chave, por isso o Painel manda em `avoid` as chaves que já pôs em itens ainda não gravados. A gravação da Atividade continua só validando. Sem rascunho, `404 DRAFT_NOT_FOUND`; `unitKey` fora do formato, `400 INVALID_ID`; sem sufixo livre em 5 tentativas, `500`.
 - **Chaves geradas (AD-5):** `unitKey`, `stageKey` e `activityKey` são do servidor: slug ASCII do título, ou do Tipo na Atividade (sem acento, kebab-case, até 24 caracteres; vazio vira `unit`/`stage`/`activity`) + `-` + 4 caracteres `[a-z0-9]` (`DraftKeys`). A chave nunca é uma que existe no rascunho ou em alguma `UnitVersion` da Unidade (para `unitKey`, em nenhum rascunho nem versão); depois de 5 sufixos ocupados, `500`. A chave nunca muda.
 - **Papéis:** as rotas acima são da equipe (`@RequiresRole(CONTENT_CREATOR)`, o `ADMIN` herda; Aluno `403`, sem sessão `401`).
 - **Importação:** `POST /api/v1/admin/content/units/{unitKey}/draft` (`Role.DEPLOY`) recebe o mesmo pacote do `publish`, valida com as regras da publicação (sem a compatibilidade de Tipo; `422 INVALID_CONTENT` ou `UNIT_KEY_MISMATCH`, nada gravado) e grava todas as partes numa transação, com `updatedBy: import`: `201` com `created: true`. Se a Unidade já tem rascunho, `200` com `created: false` sem validar o pacote, e nada muda, nem Atividade editada. O workflow [`import-draft.yml`](.github/workflows/import-draft.yml) (manual, só da `main`, só no Environment `homolog`) chama `node scripts/content-bundle.mjs import-draft <unitKey> --api <url>`. No perfil `local`, o carregador importa o rascunho de cada Unidade válida, só se ausente.
+
+### `x-fluveny-editor`
+
+O formulário de Atividade do Painel (história 8.4) é guiado pelo JSON Schema. Cada propriedade de conteúdo dos Tipos com formulário (`EditorForm.TYPES`: `dialogue`, `expression`, `grammar`, `free`, `gaps`, `choice`, `match`, `build` e `speech`), na raiz e nos `$defs` que o conteúdo usa (não em `answer`/`answerItem`), leva:
+
+```json
+"x-fluveny-editor": {
+  "label": "<pt-BR>", "order": 1, "help": "<pt-BR, opcional>",
+  "widget": "<opcional>", "itemWidget": "<opcional, só em lista>",
+  "refersTo": "<só no keyRef>",
+  "enumLabels": {"<valor>": "<pt-BR>"},
+  "visibleWhen": {"field": "<irmão ou ../campo>", "in": ["<valor>"]}
+}
+```
+
+- `label` e `order` são obrigatórios, e `order` não se repete entre irmãos. A exceção é a raiz do `text.schema.json`, que só leva `{"widget": "contentText"}` (o rótulo é o do campo que o referencia).
+- Sem `widget`, o Painel deduz o componente do schema (texto do conteúdo, inteiro, `enum`, lista, objeto, booleano). Um `widget` explícito vence a dedução. Num `$ref` ao texto do conteúdo, `textarea` é o `contentText` em várias linhas (as formas `{he, she, they}` continuam valendo).
+- `itemWidget` vale para cada item de uma lista, que continua `list` (ex.: `itemWidget: "textarea"` nas `lines` das Lacunas e do Extra Help).
+- `enumLabels` é obrigatório em todo campo com `enum`, com exatamente os valores do `enum` como chaves: o rótulo pt-BR de cada valor (o valor gravado continua o do schema).
+- `visibleWhen` mostra o campo só quando o campo `field` tem um dos valores de `in`. `field` é o nome de uma propriedade com `enum` no mesmo objeto ou, com `../`, num objeto acima (a mesma regra do `refersTo`); `in` só tem valores desse `enum`. Campo de condição ausente vale o primeiro valor do `enum` (o `variant` ausente da Escolha é `vocab`). Hoje: `bank` das Lacunas (`mode` em `bank`) e o `personalized` do item da Escolha (`../variant` em `vocab` ou `qa`). A validação, a projeção, a publicação e o `ActivityFidelityTest` ignoram a anotação; o JSON publicado e o hash não mudam. O `EditorAnnotationsTest` trava: propriedade sem anotação (também nos ramos de `oneOf`/`anyOf`/`allOf` com `properties`), `order` repetida, `widget` ou `itemWidget` fora do registro, `refersTo` que não aponta para uma lista de objetos com chave gerada, `enum` sem `enumLabels` ou com chaves diferentes dos valores, `visibleWhen` com `field` que não existe ou `in` fora do `enum`, `activityKey`/`type` sem `hidden`, `mediaKey` sem `media` e chave (`…Key`) sem `generatedKey` nem `keyRef`.
+
+Registro de `widget` (único, em `EditorForm.WIDGETS`; nome novo entra aqui, no registro e no Painel, cuja CI falha com `widget` desconhecido):
+
+| `widget` | Componente |
+|---|---|
+| `hidden` | Não aparece: `activityKey` e `type`, que o servidor já preencheu. |
+| `generatedKey` | Chave de item (`itemKey`, `optionKey`, `wordKey`…): não editável, vem de `POST .../drafts/{unitKey}/keys` ao acrescentar o item. É kebab-case; as chaves camelCase dos cartões do Swipe (formato de `{likes.<item>}`) ficam para a 8.5. |
+| `keyRef` | Escolhe uma chave de uma lista irmã (`correctOptionKey`, `correctResponseKey`). `refersTo` é o caminho da lista a partir do objeto da propriedade; cada `..` sobe um objeto (a lista entre eles não conta): `options` no item da Escolha, `../responses` no item do Associar. |
+| `media` | Escolhe um `mediaKey` do catálogo de mídia. |
+| `contentText` | Texto do conteúdo (`$ref` ao `text.schema.json`): string ou `{he, she, they}` lado a lado. Deduzido do `$ref`; o `text.schema.json` o declara na raiz, e `he`, `she` e `they` têm rótulo e ordem. |
+| `textarea` | Texto longo de várias linhas; num `$ref` ao texto do conteúdo, o `contentText` em várias linhas (ex.: `modelAnswer`, `justification`, as frases do Grammar Time e da Expressão Útil). |
+| `integer` | Número inteiro. |
+| `enum` | Lista de valores do `enum`. |
+| `list` | Lista de itens, com acrescentar, remover e reordenar. |
+| `object` | Grupo de campos de um objeto. |
+
+Os 5 Tipos da história 8.5 (Avatar, Swipe, Leitura, Cartões e Venn) ainda não têm anotação nem formulário: um Tipo fora de `editorTypes` abre só para leitura no Painel até a 8.5, que acrescenta os componentes próprios.
 
 ### Rotas do aluno
 

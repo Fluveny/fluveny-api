@@ -7,26 +7,61 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "items", "responses", "xp"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "match" },
-    "title": { "$ref": "../text.schema.json" },
-    "prompt": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "match",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
+    "prompt": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Instrução",
+        "order": 4,
+        "help": "Opcional: a instrução acima da Atividade, em inglês."
+      }
+    },
     "items": {
       "type": "array",
       "minItems": 2,
       "maxItems": 6,
-      "items": { "$ref": "#/$defs/item" }
+      "items": { "$ref": "#/$defs/item" },
+      "x-fluveny-editor": {
+        "label": "Falas de Alex",
+        "order": 5,
+        "help": "De 2 a 6 falas; cada uma se liga a uma resposta."
+      }
     },
     "responses": {
       "description": "As respostas, na ordem de exibição; o servidor não embaralha. Inclui os distratores.",
       "type": "array",
       "minItems": 2,
       "maxItems": 8,
-      "items": { "$ref": "#/$defs/response" }
+      "items": { "$ref": "#/$defs/response" },
+      "x-fluveny-editor": {
+        "label": "Respostas",
+        "order": 6,
+        "help": "As respostas, com os distratores, na ordem de exibição."
+      }
     },
     "xp": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "x-fluveny-editor": {
+        "label": "XP",
+        "order": 7,
+        "help": "Quantos pontos de experiência a Atividade vale."
+      }
     }
   },
   "$defs": {
@@ -35,15 +70,34 @@
       "additionalProperties": false,
       "required": ["itemKey", "line", "correctResponseKey"],
       "properties": {
-        "itemKey": { "$ref": "../key.schema.json" },
-        "line": { "$ref": "../text.schema.json" },
+        "itemKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da fala", "order": 1, "widget": "generatedKey" }
+        },
+        "line": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Fala", "order": 2 }
+        },
         "correctResponseKey": {
           "$ref": "../key.schema.json",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Resposta certa",
+            "order": 3,
+            "help": "Dois itens não usam a mesma resposta.",
+            "widget": "keyRef",
+            "refersTo": "../responses"
+          }
         },
         "justification": {
           "$ref": "../text.schema.json",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Justificativa",
+            "order": 4,
+            "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+            "widget": "textarea"
+          }
         }
       }
     },
@@ -52,8 +106,14 @@
       "additionalProperties": false,
       "required": ["responseKey", "text"],
       "properties": {
-        "responseKey": { "$ref": "../key.schema.json" },
-        "text": { "$ref": "../text.schema.json" }
+        "responseKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da resposta", "order": 1, "widget": "generatedKey" }
+        },
+        "text": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Resposta", "order": 2 }
+        }
       }
     },
     "answer": {

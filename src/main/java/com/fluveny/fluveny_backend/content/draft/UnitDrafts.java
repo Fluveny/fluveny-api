@@ -5,6 +5,8 @@ import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivityDraft;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivityRemoved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.ActivitySaved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.Draft;
+import com.fluveny.fluveny_backend.content.draft.DraftViews.EditorSchema;
+import com.fluveny.fluveny_backend.content.draft.DraftViews.NewKey;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageDraft;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageRemoved;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.StageSaved;
@@ -18,6 +20,7 @@ import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
 import com.fluveny.fluveny_backend.content.validation.ContentError;
+import com.fluveny.fluveny_backend.content.validation.ContentSchemas;
 import com.fluveny.fluveny_backend.content.validation.ContentValidator;
 import com.fluveny.fluveny_backend.platform.security.SessionPrincipal;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
@@ -35,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -47,12 +51,13 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * O rascunho de Unidade no servidor (AD-4, histórias 8.1 a 8.3): importa o pacote do repositório
+ * O rascunho de Unidade no servidor (AD-4, histórias 8.1 a 8.4): importa o pacote do repositório
  * uma vez, lê o rascunho remontado com as pendências, grava uma Atividade com controle de revisão,
  * cria e edita Unidades, cria, edita, reordena e remove Estágios e cria, reordena e remove
- * Atividades. As chaves novas vêm do {@link DraftKeys} (AD-5). O pacote remontado é o mesmo {@code
- * {unit, stages, media}} da publicação, com o mesmo JSON canônico e o mesmo hash. Gravar aceita
- * conteúdo inválido (as pendências vão na resposta) e nunca publica. Tudo só funciona com {@code
+ * Atividades, gera chaves novas de item e entrega o schema anotado do formulário. As chaves novas
+ * vêm do {@link DraftKeys} (AD-5). O pacote remontado é o mesmo {@code {unit, stages, media}} da
+ * publicação, com o mesmo JSON canônico e o mesmo hash. Gravar aceita conteúdo inválido (as
+ * pendências vão na resposta) e nunca publica. Tudo só funciona com {@code
  * fluveny.content.drafts-enabled}; sem ela, {@code 404 DRAFTS_DISABLED} depois da autenticação e do
  * papel, antes de tocar no banco.
  */
@@ -84,19 +89,23 @@ public class UnitDrafts {
 
     private final PublishUnitVersion publisher;
 
+    private final ContentSchemas schemas;
+
     UnitDrafts(
             UnitDraftStore store,
             ContentValidator validator,
             DraftProperties properties,
             DraftKeys keys,
             UnitVersionStore versions,
-            PublishUnitVersion publisher) {
+            PublishUnitVersion publisher,
+            ContentSchemas schemas) {
         this.store = store;
         this.validator = validator;
         this.properties = properties;
         this.keys = keys;
         this.versions = versions;
         this.publisher = publisher;
+        this.schemas = schemas;
     }
 
     /** Se as rotas de rascunho estão ligadas neste ambiente. */
@@ -252,6 +261,73 @@ public class UnitDrafts {
         return new ActivitySaved(
                 activityView(saved),
                 problems(unitKey, assemble(unitKey, this.store.findByUnit(unitKey)).bundle()));
+    }
+
+    /** O prefixo de uma chave nova ({@link DraftKeys#KEY_PREFIX}). */
+    private static final Pattern KEY_PREFIX = Pattern.compile(DraftKeys.KEY_PREFIX);
+
+    /**
+     * {@code count} chaves novas e distintas {@code <prefix>-<sufixo>} para o Painel acrescentar
+     * itens a uma Atividade (história 8.4, AD-5): fora de {@code avoid} (as chaves que o Painel
+     * ainda não gravou), de toda chave do rascunho, inclusive as de item dentro das Atividades, e
+     * de todas as versões da Unidade. Não grava nem reserva nada; a gravação da Atividade só
+     * valida.
+     *
+     * @param count quantas chaves, de 1 a {@link DraftKeys#MAX_COUNT}; {@code null} vale 1
+     * @param avoid até {@link DraftKeys#MAX_AVOID} chaves a evitar; {@code null} vale vazia
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID}, {@code 400
+     *     VALIDATION_FAILED} (prefixo fora do kebab-case ou com mais de {@link DraftKeys#SLUG_MAX}
+     *     caracteres, {@code count} fora da faixa, {@code avoid} grande demais ou com nulo) ou
+     *     {@code 404 DRAFT_NOT_FOUND}
+     */
+    public NewKey newKeys(String unitKey, String prefix, Integer count, List<String> avoid) {
+        requireEnabled();
+        ContentKeys.key(unitKey);
+        if (prefix == null
+                || prefix.length() > DraftKeys.SLUG_MAX
+                || !KEY_PREFIX.matcher(prefix).matches()) {
+            throw new ApiException(
+                    ErrorCode.VALIDATION_FAILED,
+                    "O prefixo precisa estar em kebab-case, com até "
+                            + DraftKeys.SLUG_MAX
+                            + " caracteres.");
+        }
+        int n = (count == null) ? 1 : count;
+        if (n < 1 || n > DraftKeys.MAX_COUNT) {
+            throw new ApiException(
+                    ErrorCode.VALIDATION_FAILED, "count vai de 1 a " + DraftKeys.MAX_COUNT + ".");
+        }
+        List<String> skip = (avoid == null) ? List.of() : avoid;
+        if (skip.size() > DraftKeys.MAX_AVOID || skip.stream().anyMatch(Objects::isNull)) {
+            throw new ApiException(
+                    ErrorCode.VALIDATION_FAILED,
+                    "avoid tem até " + DraftKeys.MAX_AVOID + " chaves, sem nulo.");
+        }
+        List<UnitDraftEntry> entries = this.store.findByUnit(unitKey);
+        if (entries.stream().noneMatch(entry -> entry.kind() == DraftKind.UNIT)) {
+            throw draftNotFound();
+        }
+        List<String> keys = this.keys.freeKeys(unitKey, prefix, n, skip, entries);
+        return new NewKey(keys.getFirst(), keys);
+    }
+
+    /**
+     * Os arquivos do JSON Schema do conteúdo, pelo caminho relativo a {@code content/schema}, com
+     * as anotações {@code x-fluveny-editor}, e os Tipos que têm formulário (história 8.4).
+     *
+     * @throws ApiException {@code 404 DRAFTS_DISABLED}
+     */
+    public EditorSchema editorSchema() {
+        requireEnabled();
+        ObjectNode files = MAPPER.createObjectNode();
+        this.schemas.documents().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(entry ->
+                        files.set(
+                                entry.getKey().substring(ContentSchemas.ID_PREFIX.length()),
+                                entry.getValue()));
+        return new EditorSchema(
+                files, EditorForm.TYPES, EditorForm.WIDGETS.stream().sorted().toList());
     }
 
     /** Quantas vezes uma escrita que só perdeu a corrida pela revisão da Unidade é refeita. */

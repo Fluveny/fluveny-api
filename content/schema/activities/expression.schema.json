@@ -7,14 +7,40 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "speaker", "sentence"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "expression" },
-    "title": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "expression",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
     "speaker": {
       "description": "O nome exibido de quem diz a frase (ex. Alex).",
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "x-fluveny-editor": {
+        "label": "Quem diz",
+        "order": 4,
+        "help": "O nome exibido de quem diz a frase (ex.: Alex)."
+      }
     },
-    "sentence": { "$ref": "../text.schema.json" }
+    "sentence": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Frase",
+        "order": 5,
+        "help": "Marque cada termo como [[texto|expressionKey]]; a frase precisa de ao menos um.",
+        "widget": "textarea"
+      }
+    }
   }
 }

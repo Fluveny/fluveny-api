@@ -1,18 +1,22 @@
 package com.fluveny.fluveny_backend.content.web;
 
+import com.fluveny.fluveny_backend.content.draft.DraftKeys;
 import com.fluveny.fluveny_backend.content.draft.DraftViews;
 import com.fluveny.fluveny_backend.content.draft.UnitDrafts;
 import com.fluveny.fluveny_backend.platform.security.RequiresRole;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import com.fluveny.fluveny_backend.platform.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -29,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O rascunho de Unidade do editor de conteúdo (AD-4, histórias 8.1 a 8.3): só a equipe, Criador de
+ * O rascunho de Unidade do editor de conteúdo (AD-4, histórias 8.1 a 8.4): só a equipe, Criador de
  * Conteúdo e Administrador (que herda). As respostas trazem os campos {@code x-fluveny-secret}, por
  * isso a rota fica em {@code /api/v1/admin/}. Só liga com {@code FLUVENY_CONTENT_DRAFTS=true}.
  */
@@ -288,6 +292,64 @@ class DraftController {
             @RequestParam long revision) {
         return ApiResponse.of(this.drafts.removeActivity(unitKey, stageKey, activityKey, revision));
     }
+
+    @Operation(
+            operationId = "newDraftKey",
+            description =
+                    "count chaves novas (de 1 a 10; ausente, 1) <prefix>-<sufixo>, distintas entre"
+                            + " si, para acrescentar itens a uma Atividade (itemKey, optionKey,"
+                            + " wordKey…): fora de avoid (até 200 chaves que o Painel ainda não"
+                            + " gravou), de toda chave do rascunho, inclusive as de item dentro"
+                            + " das Atividades, e de todas as versões da Unidade, e nunca"
+                            + " reaproveitadas (AD-5). Não grava nem reserva nada: o Painel põe as"
+                            + " chaves nos itens e grava a Atividade; até lá, manda as não gravadas"
+                            + " em avoid. key é a primeira de keys. Prefixo fora do kebab-case ou"
+                            + " com mais de 24 caracteres, count fora da faixa ou avoid com mais de"
+                            + " 200: 400 VALIDATION_FAILED. Chave fora do formato: 400 INVALID_ID."
+                            + " Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Sem sufixo livre em 5"
+                            + " tentativas: 500. Com a sessão do navegador (cookie), exige"
+                            + " X-Fluveny-Client."
+                            + ACCESS)
+    @PostMapping("/{unitKey}/keys")
+    ApiResponse<DraftViews.NewKey> newKey(
+            @PathVariable String unitKey, @Valid @RequestBody KeyCreate body) {
+        return ApiResponse.of(
+                this.drafts.newKeys(unitKey, body.prefix(), body.count(), body.avoid()));
+    }
+
+    /**
+     * @param prefix o começo da chave, em kebab-case (ex. {@code item}, {@code option})
+     * @param count quantas chaves, de 1 a 10; ausente, 1
+     * @param avoid as chaves que o Painel ainda não gravou, até 200
+     */
+    @Schema(name = "DraftKeyCreate")
+    record KeyCreate(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            maxLength = DraftKeys.SLUG_MAX,
+                            pattern = DraftKeys.KEY_PREFIX,
+                            description = "O começo da chave, em kebab-case (ex. item, option).")
+                    @NotNull
+                    @Size(max = DraftKeys.SLUG_MAX)
+                    @Pattern(regexp = DraftKeys.KEY_PREFIX)
+                    String prefix,
+            @Schema(
+                            minimum = "1",
+                            maximum = "10",
+                            description = "Quantas chaves, de 1 a 10; ausente, 1.")
+                    @Min(1)
+                    @Max(DraftKeys.MAX_COUNT)
+                    Integer count,
+            @ArraySchema(
+                            maxItems = DraftKeys.MAX_AVOID,
+                            arraySchema =
+                                    @Schema(
+                                            description =
+                                                    "As chaves que o Painel já pôs em itens ainda"
+                                                            + " não gravados; nenhuma chave nova"
+                                                            + " sai daqui."))
+                    @Size(max = DraftKeys.MAX_AVOID)
+                    List<@NotNull String> avoid) {}
 
     /**
      * @param title o título da Unidade (inglês, o Aluno vê)

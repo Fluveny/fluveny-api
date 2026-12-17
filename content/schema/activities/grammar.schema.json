@@ -7,26 +7,54 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "used", "rules", "examples"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "grammar" },
-    "title": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "grammar",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
     "used": {
       "description": "Aba 1 (\"Você já usou\"): as frases reais do Estágio, copiadas no conteúdo, com a forma em **negrito**.",
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/used" }
+      "items": { "$ref": "#/$defs/used" },
+      "x-fluveny-editor": {
+        "label": "Você já usou",
+        "order": 4,
+        "help": "Aba 1: as frases reais do Estágio, com a forma em **negrito**."
+      }
     },
     "rules": {
       "description": "Aba 2 (\"A regra\"): a tabela forma, uso e exemplo.",
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/rule" }
+      "items": { "$ref": "#/$defs/rule" },
+      "x-fluveny-editor": {
+        "label": "A regra",
+        "order": 5,
+        "help": "Aba 2: a tabela forma, uso e exemplo."
+      }
     },
     "examples": {
       "description": "Aba 3 (\"Na prática\"): os exemplos de revisão.",
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/example" }
+      "items": { "$ref": "#/$defs/example" },
+      "x-fluveny-editor": {
+        "label": "Na prática",
+        "order": 6,
+        "help": "Aba 3: os exemplos de revisão."
+      }
     }
   },
   "$defs": {
@@ -35,14 +63,28 @@
       "additionalProperties": false,
       "required": ["sentenceKey", "form", "sentence"],
       "properties": {
-        "sentenceKey": { "$ref": "../key.schema.json" },
+        "sentenceKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da frase", "order": 1, "widget": "generatedKey" }
+        },
         "form": {
           "description": "O rótulo da forma usada na frase (ex. is).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Forma",
+            "order": 2,
+            "help": "O rótulo da forma usada na frase (ex.: is)."
+          }
         },
         "sentence": {
           "description": "A frase real do Estágio, com a forma em **negrito** (ao menos um trecho em cada variante de pronome; sem ele, o ContentValidator recusa com MISSING_GRAMMAR_HIGHLIGHT).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Frase",
+            "order": 3,
+            "help": "A frase real do Estágio, com a forma em **negrito** em cada variante de pronome.",
+            "widget": "textarea"
+          }
         }
       }
     },
@@ -51,10 +93,22 @@
       "additionalProperties": false,
       "required": ["ruleKey", "form", "use", "example"],
       "properties": {
-        "ruleKey": { "$ref": "../key.schema.json" },
-        "form": { "$ref": "../text.schema.json" },
-        "use": { "$ref": "../text.schema.json" },
-        "example": { "$ref": "../text.schema.json" }
+        "ruleKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da regra", "order": 1, "widget": "generatedKey" }
+        },
+        "form": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Forma", "order": 2 }
+        },
+        "use": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Uso", "order": 3 }
+        },
+        "example": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Exemplo", "order": 4 }
+        }
       }
     },
     "example": {
@@ -62,8 +116,14 @@
       "additionalProperties": false,
       "required": ["exampleKey", "text"],
       "properties": {
-        "exampleKey": { "$ref": "../key.schema.json" },
-        "text": { "$ref": "../text.schema.json" }
+        "exampleKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do exemplo", "order": 1, "widget": "generatedKey" }
+        },
+        "text": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Exemplo", "order": 2 }
+        }
       }
     }
   }

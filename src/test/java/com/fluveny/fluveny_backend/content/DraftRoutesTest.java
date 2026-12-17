@@ -100,6 +100,8 @@ class DraftRoutesTest {
 
     private static final String IMPORT = "/api/v1/admin/content/units/unit-1/draft";
 
+    private static final String SCHEMA = "/api/v1/admin/content/schema";
+
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     @DynamicPropertySource
@@ -511,15 +513,25 @@ class DraftRoutesTest {
                 delete(STAGE + "/activities/s1-greetings").param("revision", "1"));
     }
 
-    static List<MockHttpServletRequestBuilder> allWriteRoutes() {
+    /** As rotas de apoio ao formulário da 8.4, com corpos válidos. */
+    static List<MockHttpServletRequestBuilder> editorRoutes() {
+        return List.of(
+                get(SCHEMA),
+                post(DRAFT + "/keys")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prefix\":\"item\"}"));
+    }
+
+    static List<MockHttpServletRequestBuilder> allTeamRoutes() {
         List<MockHttpServletRequestBuilder> routes = new ArrayList<>(unitAndStageRoutes());
         routes.addAll(activityRoutes());
+        routes.addAll(editorRoutes());
         return routes;
     }
 
     @Test
-    void anonymousIs401OnTheDraftWriteRoutes() throws Exception {
-        for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
+    void anonymousIs401OnTheDraftTeamRoutes() throws Exception {
+        for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
             expectProblem(
                     this.mvc.perform(request.header("X-Fluveny-Client", "web")),
                     401,
@@ -529,9 +541,9 @@ class DraftRoutesTest {
     }
 
     @Test
-    void aStudentIs403OnTheDraftWriteRoutes() throws Exception {
+    void aStudentIs403OnTheDraftTeamRoutes() throws Exception {
         String token = token(Role.STUDENT);
-        for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
+        for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
             expectProblem(asSession(request, token), 403, "ACCESS_DENIED");
         }
         assertThat(this.store.calls).hasValue(0);
@@ -1237,6 +1249,233 @@ class DraftRoutesTest {
                 "STAGE_NOT_FOUND");
     }
 
+    // --- Apoio ao formulário de Atividade (história 8.4) ---
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CONTENT_CREATOR", "ADMIN"})
+    void theSchemaComesWithTheEditorAnnotations(String role) throws Exception {
+        String choice = "$.data.files['activities/choice.schema.json']";
+        asSession(get(SCHEMA), token(Role.valueOf(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.editorTypes.length()").value(9))
+                .andExpect(jsonPath("$.data.editorTypes[0]").value("dialogue"))
+                .andExpect(jsonPath("$.data.editorTypes[8]").value("speech"))
+                .andExpect(
+                        jsonPath(
+                                        choice
+                                                + ".$defs.item.properties.correctOptionKey"
+                                                + "['x-fluveny-editor'].widget")
+                                .value("keyRef"))
+                .andExpect(
+                        jsonPath(
+                                        choice
+                                                + ".$defs.item.properties.correctOptionKey"
+                                                + "['x-fluveny-editor'].refersTo")
+                                .value("options"))
+                .andExpect(
+                        jsonPath(
+                                        choice
+                                                + ".$defs.item.properties.justification"
+                                                + "['x-fluveny-editor'].label")
+                                .value("Justificativa"))
+                .andExpect(
+                        jsonPath(
+                                        choice
+                                                + ".$defs.item.properties.justification"
+                                                + "['x-fluveny-editor'].help")
+                                .isString())
+                .andExpect(
+                        jsonPath("$.data.files['text.schema.json']['x-fluveny-editor'].widget")
+                                .value("contentText"))
+                .andExpect(jsonPath("$.data.files['key.schema.json']").exists())
+                .andExpect(jsonPath("$.data.files['media.schema.json']").exists())
+                .andExpect(jsonPath("$.data.files['unit.schema.json']").exists())
+                .andExpect(jsonPath("$.data.files['stage.schema.json']").exists())
+                .andExpect(jsonPath("$.data.files['activities/venn.schema.json']").exists())
+                .andExpect(jsonPath("$.data.widgets.length()").value(10))
+                .andExpect(jsonPath("$.data.widgets[0]").value("contentText"));
+        assertThat(this.store.calls).hasValue(0);
+    }
+
+    @Test
+    void aNewKeyHasThePrefixAndASuffix() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        send(post(DRAFT + "/keys"), "{\"prefix\":\"item\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("item-a000"));
+    }
+
+    @Test
+    void aNewKeyAvoidsTheItemKeysOfTheDraftAndOfTheVersions() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        // aaaa: chave de opção dentro de uma Atividade do rascunho.
+        this.store.entries.put(
+                "unit-1:activity:choice-zzzz",
+                new UnitDraftEntry(
+                        "unit-1",
+                        DraftKind.ACTIVITY,
+                        "choice-zzzz",
+                        "{\"type\":\"choice\",\"activityKey\":\"choice-zzzz\",\"items\":[{"
+                                + "\"itemKey\":\"opt-eeee\",\"correctOptionKey\":\"opt-ffff\","
+                                + "\"options\":[{\"optionKey\":\"opt-aaaa\"}]}]}",
+                        null,
+                        1,
+                        "import",
+                        Instant.now()));
+        // bbbb: chave de item dentro de uma Atividade de uma versão.
+        ObjectNode published = validBundle();
+        ObjectNode activity = (ObjectNode) published.get("stages").get(0).get("activities").get(0);
+        ArrayNode lines = activity.putArray("extra");
+        lines.addObject().put("itemKey", "opt-bbbb");
+        this.versions.insertIfAbsent(
+                new UnitVersion(
+                        "sha256:" + "5".repeat(64),
+                        "unit-1",
+                        1,
+                        1,
+                        published.toString(),
+                        Instant.now()));
+        this.suffixes.script.addAll(List.of("aaaa", "bbbb", "eeee", "ffff", "cccc"));
+        send(post(DRAFT + "/keys"), "{\"prefix\":\"opt\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("opt-cccc"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"prefix\":\"\"}",
+                "{\"prefix\":\"Item\"}",
+                "{\"prefix\":\"item_key\"}",
+                "{\"prefix\":\"-item\"}",
+                "{\"prefix\":\"abcdefghij-abcdefghij-abc\"}"
+            })
+    void anInvalidPrefixIs400(String body) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(send(post(DRAFT + "/keys"), body), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void aPrefixOf24CharactersIsAccepted() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        send(post(DRAFT + "/keys"), "{\"prefix\":\"abcdefghij-abcdefghij-ab\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("abcdefghij-abcdefghij-ab-a000"));
+    }
+
+    /** Pede uma chave com o prefixo, depois de pôr os sufixos no roteiro. */
+    ResultActions newKey(String prefix, String... suffixes) throws Exception {
+        this.suffixes.script.addAll(List.of(suffixes));
+        return send(post(DRAFT + "/keys"), "{\"prefix\":\"" + prefix + "\"}");
+    }
+
+    @Test
+    void aNewKeyAvoidsTheExpressionAndStageKeysOfTheDraft() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        // nice-to-meet-you: expressionKey de unit.usefulExpressions.
+        newKey("nice-to-meet", "you", "zzzz")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("nice-to-meet-zzzz"));
+        // s1-meet-alex: chave de Estágio.
+        newKey("s1-meet", "alex", "zzzz")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("s1-meet-zzzz"));
+    }
+
+    @Test
+    void aNewKeyAvoidsTheMediaCatalogAndTheTextMarkup() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        UnitDraftEntry unit = this.store.entries.get("unit-1:unit:unit-1");
+        ObjectNode media = (ObjectNode) MAPPER.readTree(unit.media());
+        media.putObject("orphan-pic").put("kind", "image");
+        this.store.entries.put(
+                unit.id(),
+                new UnitDraftEntry(
+                        "unit-1",
+                        DraftKind.UNIT,
+                        "unit-1",
+                        unit.json(),
+                        media.toString(),
+                        unit.revision(),
+                        unit.updatedBy(),
+                        unit.updatedAt()));
+        this.store.entries.put(
+                "unit-1:activity:expression-zzzz",
+                new UnitDraftEntry(
+                        "unit-1",
+                        DraftKind.ACTIVITY,
+                        "expression-zzzz",
+                        "{\"sentence\":\"Say [[hi there|hi-mark]] now.\"}",
+                        null,
+                        1,
+                        "import",
+                        Instant.now()));
+        newKey("orphan", "pic", "zzzz")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("orphan-zzzz"));
+        newKey("hi", "mark", "zzzz")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("hi-zzzz"));
+    }
+
+    @Test
+    void severalKeysAreDistinctAndAvoidTheUnsavedOnes() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.suffixes.script.addAll(List.of("aaaa", "bbbb", "aaaa", "cccc", "dddd"));
+        send(post(DRAFT + "/keys"), "{\"prefix\":\"opt\",\"count\":3,\"avoid\":[\"opt-bbbb\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.key").value("opt-aaaa"))
+                .andExpect(jsonPath("$.data.keys.length()").value(3))
+                .andExpect(jsonPath("$.data.keys[0]").value("opt-aaaa"))
+                .andExpect(jsonPath("$.data.keys[1]").value("opt-cccc"))
+                .andExpect(jsonPath("$.data.keys[2]").value("opt-dddd"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"prefix\":\"opt\",\"count\":0}",
+                "{\"prefix\":\"opt\",\"count\":11}",
+                "{\"prefix\":\"opt\",\"avoid\":[null]}"
+            })
+    void anInvalidCountOrAvoidIs400(String body) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(send(post(DRAFT + "/keys"), body), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void tooManyKeysToAvoidIs400() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        ArrayNode avoid = MAPPER.createArrayNode();
+        for (int i = 0; i < 201; i++) {
+            avoid.add("opt-" + i);
+        }
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("prefix", "opt");
+        body.set("avoid", avoid);
+        expectProblem(send(post(DRAFT + "/keys"), body.toString()), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void aMalformedUnitKeyOnKeysIs400() throws Exception {
+        expectProblem(
+                send(post(LIST + "/Unit_1/keys"), "{\"prefix\":\"item\"}"), 400, "INVALID_ID");
+    }
+
+    @Test
+    void noFreeSuffixForAKeyIs500() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        String[] taken = new String[20];
+        java.util.Arrays.fill(taken, "alex");
+        expectProblem(newKey("s1-meet", taken), 500, "INTERNAL_ERROR");
+    }
+
+    @Test
+    void aNewKeyOnAUnitWithoutDraftIs404() throws Exception {
+        expectProblem(send(post(DRAFT + "/keys"), "{\"prefix\":\"item\"}"), 404, "DRAFT_NOT_FOUND");
+    }
+
     @Test
     void anonymousIs401OnTheTeamRoutesAndTheImport() throws Exception {
         for (MockHttpServletRequestBuilder request :
@@ -1396,7 +1635,7 @@ class DraftRoutesTest {
                     List.of(get(LIST), get(DRAFT), saveRequest())) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
-            for (MockHttpServletRequestBuilder request : allWriteRoutes()) {
+            for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
             assertThat(store.calls).hasValue(0);

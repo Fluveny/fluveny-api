@@ -341,10 +341,34 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseContentEditorSchema" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ContentEditorSchema"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseContentIndicators" : {
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ContentIndicators"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseDraftNewKey" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DraftNewKey"
           },
           "message" : {
             "type" : "string"
@@ -1443,6 +1467,29 @@
         "required" : [ "abandonmentPct", "activityKey", "activityType", "averageResultPct", "cantSpeakPct", "extraHelpPct", "firstAttemptErrorPct", "firstCompletions", "started" ],
         "type" : "object"
       },
+      "ContentEditorSchema" : {
+        "properties" : {
+          "editorTypes" : {
+            "description" : "Os Tipos de Atividade que já têm formulário no Painel.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "files" : {
+            "description" : "Os arquivos do JSON Schema do conteúdo, pelo caminho relativo a content/schema (activities/choice.schema.json, text.schema.json…), com as anotações x-fluveny-editor."
+          },
+          "widgets" : {
+            "description" : "O registro dos nomes de widget de x-fluveny-editor, em ordem alfabética.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "editorTypes", "files", "widgets" ],
+        "type" : "object"
+      },
       "ContentIndicators" : {
         "properties" : {
           "activities" : {
@@ -1623,6 +1670,52 @@
           }
         },
         "required" : [ "lineKey", "speaker", "text" ],
+        "type" : "object"
+      },
+      "DraftKeyCreate" : {
+        "properties" : {
+          "avoid" : {
+            "description" : "As chaves que o Painel já pôs em itens ainda não gravados; nenhuma chave nova sai daqui.",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "count" : {
+            "description" : "Quantas chaves, de 1 a 10; ausente, 1.",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "prefix" : {
+            "description" : "O começo da chave, em kebab-case (ex. item, option).",
+            "maxLength" : 24,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "prefix" ],
+        "type" : "object"
+      },
+      "DraftNewKey" : {
+        "properties" : {
+          "key" : {
+            "description" : "A primeira de keys.",
+            "type" : "string"
+          },
+          "keys" : {
+            "description" : "As chaves novas, <prefix>-<sufixo>, distintas entre si e fora de avoid, de toda chave do rascunho e das versões da Unidade.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "key", "keys" ],
         "type" : "object"
       },
       "ExpressionActivity" : {
@@ -4680,6 +4773,43 @@
         "tags" : [ "content-drafts" ]
       }
     },
+    "/api/v1/admin/content/drafts/{unitKey}/keys" : {
+      "post" : {
+        "description" : "count chaves novas (de 1 a 10; ausente, 1) <prefix>-<sufixo>, distintas entre si, para acrescentar itens a uma Atividade (itemKey, optionKey, wordKey…): fora de avoid (até 200 chaves que o Painel ainda não gravou), de toda chave do rascunho, inclusive as de item dentro das Atividades, e de todas as versões da Unidade, e nunca reaproveitadas (AD-5). Não grava nem reserva nada: o Painel põe as chaves nos itens e grava a Atividade; até lá, manda as não gravadas em avoid. key é a primeira de keys. Prefixo fora do kebab-case ou com mais de 24 caracteres, count fora da faixa ou avoid com mais de 200: 400 VALIDATION_FAILED. Chave fora do formato: 400 INVALID_ID. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Sem sufixo livre em 5 tentativas: 500. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "newDraftKey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DraftKeyCreate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDraftNewKey"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
     "/api/v1/admin/content/drafts/{unitKey}/stage-order" : {
       "put" : {
         "description" : "Troca a ordem de unit.stages se revision é a da Unidade; a revisão sobe 1. A lista precisa ser uma permutação exata dos Estágios: senão, 422 STAGE_ORDER_MISMATCH. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato (sem revision ou sem stages): 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
@@ -5003,6 +5133,25 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseUnitDraft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/schema" : {
+      "get" : {
+        "description" : "Todos os arquivos .schema.json de content/schema (Tipos de Atividade, text, key, media, unit e stage), pelo caminho relativo, com as anotações x-fluveny-editor (rótulo, ordem, ajuda e widget de cada campo), e os Tipos que têm formulário (editorTypes) e o registro dos nomes de widget (widgets). Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "getContentSchema",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseContentEditorSchema"
                 }
               }
             },

@@ -8,7 +8,7 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O que as rotas do rascunho devolvem (histórias 8.1 a 8.3). O conteúdo vai como JSON cru, com os
+ * O que as rotas do rascunho devolvem (histórias 8.1 a 8.4). O conteúdo vai como JSON cru, com os
  * campos {@code x-fluveny-secret} (rota da equipe): o rascunho aceita conteúdo incompleto, e o
  * formato é o do JSON Schema de {@code content/schema/}, não um tipo do contrato.
  */
@@ -149,4 +149,38 @@ public final class DraftViews {
                             requiredMode = RequiredMode.REQUIRED,
                             description = "As pendências do rascunho inteiro depois da remoção.")
                     List<ContentProblem> problems) {}
+
+    @Schema(name = "DraftNewKey")
+    public record NewKey(
+            @Schema(requiredMode = RequiredMode.REQUIRED, description = "A primeira de keys.")
+                    String key,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "As chaves novas, <prefix>-<sufixo>, distintas entre si e"
+                                            + " fora de avoid, de toda chave do rascunho e das"
+                                            + " versões da Unidade.")
+                    List<String> keys) {}
+
+    @Schema(name = "ContentEditorSchema")
+    public record EditorSchema(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            implementation = Object.class,
+                            description =
+                                    "Os arquivos do JSON Schema do conteúdo, pelo caminho relativo"
+                                            + " a content/schema (activities/choice.schema.json,"
+                                            + " text.schema.json…), com as anotações"
+                                            + " x-fluveny-editor.")
+                    JsonNode files,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "Os Tipos de Atividade que já têm formulário no Painel.")
+                    List<String> editorTypes,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "O registro dos nomes de widget de x-fluveny-editor, em ordem"
+                                            + " alfabética.")
+                    List<String> widgets) {}
 }

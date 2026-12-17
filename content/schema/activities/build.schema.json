@@ -7,21 +7,51 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "blocks", "leftOver", "accepted", "xp"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "build" },
-    "title": { "$ref": "../text.schema.json" },
-    "prompt": { "$ref": "../text.schema.json" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "build",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 3,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
+    "prompt": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Instrução",
+        "order": 4,
+        "help": "Opcional: a instrução acima da Atividade, em inglês."
+      }
+    },
     "blocks": {
       "description": "Os blocos do banco, na ordem do conteúdo, com os que sobram; o App embaralha.",
       "type": "array",
       "minItems": 2,
       "maxItems": 12,
-      "items": { "$ref": "#/$defs/block" }
+      "items": { "$ref": "#/$defs/block" },
+      "x-fluveny-editor": {
+        "label": "Blocos",
+        "order": 5,
+        "help": "Os blocos do banco, com os que sobram; o App embaralha."
+      }
     },
     "leftOver": {
       "description": "Quantos blocos sobram na resposta certa (o App avisa \"Heads up: two words are left over.\"). Menor que o número de blocos.",
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "x-fluveny-editor": {
+        "label": "Blocos que sobram",
+        "order": 6,
+        "help": "Quantos blocos ficam de fora na resposta certa; menor que o número de blocos."
+      }
     },
     "accepted": {
       "description": "As formas aceitas da frase, em texto; a primeira vai no expected. A publicação exige que cada forma se monte com os blocos palavra por palavra (caixa, pontuação e apóstrofos curvos ignorados, placeholders como palavra, contrações NÃO expandidas). O corretor é mais brando: usa a normalização das Lacunas, que também expande contrações.",
@@ -29,15 +59,31 @@
       "minItems": 1,
       "maxItems": 5,
       "items": { "$ref": "../text.schema.json" },
-      "x-fluveny-secret": true
+      "x-fluveny-secret": true,
+      "x-fluveny-editor": {
+        "label": "Formas aceitas",
+        "order": 7,
+        "help": "A primeira é a esperada. Cada forma precisa se montar com os blocos."
+      }
     },
     "justification": {
       "$ref": "../text.schema.json",
-      "x-fluveny-secret": true
+      "x-fluveny-secret": true,
+      "x-fluveny-editor": {
+        "label": "Justificativa",
+        "order": 8,
+        "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+        "widget": "textarea"
+      }
     },
     "xp": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "x-fluveny-editor": {
+        "label": "XP",
+        "order": 9,
+        "help": "Quantos pontos de experiência a Atividade vale."
+      }
     }
   },
   "$defs": {
@@ -46,8 +92,14 @@
       "additionalProperties": false,
       "required": ["blockKey", "text"],
       "properties": {
-        "blockKey": { "$ref": "../key.schema.json" },
-        "text": { "$ref": "../text.schema.json" }
+        "blockKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do bloco", "order": 1, "widget": "generatedKey" }
+        },
+        "text": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Palavra", "order": 2 }
+        }
       }
     },
     "answer": {

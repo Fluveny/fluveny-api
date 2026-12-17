@@ -5,6 +5,7 @@
   "description": "Uma string ou as variantes de pronome {he, she, they}, as três obrigatórias (AD-8). A formatação aceita é só **negrito** e [[texto|expressionKey]]. Os placeholders seguem a gramática de x-fluveny-placeholder: {name}, {country}, {avatar.<campo>} (campo: skinTone, height, hair ou eyes) e {likes.<item>}. O ContentValidator confere a formatação e os placeholders.",
   "x-fluveny-text": true,
   "x-fluveny-placeholder": "^(name|country|avatar\\.(skinTone|height|hair|eyes)|likes\\.[a-z][a-zA-Z0-9]{0,39})$",
+  "x-fluveny-editor": { "widget": "contentText" },
   "oneOf": [
     {
       "type": "string",
@@ -20,9 +21,33 @@
       "additionalProperties": false,
       "required": ["he", "she", "they"],
       "properties": {
-        "he": { "type": "string", "minLength": 1 },
-        "she": { "type": "string", "minLength": 1 },
-        "they": { "type": "string", "minLength": 1 }
+        "he": {
+          "type": "string",
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "he",
+            "order": 1,
+            "help": "A frase para quem escolheu he."
+          }
+        },
+        "she": {
+          "type": "string",
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "she",
+            "order": 2,
+            "help": "A frase para quem escolheu she."
+          }
+        },
+        "they": {
+          "type": "string",
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "they",
+            "order": 3,
+            "help": "A frase para quem escolheu they."
+          }
+        }
       }
     }
   }

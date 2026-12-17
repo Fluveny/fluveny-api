@@ -3,11 +3,14 @@ package com.fluveny.fluveny_backend.content.draft;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * As chaves que o servidor gera (AD-5, histórias 8.2 e 8.3): o slug ASCII do título, ou do Tipo na
+ * As chaves que o servidor gera (AD-5, histórias 8.2 a 8.4): o slug ASCII do título, ou do Tipo na
  * Atividade (sem acento, em kebab-case, até {@link #SLUG_MAX} caracteres; vazio vira o padrão,
  * {@code unit}, {@code stage} ou {@code activity}), um hífen e {@link #SUFFIX_LENGTH} caracteres
  * {@code [a-z0-9]}. Antes de aceitar, confere que a chave não existe no rascunho nem em nenhuma
@@ -77,6 +80,95 @@ public class DraftKeys {
      */
     public String activityKey(String unitKey, String type, List<UnitDraftEntry> entries) {
         return generate(type, "activity", takenInUnit(unitKey, entries)::contains);
+    }
+
+    /** O prefixo de uma chave pedida pelo Painel: kebab-case, como a chave (AD-5). */
+    public static final String KEY_PREFIX = "^[a-z0-9]+(-[a-z0-9]+)*$";
+
+    /** Quantas chaves um pedido gera de uma vez. */
+    public static final int MAX_COUNT = 10;
+
+    /** Quantas chaves o Painel pode mandar para evitar (as dos itens ainda não gravados). */
+    public static final int MAX_AVOID = 200;
+
+    /** O {@code expressionKey} da marcação {@code [[texto|expressionKey]]} de um texto. */
+    private static final Pattern EXPRESSION_MARKUP =
+            Pattern.compile("\\[\\[[^\\]|]*\\|([a-z0-9]+(?:-[a-z0-9]+)*)\\]\\]");
+
+    /**
+     * {@code count} chaves novas e distintas com o {@code prefix} (história 8.4), para o Painel
+     * acrescentar itens a uma Atividade ({@code itemKey}, {@code optionKey}, {@code wordKey}…):
+     * {@code <prefix>-<sufixo>}, fora de {@code avoid} (as chaves que o Painel ainda não gravou),
+     * de toda chave do rascunho ({@code entries}, inclusive as de item dentro das Atividades, as da
+     * marcação {@code [[texto|expressionKey]]} e as do catálogo de mídia) e de todas as versões da
+     * Unidade. Nada é reservado: o Painel manda as chaves não gravadas em {@code avoid}. O {@code
+     * prefix} já vem em kebab-case.
+     */
+    public List<String> freeKeys(
+            String unitKey,
+            String prefix,
+            int count,
+            Collection<String> avoid,
+            List<UnitDraftEntry> entries) {
+        Set<String> taken = takenInUnit(unitKey, entries);
+        taken.addAll(avoid);
+        for (UnitDraftEntry entry : entries) {
+            collectKeys(MAPPER.readTree(entry.json()), taken);
+            if (entry.media() != null) {
+                taken.addAll(MAPPER.readTree(entry.media()).propertyNames());
+            }
+        }
+        for (UnitVersion version : this.versions.findByUnit(unitKey)) {
+            collectKeys(MAPPER.readTree(version.canonicalJson()), taken);
+        }
+        List<String> keys = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            String key = generate(prefix, prefix, taken::contains);
+            taken.add(key);
+            keys.add(key);
+        }
+        return keys;
+    }
+
+    /**
+     * Toda chave em qualquer profundidade: o valor string de cada propriedade cujo nome termina em
+     * {@code Key} ({@code itemKey}, {@code correctOptionKey}, {@code mediaKey}…), as listas de
+     * chaves {@code stages} e {@code activities}, os nomes do catálogo {@code media} do pacote e o
+     * {@code expressionKey} de cada marcação {@code [[texto|expressionKey]]} nos textos.
+     */
+    static void collectKeys(JsonNode node, Set<String> keys) {
+        if (node.isString()) {
+            Matcher markup = EXPRESSION_MARKUP.matcher(node.asString());
+            while (markup.find()) {
+                keys.add(markup.group(1));
+            }
+            return;
+        }
+        if (node.isArray()) {
+            node.forEach(child -> collectKeys(child, keys));
+            return;
+        }
+        if (!node.isObject()) {
+            return;
+        }
+        for (var property : node.properties()) {
+            String name = property.getKey();
+            JsonNode value = property.getValue();
+            if (value.isString() && name.endsWith("Key")) {
+                keys.add(value.asString());
+                continue;
+            }
+            if (value.isArray() && (name.equals("stages") || name.equals("activities"))) {
+                value.forEach(child -> {
+                    if (child.isString()) {
+                        keys.add(child.asString());
+                    }
+                });
+            } else if (value.isObject() && name.equals("media")) {
+                keys.addAll(value.propertyNames());
+            }
+            collectKeys(value, keys);
+        }
     }
 
     private Set<String> takenInUnit(String unitKey, List<UnitDraftEntry> entries) {

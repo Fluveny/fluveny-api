@@ -7,22 +7,63 @@
   "additionalProperties": false,
   "required": ["activityKey", "type", "title", "items", "xp"],
   "properties": {
-    "activityKey": { "$ref": "../key.schema.json" },
-    "type": { "const": "choice" },
+    "activityKey": {
+      "$ref": "../key.schema.json",
+      "x-fluveny-editor": { "label": "Chave da Atividade", "order": 1, "widget": "hidden" }
+    },
+    "type": {
+      "const": "choice",
+      "x-fluveny-editor": { "label": "Tipo", "order": 2, "widget": "hidden" }
+    },
     "variant": {
       "description": "Como o App mostra a Escolha (história 3.1): vocab (VOCAB MODE, o padrão), qa (Q&A), truefalse (TRUE/FALSE por afirmação, opções true e false nessa ordem) ou guesswho (opções com imagem). Não é segredo.",
-      "enum": ["vocab", "qa", "truefalse", "guesswho"]
+      "enum": ["vocab", "qa", "truefalse", "guesswho"],
+      "x-fluveny-editor": {
+        "label": "Variante",
+        "order": 3,
+        "help": "Como o App mostra a Escolha: Vocab Mode (padrão), Q&A, Verdadeiro ou Falso ou Guess Who.",
+        "enumLabels": {
+          "vocab": "Vocab Mode",
+          "qa": "Q&A",
+          "truefalse": "Verdadeiro ou Falso",
+          "guesswho": "Guess Who"
+        }
+      }
     },
-    "title": { "$ref": "../text.schema.json" },
-    "prompt": { "$ref": "../text.schema.json" },
+    "title": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Título",
+        "order": 4,
+        "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+      }
+    },
+    "prompt": {
+      "$ref": "../text.schema.json",
+      "x-fluveny-editor": {
+        "label": "Instrução",
+        "order": 5,
+        "help": "Opcional: a instrução acima da Atividade, em inglês."
+      }
+    },
     "items": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/item" }
+      "items": { "$ref": "#/$defs/item" },
+      "x-fluveny-editor": {
+        "label": "Itens",
+        "order": 6,
+        "help": "Uma pergunta por item, cada uma com 2 a 4 opções."
+      }
     },
     "xp": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "x-fluveny-editor": {
+        "label": "XP",
+        "order": 7,
+        "help": "Quantos pontos de experiência a Atividade vale."
+      }
     }
   },
   "$defs": {
@@ -31,21 +72,45 @@
       "additionalProperties": false,
       "required": ["itemKey", "question", "options", "correctOptionKey", "justification"],
       "properties": {
-        "itemKey": { "$ref": "../key.schema.json" },
-        "question": { "$ref": "../text.schema.json" },
+        "itemKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave do item", "order": 1, "widget": "generatedKey" }
+        },
+        "question": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Pergunta", "order": 2 }
+        },
         "options": {
           "type": "array",
           "minItems": 2,
           "maxItems": 4,
-          "items": { "$ref": "#/$defs/option" }
+          "items": { "$ref": "#/$defs/option" },
+          "x-fluveny-editor": {
+            "label": "Opções",
+            "order": 3,
+            "help": "De 2 a 4 opções, com texto, imagem ou os dois."
+          }
         },
         "correctOptionKey": {
           "$ref": "../key.schema.json",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Opção certa",
+            "order": 4,
+            "help": "A opção que o corretor aceita.",
+            "widget": "keyRef",
+            "refersTo": "options"
+          }
         },
         "justification": {
           "$ref": "../text.schema.json",
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Justificativa",
+            "order": 5,
+            "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+            "widget": "textarea"
+          }
         },
         "personalized": {
           "description": "História 3.8: a opção certa pelo gosto do aluno no Swipe. Vale a primeira entrada cujo {likes.<whenLikes>} do aluno é like; sem nenhuma (não gosta, sem valor, Visitante), vale o correctOptionKey, a reserva. Só no variant vocab ou qa (CHOICE_VARIANT_MISMATCH); o correctOptionKey de cada entrada está entre as opções do item (MISSING_ACCEPTED_ANSWER).",
@@ -53,7 +118,16 @@
           "minItems": 1,
           "maxItems": 10,
           "items": { "$ref": "#/$defs/personalized" },
-          "x-fluveny-secret": true
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Opção certa pelo gosto do aluno",
+            "order": 6,
+            "help": "Opcional: vale a primeira entrada cujo item do Swipe o aluno marcou I LIKE; sem nenhuma, vale a Opção certa.",
+            "visibleWhen": {
+              "field": "../variant",
+              "in": ["vocab", "qa"]
+            }
+          }
         }
       }
     },
@@ -66,11 +140,23 @@
           "description": "O itemKey do Swipe: a entrada vale quando o aluno marcou I LIKE nele ({likes.<whenLikes>} é like).",
           "type": "string",
           "pattern": "^[a-z][a-zA-Z0-9]*$",
-          "maxLength": 40
+          "maxLength": 40,
+          "x-fluveny-editor": {
+            "label": "Quando o aluno gosta de",
+            "order": 1,
+            "help": "O itemKey do Swipe; a entrada vale se o aluno marcou I LIKE nele."
+          }
         },
         "correctOptionKey": {
           "description": "A opção certa para quem gosta do item.",
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Opção certa",
+            "order": 2,
+            "help": "A opção certa para quem gosta do item.",
+            "widget": "keyRef",
+            "refersTo": "../options"
+          }
         }
       }
     },
@@ -84,12 +170,31 @@
         { "required": ["mediaKey"] }
       ],
       "properties": {
-        "optionKey": { "$ref": "../key.schema.json" },
-        "text": { "$ref": "../text.schema.json" },
-        "mediaKey": { "$ref": "../key.schema.json" },
+        "optionKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": { "label": "Chave da opção", "order": 1, "widget": "generatedKey" }
+        },
+        "text": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": { "label": "Texto", "order": 2 }
+        },
+        "mediaKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Imagem",
+            "order": 3,
+            "help": "Opcional: a imagem da opção, do catálogo de mídia.",
+            "widget": "media"
+          }
+        },
         "alt": {
           "description": "Texto alternativo da imagem do mediaKey, em inglês: o que o leitor de tela anuncia (UX-DR140). Obrigatório quando há mediaKey (ContentValidator).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Texto alternativo",
+            "order": 4,
+            "help": "Obrigatório com imagem: o que o leitor de tela anuncia, em inglês."
+          }
         }
       }
     },
