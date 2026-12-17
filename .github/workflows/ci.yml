@@ -99,11 +99,6 @@ jobs:
     name: Publicação (API efêmera)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      mongo:
-        image: mongo:8
-        ports:
-          - 27017:27017
     env:
       API_URL: http://localhost:8080
       EMPTY_API_URL: http://localhost:8081
@@ -136,6 +131,23 @@ jobs:
       - name: Build do jar
         run: ./mvnw -B -ntp -q package -DskipTests
 
+      # Replica set de um nó (história 8.1): a importação do rascunho usa transação, que o
+      # mongo:8 sozinho recusa. Homologação e produção (Atlas) já são replica set.
+      - name: Subir o mongo:8 em replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1}).ok' > /dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec mongo mongosh --quiet --eval \
+            "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then exit 0; fi
+            sleep 2
+          done
+          echo "::error::O replica set não ficou pronto." && exit 1
+
       # Token gerado no job, mascarado; a API recebe só o sha256 (Decisão 2).
       - name: Subir a API (perfil prod, mongo:8 do job)
         run: |
@@ -161,11 +173,11 @@ jobs:
           echo "::add-mask::$PROXY_SECRET"
           echo "FLUVENY_PROXY_SECRET=$PROXY_SECRET" >> "$GITHUB_ENV"
           export FLUVENY_PROXY_SECRET="$PROXY_SECRET"
-          SPRING_DATA_MONGODB_URI=mongodb://localhost:27017/fluveny_ci \
+          SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_ci?directConnection=true" \
           FLUVENY_DEPLOY_TOKEN_SHA256="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)" \
             nohup java -jar target/fluveny-backend-*.jar > "$RUNNER_TEMP/api.log" 2>&1 &
           # Uma segunda API, com outro banco, faz o papel de um registro que não tem o hash.
-          SERVER_PORT=8081 SPRING_DATA_MONGODB_URI=mongodb://localhost:27017/fluveny_ci_empty \
+          SERVER_PORT=8081 SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_ci_empty?directConnection=true" \
           FLUVENY_DEPLOY_TOKEN_SHA256="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)" \
             nohup java -jar target/fluveny-backend-*.jar > "$RUNNER_TEMP/api-empty.log" 2>&1 &
           for url in "$API_URL" "$EMPTY_API_URL"; do
