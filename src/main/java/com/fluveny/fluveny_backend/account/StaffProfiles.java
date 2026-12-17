@@ -35,7 +35,12 @@ public class StaffProfiles {
     /** O perfil da conta, se ela é da equipe. */
     static Optional<StaffProfile> toProfile(User user) {
         return StaffRole.of(user.role())
-                .map(role -> new StaffProfile(blankToNull(user.name()), user.email(), role));
+                .map(role ->
+                        new StaffProfile(
+                                blankToNull(user.name()),
+                                user.email(),
+                                role,
+                                user.contentApprover()));
     }
 
     private static String blankToNull(String value) {

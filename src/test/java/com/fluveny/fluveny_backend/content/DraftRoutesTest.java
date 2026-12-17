@@ -31,6 +31,7 @@ import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.fluveny.fluveny_backend.platform.DeployTokenTest;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
@@ -259,6 +260,29 @@ class DraftRoutesTest {
         @Override
         public boolean insertIfAbsent(UnitVersion version) {
             return this.versions.putIfAbsent(version.id(), version) == null;
+        }
+
+        @Override
+        public boolean approveIfAbsent(String id, VersionApproval approval) {
+            boolean[] approved = new boolean[1];
+            this.versions.computeIfPresent(
+                    id,
+                    (key, current) -> {
+                        if (current.approval() != null) {
+                            return current;
+                        }
+                        approved[0] = true;
+                        return new UnitVersion(
+                                current.id(),
+                                current.unitKey(),
+                                current.schemaVersion(),
+                                current.order(),
+                                current.canonicalJson(),
+                                current.createdAt(),
+                                current.createdBy(),
+                                approval);
+                    });
+            return approved[0];
         }
 
         @Override

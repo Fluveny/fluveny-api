@@ -204,6 +204,19 @@ public class StaffAccounts {
         return null;
     }
 
+    /**
+     * Marca ou desmarca a conta como Aprovadora de conteúdo (história 8.9, AD-12). Vale na próxima
+     * requisição da pessoa: a sessão lê a marca da conta a cada requisição.
+     *
+     * @throws ApiException {@code 404 NOT_FOUND} se a conta não existe, é de Aluno ou está
+     *     desativada
+     */
+    public void setContentApprover(String userId, boolean contentApprover) {
+        if (!this.users.setContentApprover(userId, contentApprover)) {
+            throw notFound();
+        }
+    }
+
     private static boolean isStaff(User user) {
         return StaffRole.of(user.role()).isPresent();
     }
@@ -218,7 +231,8 @@ public class StaffAccounts {
                                         : user.name().strip(),
                                 user.email(),
                                 role,
-                                user.status()));
+                                user.status(),
+                                user.contentApprover()));
     }
 
     private static Comparator<Object> ptBr() {

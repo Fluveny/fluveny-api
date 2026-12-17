@@ -85,30 +85,7 @@ public class PublishUnitVersion {
      *     os dois últimos com {@code errors}
      */
     public Result publish(String unitKey, JsonNode bundle, boolean publish, TypeCheck typeCheck) {
-        ContentKeys.key(unitKey);
-        JsonNode declared = (bundle == null) ? null : bundle.path("unit").path("unitKey");
-        if (declared != null && declared.isString() && !declared.asString().equals(unitKey)) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    "UNIT_KEY_MISMATCH",
-                    "O unitKey do pacote ("
-                            + declared.asString()
-                            + ") difere do unitKey do caminho ("
-                            + unitKey
-                            + ").");
-        }
-        List<ContentError> errors = this.validator.validateBundle(unitKey, bundle);
-        if (!errors.isEmpty()) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    "INVALID_CONTENT",
-                    "O conteúdo tem " + errors.size() + " erro(s); nada foi gravado.",
-                    Map.of("errors", errors.stream().map(ContentProblem::of).toList()));
-        }
-        if (typeCheck == TypeCheck.ENFORCE) {
-            checkTypes(unitKey, bundle);
-        }
-
+        validate(unitKey, bundle, typeCheck);
         String canonical = CanonicalJson.of(bundle);
         String id = CanonicalJson.sha256Id(canonical);
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
@@ -137,6 +114,41 @@ public class PublishUnitVersion {
                 published,
                 previous);
         return new Result(id, created, published);
+    }
+
+    /**
+     * A validação da publicação, sem gravar nada: o {@code unitKey} do pacote, o schema e o FR-29
+     * e, com {@link TypeCheck#ENFORCE}, a compatibilidade de Tipo e de mídia com o {@code
+     * minAppVersion}. A importação da versão aprovada (história 8.9) usa a mesma.
+     *
+     * @throws ApiException {@code 400 INVALID_ID}, {@code 422 UNIT_KEY_MISMATCH}, {@code 422
+     *     INVALID_CONTENT} ou {@code 422 UNSUPPORTED_ACTIVITY_TYPE}, os dois últimos com {@code
+     *     errors}
+     */
+    public void validate(String unitKey, JsonNode bundle, TypeCheck typeCheck) {
+        ContentKeys.key(unitKey);
+        JsonNode declared = (bundle == null) ? null : bundle.path("unit").path("unitKey");
+        if (declared != null && declared.isString() && !declared.asString().equals(unitKey)) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "UNIT_KEY_MISMATCH",
+                    "O unitKey do pacote ("
+                            + declared.asString()
+                            + ") difere do unitKey do caminho ("
+                            + unitKey
+                            + ").");
+        }
+        List<ContentError> errors = this.validator.validateBundle(unitKey, bundle);
+        if (!errors.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "INVALID_CONTENT",
+                    "O conteúdo tem " + errors.size() + " erro(s); nada foi gravado.",
+                    Map.of("errors", errors.stream().map(ContentProblem::of).toList()));
+        }
+        if (typeCheck == TypeCheck.ENFORCE) {
+            checkTypes(unitKey, bundle);
+        }
     }
 
     /** A versão, se existe e é da Unidade. */
@@ -207,7 +219,21 @@ public class PublishUnitVersion {
      * catálogo do pacote, também a entrada {@code media:remote} (história 8.6), com um erro por
      * {@code mediaKey} em {@code media.json}.
      */
-    private void checkTypes(String unitKey, JsonNode bundle) {
+    public void checkTypes(String unitKey, JsonNode bundle) {
+        List<ContentProblem> problems = typeProblems(unitKey, bundle);
+        if (!problems.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "UNSUPPORTED_ACTIVITY_TYPE",
+                    "O conteúdo usa Tipo de Atividade que o App mínimo ("
+                            + this.meta.minVersion()
+                            + ") não renderiza; nada foi gravado.",
+                    Map.of("errors", List.copyOf(problems)));
+        }
+    }
+
+    /** Os erros de {@link #checkTypes}, sem lançar. O pacote precisa ter passado pelo schema. */
+    private List<ContentProblem> typeProblems(String unitKey, JsonNode bundle) {
         Map<String, String> since = sinceVersions();
         String min = this.meta.minVersion();
         List<ContentProblem> problems = new ArrayList<>();
@@ -287,15 +313,7 @@ public class PublishUnitVersion {
                 }
             }
         }
-        if (!problems.isEmpty()) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    "UNSUPPORTED_ACTIVITY_TYPE",
-                    "O conteúdo usa Tipo de Atividade que o App mínimo ("
-                            + min
-                            + ") não renderiza; nada foi gravado.",
-                    Map.of("errors", List.copyOf(problems)));
-        }
+        return problems;
     }
 
     /**

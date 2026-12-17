@@ -18,6 +18,7 @@ import com.fluveny.fluveny_backend.content.publication.UnitPointerStore;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -317,6 +318,11 @@ abstract class PreviewTestSupport {
                 @Override
                 public boolean insertIfAbsent(UnitVersion version) {
                     return InMemoryContent.this.versions.putIfAbsent(version.id(), version) == null;
+                }
+
+                @Override
+                public boolean approveIfAbsent(String id, VersionApproval approval) {
+                    return false;
                 }
 
                 @Override

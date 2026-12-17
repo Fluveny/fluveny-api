@@ -15,6 +15,7 @@ import com.fluveny.fluveny_backend.content.publication.UnitPointer;
 import com.fluveny.fluveny_backend.content.publication.UnitPointerStore;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptPayload;
 import com.fluveny.fluveny_backend.learning.receipt.ReceiptVerifier;
@@ -1783,6 +1784,11 @@ class VisitorAttemptsTest {
                 @Override
                 public boolean insertIfAbsent(UnitVersion version) {
                     return InMemoryContent.this.versions.putIfAbsent(version.id(), version) == null;
+                }
+
+                @Override
+                public boolean approveIfAbsent(String id, VersionApproval approval) {
+                    return false;
                 }
 
                 @Override

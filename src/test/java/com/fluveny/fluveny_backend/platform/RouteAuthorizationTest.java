@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.platform;
 import static com.fluveny.fluveny_backend.platform.ProblemFormatTest.expectProblem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,10 +20,12 @@ import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -287,7 +290,19 @@ class RouteAuthorizationTest {
         this.mvc
                 .perform(get("/api/v1/staff/me").header("Authorization", bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.role").value("CONTENT_CREATOR"));
+                .andExpect(jsonPath("$.data.role").value("CONTENT_CREATOR"))
+                .andExpect(jsonPath("$.data.contentApprover").value(false));
+        // História 8.9: só o Administrador marca o Aprovador de conteúdo.
+        expectProblem(
+                this.mvc.perform(
+                        put("/api/v1/team/accounts/"
+                                        + new ObjectId().toHexString()
+                                        + "/content-approver")
+                                .header("Authorization", bearer)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"contentApprover\":true}")),
+                403,
+                "ACCESS_DENIED");
         for (String path :
                 new String[] {"/test/roles/admin", "/test/roles/student", "/api/v1/students/me"}) {
             expectProblem(

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -721,5 +723,100 @@ class TeamAccountsTest {
                 403,
                 "CLIENT_HEADER_REQUIRED");
         assertThat(user(target).status()).isEqualTo(AccountStatus.ACTIVE);
+    }
+
+    private ResultActions contentApprover(String token, String id, String body) throws Exception {
+        return perform(
+                put(ACCOUNTS + "/" + id + "/content-approver")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body),
+                token);
+    }
+
+    /** História 8.9: o Administrador marca e desmarca o Aprovador de conteúdo. */
+    @Test
+    void theAdminMarksAndUnmarksAContentApprover() throws Exception {
+        String target =
+                account("ana@example.com", "Ana", Role.CONTENT_CREATOR, AccountStatus.ACTIVE);
+        String targetToken = this.sessions.create(target, Role.CONTENT_CREATOR).token();
+        perform(get(STAFF_ME), targetToken)
+                .andExpect(jsonPath("$.data.contentApprover").value(false));
+
+        contentApprover(this.adminToken, target, "{\"contentApprover\":true}")
+                .andExpect(status().isNoContent());
+        assertThat(user(target).contentApprover()).isTrue();
+        // Vale na próxima requisição, sem novo login.
+        perform(get(STAFF_ME), targetToken)
+                .andExpect(jsonPath("$.data.contentApprover").value(true));
+        perform(get(ACCOUNTS), this.adminToken)
+                .andExpect(
+                        jsonPath("$.data[?(@.id == '" + target + "')].contentApprover")
+                                .value(true));
+        // Repetir é idempotente.
+        contentApprover(this.adminToken, target, "{\"contentApprover\":true}")
+                .andExpect(status().isNoContent());
+
+        contentApprover(this.adminToken, target, "{\"contentApprover\":false}")
+                .andExpect(status().isNoContent());
+        assertThat(user(target).contentApprover()).isFalse();
+        // A própria conta do Administrador também pode ser marcada.
+        contentApprover(this.adminToken, this.adminId, "{\"contentApprover\":true}")
+                .andExpect(status().isNoContent());
+        assertThat(user(this.adminId).contentApprover()).isTrue();
+    }
+
+    @Test
+    void theDeactivationClearsTheMarkAndTheReactivationDoesNotBringItBack() throws Exception {
+        String target =
+                account("ana@example.com", "Ana", Role.CONTENT_CREATOR, AccountStatus.ACTIVE);
+        contentApprover(this.adminToken, target, "{\"contentApprover\":true}")
+                .andExpect(status().isNoContent());
+        deactivate(this.adminToken, target).andExpect(status().isNoContent());
+        assertThat(user(target).contentApprover()).isFalse();
+        reactivate(this.adminToken, target).andExpect(status().isNoContent());
+        assertThat(user(target).contentApprover()).isFalse();
+    }
+
+    @Test
+    void onlyAnActiveOrInvitedStaffAccountTakesTheMark() throws Exception {
+        String invited =
+                account("conv@example.com", "Conv", Role.CONTENT_CREATOR, AccountStatus.INVITED);
+        contentApprover(this.adminToken, invited, "{\"contentApprover\":true}")
+                .andExpect(status().isNoContent());
+        String deactivated =
+                account("des@example.com", "Des", Role.CONTENT_CREATOR, AccountStatus.DEACTIVATED);
+        String student = account("aluno@example.com", "Aluno", Role.STUDENT, AccountStatus.ACTIVE);
+        for (String id :
+                new String[] {deactivated, student, "nao-e-id", new ObjectId().toHexString()}) {
+            expectProblem(
+                    contentApprover(this.adminToken, id, "{\"contentApprover\":true}"),
+                    404,
+                    "NOT_FOUND");
+        }
+        assertThat(user(deactivated).contentApprover()).isFalse();
+        assertThat(user(student).contentApprover()).isFalse();
+        for (String body : new String[] {"{}", "{\"contentApprover\":true,\"x\":1}"}) {
+            expectProblem(
+                    contentApprover(this.adminToken, invited, body), 400, "VALIDATION_FAILED");
+        }
+    }
+
+    @Test
+    void onlyTheAdminSetsTheMark() throws Exception {
+        String creator =
+                account("ana@example.com", "Ana", Role.CONTENT_CREATOR, AccountStatus.ACTIVE);
+        String creatorToken = this.sessions.create(creator, Role.CONTENT_CREATOR).token();
+        expectProblem(
+                contentApprover(creatorToken, creator, "{\"contentApprover\":true}"),
+                403,
+                "ACCESS_DENIED");
+        expectProblem(
+                this.mvc.perform(
+                        put(ACCOUNTS + "/" + creator + "/content-approver")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"contentApprover\":true}")),
+                401,
+                "UNAUTHENTICATED");
+        assertThat(user(creator).contentApprover()).isFalse();
     }
 }

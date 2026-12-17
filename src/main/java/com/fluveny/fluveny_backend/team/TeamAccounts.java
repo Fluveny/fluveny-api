@@ -18,6 +18,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class TeamAccounts {
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(TeamAccounts.class);
+
     static final String SELF_DEACTIVATION = "SELF_DEACTIVATION";
 
     private final StaffAccounts accounts;
@@ -64,6 +67,21 @@ public class TeamAccounts {
             throw new ApiException(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.detail());
         }
         return new ObjectId(id).toHexString();
+    }
+
+    /**
+     * Marca ou desmarca a conta da equipe como Aprovadora de conteúdo (história 8.9, AD-12).
+     *
+     * @throws ApiException {@code 404 NOT_FOUND} se ela não existe, é de Aluno ou está desativada
+     */
+    public void setContentApprover(String actorId, String targetId, boolean contentApprover) {
+        String target = canonical(targetId);
+        this.accounts.setContentApprover(target, contentApprover);
+        log.info(
+                "Aprovador de conteúdo: targetId={} contentApprover={} adminId={}",
+                target,
+                contentApprover,
+                actorId);
     }
 
     /**

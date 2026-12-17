@@ -45,8 +45,17 @@ public interface SessionAuthenticator {
      * @param role o papel do usuário
      * @param renewedUntil o novo vencimento, se a sessão foi renovada agora; senão {@code null}
      * @param metricsId o identificador de {@code events} da conta (história 3.10); nulo na equipe
+     * @param contentApprover se a conta da equipe é Aprovadora de conteúdo (história 8.9, AD-12),
+     *     lido da conta a cada requisição
+     * @param name o nome da conta, lido a cada requisição; nulo se não tem (nunca vai para o log)
      */
-    record AuthenticatedSession(String userId, Role role, Instant renewedUntil, UUID metricsId)
+    record AuthenticatedSession(
+            String userId,
+            Role role,
+            Instant renewedUntil,
+            UUID metricsId,
+            boolean contentApprover,
+            String name)
             implements Result {
 
         public AuthenticatedSession {
@@ -54,9 +63,21 @@ public interface SessionAuthenticator {
             Objects.requireNonNull(role, "role");
         }
 
+        /** Uma sessão sem a marca de Aprovador nem o nome. */
+        public AuthenticatedSession(
+                String userId, Role role, Instant renewedUntil, UUID metricsId) {
+            this(userId, role, renewedUntil, metricsId, false, null);
+        }
+
         /** Uma sessão sem {@code metricsId} (a equipe). */
         public AuthenticatedSession(String userId, Role role, Instant renewedUntil) {
             this(userId, role, renewedUntil, null);
+        }
+
+        /** Sem id nem nome. */
+        @Override
+        public String toString() {
+            return "AuthenticatedSession[role=" + this.role + "]";
         }
     }
 }

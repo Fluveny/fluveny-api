@@ -106,13 +106,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Os workflows publish-content.yml e import-draft.yml precisam ser válidos antes de qualquer coisa.
+      # Os workflows publish-content.yml, import-draft.yml e promote-content.yml precisam ser válidos antes de qualquer coisa.
       - name: actionlint
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color \
             .github/workflows/publish-content.yml .github/workflows/ci.yml \
             .github/workflows/keep-warm.yml .github/workflows/preview-candidate.yml \
-            .github/workflows/import-draft.yml
+            .github/workflows/import-draft.yml .github/workflows/promote-content.yml
 
       - uses: jdx/mise-action@v5
         with:

@@ -1,0 +1,165 @@
+# Promover conteúdo (AD-4, história 8.9): job manual, só da main. Lê a versão aprovada
+# no Painel de homologação (GET .../versions/<versionId>/export, Environment homolog),
+# envia à produção (POST .../versions/import, Environment prod, com revisor
+# obrigatório), que recalcula o hash, recusa versão sem aprovação e move o ponteiro, e
+# abre um PR com o JSON em content/releases/<unitKey>/<hash>.json, que só registra.
+#
+# Cada Environment tem o secret FLUVENY_DEPLOY_TOKEN, o secret FLUVENY_PROXY_SECRET
+# (história 1.6) e a variável FLUVENY_API_URL. Os segredos vão no cabeçalho pela
+# entrada padrão do curl, nunca na linha de comando nem em arquivo.
+#
+# O PR sai pelo GITHUB_TOKEN: em Settings > Actions > General, ligue "Allow GitHub
+# Actions to create and approve pull requests".
+name: Promover conteúdo
+
+on:
+  workflow_dispatch:
+    inputs:
+      unitKey:
+        description: unitKey da Unidade
+        type: string
+        required: true
+      versionId:
+        description: versionId aprovado em homologação (sha256:<64 hex>)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-content-${{ inputs.unitKey }}
+  cancel-in-progress: false
+
+env:
+  UNIT_KEY: ${{ inputs.unitKey }}
+  VERSION_ID: ${{ inputs.versionId }}
+
+jobs:
+  guard:
+    name: Conferir a origem
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Só da main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Promova a partir da main (ref atual: $GITHUB_REF)."
+          exit 1
+      - name: unitKey e versionId no formato
+        run: |
+          if ! printf '%s' "$UNIT_KEY" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+            echo "::error::unitKey fora do formato kebab-case."
+            exit 1
+          fi
+          if ! printf '%s' "$VERSION_ID" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::versionId fora do formato sha256:<64 hex>."
+            exit 1
+          fi
+
+  export:
+    name: Ler a versão aprovada na homologação
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: homolog
+    steps:
+      - name: Exportar
+        env:
+          FLUVENY_DEPLOY_TOKEN: ${{ secrets.FLUVENY_DEPLOY_TOKEN }}
+          FLUVENY_PROXY_SECRET: ${{ secrets.FLUVENY_PROXY_SECRET }}
+          API_URL: ${{ vars.FLUVENY_API_URL }}
+        run: |
+          set -euo pipefail
+          {
+            printf 'Authorization: Bearer %s\n' "$FLUVENY_DEPLOY_TOKEN"
+            if [ -n "${FLUVENY_PROXY_SECRET:-}" ]; then
+              printf 'X-Fluveny-Proxy: %s\n' "$FLUVENY_PROXY_SECRET"
+            fi
+          } | curl -sS --fail-with-body -H @- \
+            "${API_URL%/}/api/v1/admin/content/units/$UNIT_KEY/versions/$VERSION_ID/export" \
+            -o response.json || { cat response.json || true; exit 1; }
+          jq -e --arg id "$VERSION_ID" '.data.versionId == $id and .data.approval != null' \
+            response.json > /dev/null
+          jq '.data' response.json > export.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: export
+          path: export.json
+          retention-days: 7
+
+  import:
+    name: Publicar em produção
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: prod
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: export
+      - name: Importar e mover o ponteiro
+        env:
+          FLUVENY_DEPLOY_TOKEN: ${{ secrets.FLUVENY_DEPLOY_TOKEN }}
+          FLUVENY_PROXY_SECRET: ${{ secrets.FLUVENY_PROXY_SECRET }}
+          API_URL: ${{ vars.FLUVENY_API_URL }}
+        run: |
+          set -euo pipefail
+          {
+            printf 'Authorization: Bearer %s\n' "$FLUVENY_DEPLOY_TOKEN"
+            printf 'Content-Type: application/json\n'
+            if [ -n "${FLUVENY_PROXY_SECRET:-}" ]; then
+              printf 'X-Fluveny-Proxy: %s\n' "$FLUVENY_PROXY_SECRET"
+            fi
+          } | curl -sS --fail-with-body -H @- -X POST --data-binary @export.json \
+            "${API_URL%/}/api/v1/admin/content/units/$UNIT_KEY/versions/import" \
+            -o response.json || { cat response.json || true; exit 1; }
+
+  release:
+    name: Abrir o PR de registro
+    needs: import
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: export
+          path: ${{ runner.temp }}/export
+      - name: Gravar content/releases e abrir o PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPORT: ${{ runner.temp }}/export/export.json
+        run: |
+          set -euo pipefail
+          hash="${VERSION_ID#sha256:}"
+          file="content/releases/$UNIT_KEY/$hash.json"
+          branch="release/$UNIT_KEY-${hash:0:12}"
+          mkdir -p "content/releases/$UNIT_KEY"
+          jq '{unitKey: $unit, versionId: .versionId, approval: .approval, canonicalJson: .canonicalJson}' \
+            --arg unit "$UNIT_KEY" "$EXPORT" > "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Rodar de novo é seguro: com a branch já no origin, só garante o PR.
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null; then
+            echo "A branch $branch já existe no origin; nenhum commit novo."
+          else
+            git switch -c "$branch"
+            git add "$file"
+            if git diff --cached --quiet; then
+              echo "O registro $file já existe na main; nada a abrir."
+              exit 0
+            fi
+            git commit -m "chore(content): registro da versão $VERSION_ID de $UNIT_KEY"
+            git push origin "$branch"
+          fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "O PR da branch $branch já existe."
+            exit 0
+          fi
+          gh pr create --base main --head "$branch" \
+            --title "chore(content): registro de $UNIT_KEY ${hash:0:12}" \
+            --body "Registro da versão $VERSION_ID de $UNIT_KEY, aprovada em homologação e publicada em produção pelo job Promover conteúdo (AD-4). Só registra; não publica nada. Aberto pelo GITHUB_TOKEN, não dispara a CI: mescle à mão."

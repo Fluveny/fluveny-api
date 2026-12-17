@@ -14,6 +14,7 @@ import com.fluveny.fluveny_backend.content.draft.DraftViews.Summary;
 import com.fluveny.fluveny_backend.content.draft.DraftViews.UnitContentSaved;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
+import com.fluveny.fluveny_backend.content.publication.CanonicalJson;
 import com.fluveny.fluveny_backend.content.publication.ContentKeys;
 import com.fluveny.fluveny_backend.content.publication.ContentProblem;
 import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion;
@@ -185,7 +186,8 @@ public class UnitDrafts {
     public Draft draft(String unitKey) {
         requireEnabled();
         ContentKeys.key(unitKey);
-        Assembled assembled = assemble(unitKey, this.store.findByUnit(unitKey));
+        List<UnitDraftEntry> entries = this.store.findByUnit(unitKey);
+        Assembled assembled = assemble(unitKey, entries);
         UnitDraftEntry unit = assembled.unit();
         return new Draft(
                 unitKey,
@@ -196,7 +198,22 @@ public class UnitDrafts {
                 assembled.stages(),
                 assembled.bundle().get("media"),
                 catalog(unit),
-                problems(unitKey, assembled.bundle()));
+                problems(unitKey, assembled.bundle()),
+                draftToken(entries));
+    }
+
+    /**
+     * O token do rascunho inteiro (história 8.9): o sha256 da lista ordenada {@code
+     * <_id>:<revision>} de todas as partes. Muda quando qualquer parte é gravada, criada ou
+     * removida; a geração de versão recusa um token velho.
+     */
+    static String draftToken(List<UnitDraftEntry> entries) {
+        String joined =
+                entries.stream()
+                        .map(entry -> entry.id() + ":" + entry.revision())
+                        .sorted()
+                        .collect(java.util.stream.Collectors.joining("\n"));
+        return CanonicalJson.sha256Id(joined).substring("sha256:".length());
     }
 
     /**
@@ -233,13 +250,15 @@ public class UnitDrafts {
      * @param revision a revisão da parte {@code UNIT}
      * @param updatedAt a gravação mais recente entre todas as partes
      * @param stages as partes, na ordem de {@code bundle.stages}
+     * @param draftToken o {@link #draftToken} das partes lidas
      */
     public record PreviewSnapshot(
             long revision,
             Instant updatedAt,
             ObjectNode bundle,
             List<StageDraft> stages,
-            List<ContentProblem> problems) {}
+            List<ContentProblem> problems,
+            String draftToken) {}
 
     /**
      * @throws ApiException {@code 404 DRAFTS_DISABLED}, {@code 400 INVALID_ID} ou {@code 404
@@ -261,7 +280,8 @@ public class UnitDrafts {
                 updatedAt,
                 assembled.bundle(),
                 assembled.stages(),
-                problems(unitKey, assembled.bundle()));
+                problems(unitKey, assembled.bundle()),
+                draftToken(entries));
     }
 
     /**

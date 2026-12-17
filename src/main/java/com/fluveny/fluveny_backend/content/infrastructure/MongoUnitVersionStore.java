@@ -3,6 +3,8 @@ package com.fluveny.fluveny_backend.content.infrastructure;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionActor;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.mongodb.client.result.UpdateResult;
 import java.time.Instant;
 import java.util.Collection;
@@ -22,12 +24,18 @@ import org.springframework.stereotype.Repository;
 
 /**
  * {@code unit_versions}: {@code _id} é o hash, e o documento só é escrito na primeira gravação
- * ({@code $setOnInsert}). Nada aqui apaga nem reescreve uma versão (AD-4).
+ * ({@code $setOnInsert}). Nada aqui apaga nem reescreve uma versão (AD-4). A única escrita depois
+ * dela é o registro de aprovação ({@code approval}, história 8.9), e só quando ele ainda não
+ * existe.
  */
 @Repository
 class MongoUnitVersionStore implements UnitVersionStore {
 
     static final String COLLECTION = "unit_versions";
+
+    static final String CREATED_BY = "createdBy";
+
+    static final String APPROVAL = "approval";
 
     private final MongoTemplate mongo;
 
@@ -44,6 +52,12 @@ class MongoUnitVersionStore implements UnitVersionStore {
                         .setOnInsert("order", version.order())
                         .setOnInsert("canonicalJson", version.canonicalJson())
                         .setOnInsert("createdAt", Date.from(version.createdAt()));
+        if (version.createdBy() != null) {
+            update.setOnInsert(CREATED_BY, actorDocument(version.createdBy()));
+        }
+        if (version.approval() != null) {
+            update.setOnInsert(APPROVAL, approvalDocument(version.approval()));
+        }
         try {
             UpdateResult result =
                     this.mongo.upsert(
@@ -65,6 +79,18 @@ class MongoUnitVersionStore implements UnitVersionStore {
                                 Document.class,
                                 COLLECTION))
                 .map(MongoUnitVersionStore::toVersion);
+    }
+
+    @Override
+    public boolean approveIfAbsent(String id, VersionApproval approval) {
+        return this.mongo
+                        .updateFirst(
+                                Query.query(
+                                        Criteria.where("_id").is(id).and(APPROVAL).exists(false)),
+                                new Update().set(APPROVAL, approvalDocument(approval)),
+                                COLLECTION)
+                        .getModifiedCount()
+                > 0;
     }
 
     @Override
@@ -134,7 +160,43 @@ class MongoUnitVersionStore implements UnitVersionStore {
                 document.getInteger("schemaVersion"),
                 document.getInteger("order"),
                 document.getString("canonicalJson"),
-                toInstant(document.getDate("createdAt")));
+                toInstant(document.getDate("createdAt")),
+                toActor(document.get(CREATED_BY)),
+                toApproval(document.get(APPROVAL)));
+    }
+
+    private static Document actorDocument(VersionActor actor) {
+        return new Document("id", actor.id()).append("name", actor.name());
+    }
+
+    private static Document approvalDocument(VersionApproval approval) {
+        return new Document("approvedBy", actorDocument(approval.approvedBy()))
+                .append("approvedAt", Date.from(approval.approvedAt()));
+    }
+
+    /** O autor gravado; {@code null} sem ele, sem id ou com outro formato. */
+    static VersionActor toActor(Object value) {
+        if (!(value instanceof Document document) || !(document.get("id") instanceof String id)) {
+            return null;
+        }
+        return new VersionActor(id, (document.get("name") instanceof String name) ? name : null);
+    }
+
+    /**
+     * A aprovação gravada; {@code null} sem ela, incompleta ou com outro formato. O campo existente
+     * e ilegível também volta {@code null}, mas nunca é tratado como ausente: o {@code
+     * approveIfAbsent} só grava sem o campo, e quem lê trata {@code null} como não aprovada.
+     */
+    static VersionApproval toApproval(Object value) {
+        if (!(value instanceof Document document)) {
+            return null;
+        }
+        VersionActor approvedBy = toActor(document.get("approvedBy"));
+        Instant approvedAt =
+                (document.get("approvedAt") instanceof Date date) ? date.toInstant() : null;
+        return (approvedBy == null || approvedAt == null)
+                ? null
+                : new VersionApproval(approvedBy, approvedAt);
     }
 
     static Instant toInstant(Date date) {

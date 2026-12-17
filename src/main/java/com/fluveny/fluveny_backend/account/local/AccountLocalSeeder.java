@@ -157,8 +157,10 @@ class AccountLocalSeeder implements LocalDataSeeder {
                         AccountStatus.ACTIVE,
                         Duration.ofDays(OVERDUE_DAYS),
                         null));
-        this.users.upsertByEmail(staff(ADMIN, hash, "Admin", Role.ADMIN));
-        this.users.upsertByEmail(staff(CONTENT_CREATOR, hash, "Criador", Role.CONTENT_CREATOR));
+        // História 8.9: o Administrador é Aprovador de conteúdo; o Criador, não (as duas telas).
+        this.users.upsertByEmail(staff(ADMIN, hash, "Admin", Role.ADMIN, true));
+        this.users.upsertByEmail(
+                staff(CONTENT_CREATOR, hash, "Criador", Role.CONTENT_CREATOR, false));
         // A troca de e-mail pendente é desfeita: o link dela não vale mais.
         for (String email : List.of(WITH_PRONOUNS, WITHOUT_PRONOUNS, DEACTIVATED, OVERDUE)) {
             this.users
@@ -169,7 +171,7 @@ class AccountLocalSeeder implements LocalDataSeeder {
     }
 
     /** Uma conta da equipe, ativa e confirmada, sem data de nascimento nem termos. */
-    private User staff(String email, String hash, String name, Role role) {
+    private User staff(String email, String hash, String name, Role role, boolean contentApprover) {
         Instant now = this.clock.instant().truncatedTo(ChronoUnit.MILLIS);
         return new User(
                 null,
@@ -187,7 +189,11 @@ class AccountLocalSeeder implements LocalDataSeeder {
                 now,
                 now,
                 null,
-                null);
+                null,
+                null,
+                null,
+                null,
+                contentApprover);
     }
 
     private User student(

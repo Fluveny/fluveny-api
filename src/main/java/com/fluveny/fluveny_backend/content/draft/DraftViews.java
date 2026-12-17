@@ -64,7 +64,15 @@ public final class DraftViews {
                             description =
                                     "As pendências de validação do rascunho remontado; vazia"
                                             + " quando ele pode virar versão.")
-                    List<ContentProblem> problems) {}
+                    List<ContentProblem> problems,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "Token opaco do rascunho inteiro (história 8.9): muda quando"
+                                            + " qualquer parte (Unidade, Estágio ou Atividade) é"
+                                            + " gravada, criada ou removida. A geração de versão"
+                                            + " exige o token lido.")
+                    String draftToken) {}
 
     @Schema(name = "StageDraft")
     public record StageDraft(

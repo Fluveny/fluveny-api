@@ -15,12 +15,23 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * @param role o papel do usuário
  * @param metricsId o identificador de {@code events} da conta, para os eventos que a rota publica
  *     (história 3.10); nulo na equipe
+ * @param contentApprover se a conta da equipe é Aprovadora de conteúdo (história 8.9, AD-12): lido
+ *     da conta a cada requisição, então a mudança do Administrador vale na próxima, sem novo login.
+ *     {@code content} confere aqui, sem chamar {@code account}
+ * @param name o nome da conta, lido a cada requisição (o autor de uma versão, história 8.9); nulo
+ *     se não tem; nunca vai para o log
  */
-public record SessionPrincipal(String userId, Role role, UUID metricsId) {
+public record SessionPrincipal(
+        String userId, Role role, UUID metricsId, boolean contentApprover, String name) {
 
     public SessionPrincipal {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(role, "role");
+    }
+
+    /** Um usuário sem a marca de Aprovador nem o nome. */
+    public SessionPrincipal(String userId, Role role, UUID metricsId) {
+        this(userId, role, metricsId, false, null);
     }
 
     /** Um usuário sem {@code metricsId} (a equipe). */

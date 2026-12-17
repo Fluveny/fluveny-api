@@ -48,6 +48,11 @@ class MongoUserStore implements UserStore {
      */
     static final String ADMIN_GUARD = "adminGuard";
 
+    /**
+     * A marca de Aprovador de conteúdo (história 8.9, AD-12); a conta sem o campo não é Aprovadora.
+     */
+    static final String CONTENT_APPROVER = "contentApprover";
+
     private final MongoTemplate mongo;
 
     MongoUserStore(MongoTemplate mongo) {
@@ -145,7 +150,41 @@ class MongoUserStore implements UserStore {
                                                 .in(STAFF_ROLES)
                                                 .and("status")
                                                 .is(from.name())),
-                                Update.update("status", to.name()),
+                                statusUpdate(to),
+                                COLLECTION)
+                        .getMatchedCount()
+                > 0;
+    }
+
+    /**
+     * A troca de status; a desativação tira também a marca de Aprovador (história 8.9), na mesma
+     * escrita: reativar nunca traz o privilégio de volta sozinho.
+     */
+    private static Update statusUpdate(AccountStatus to) {
+        Update update = Update.update("status", to.name());
+        if (to == AccountStatus.DEACTIVATED) {
+            update.unset(CONTENT_APPROVER);
+        }
+        return update;
+    }
+
+    @Override
+    public boolean setContentApprover(String id, boolean contentApprover) {
+        if (id == null || !ObjectId.isValid(id)) {
+            return false;
+        }
+        return this.mongo
+                        .updateFirst(
+                                Query.query(
+                                        Criteria.where("_id")
+                                                .is(new ObjectId(id))
+                                                .and("role")
+                                                .in(STAFF_ROLES)
+                                                .and("status")
+                                                .in(
+                                                        AccountStatus.ACTIVE.name(),
+                                                        AccountStatus.INVITED.name())),
+                                Update.update(CONTENT_APPROVER, contentApprover),
                                 COLLECTION)
                         .getMatchedCount()
                 > 0;
@@ -395,6 +434,10 @@ class MongoUserStore implements UserStore {
                         .setOnInsert("termsAcceptedAt", date(user.termsAcceptedAt()))
                         .setOnInsert("createdAt", date(user.createdAt()))
                         .setOnInsert("deletionRequestedAt", null);
+        // A marca só nasce com a conta: o carregador não desfaz a escolha do Administrador.
+        if (user.contentApprover()) {
+            update.setOnInsert(CONTENT_APPROVER, true);
+        }
         if (user.country() == null) {
             update.unset("country");
         } else {
@@ -424,6 +467,9 @@ class MongoUserStore implements UserStore {
         if (user.country() != null) {
             document.append("country", user.country());
         }
+        if (user.contentApprover()) {
+            document.append(CONTENT_APPROVER, true);
+        }
         return document;
     }
 
@@ -449,7 +495,8 @@ class MongoUserStore implements UserStore {
                 instant(document.getDate("deletionRequestedAt")),
                 document.getString("country"),
                 avatar(document.get("avatar", Document.class)),
-                likes(document.get("likes", Document.class)));
+                likes(document.get("likes", Document.class)),
+                Boolean.TRUE.equals(document.getBoolean(CONTENT_APPROVER)));
     }
 
     /** Os gostos gravados; valor fora de {@code like} e {@code dislike} fica de fora. */

@@ -71,6 +71,11 @@ class PublishedUnitsMediaTest {
                     }
 
                     @Override
+                    public boolean approveIfAbsent(String id, VersionApproval approval) {
+                        return false;
+                    }
+
+                    @Override
                     public Optional<UnitVersion> findById(String id) {
                         return Optional.of(version).filter(v -> v.id().equals(id));
                     }

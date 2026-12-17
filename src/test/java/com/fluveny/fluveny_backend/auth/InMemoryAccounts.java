@@ -161,7 +161,31 @@ public class InMemoryAccounts {
                                             || current.role() == Role.CONTENT_CREATOR)
                                     && current.status() == from) {
                                 updated[0] = true;
-                                return withStatus(current, to);
+                                User changed = withStatus(current, to);
+                                return (to == AccountStatus.DEACTIVATED)
+                                        ? withContentApprover(changed, false)
+                                        : changed;
+                            }
+                            return current;
+                        });
+                return updated[0];
+            }
+
+            @Override
+            public synchronized boolean setContentApprover(String id, boolean contentApprover) {
+                boolean[] updated = new boolean[1];
+                if (id == null) {
+                    return false;
+                }
+                InMemoryAccounts.this.users.computeIfPresent(
+                        id,
+                        (key, current) -> {
+                            if ((current.role() == Role.ADMIN
+                                            || current.role() == Role.CONTENT_CREATOR)
+                                    && (current.status() == AccountStatus.ACTIVE
+                                            || current.status() == AccountStatus.INVITED)) {
+                                updated[0] = true;
+                                return withContentApprover(current, contentApprover);
                             }
                             return current;
                         });
@@ -405,7 +429,12 @@ public class InMemoryAccounts {
                 String id =
                         InMemoryAccounts.this.idsByEmail.computeIfAbsent(
                                 user.email(), email -> new ObjectId().toHexString());
-                InMemoryAccounts.this.users.put(id, withId(user, id));
+                User existing = InMemoryAccounts.this.users.get(id);
+                // Como o $setOnInsert do Mongo: a marca de Aprovador só nasce com a conta.
+                boolean approver =
+                        (existing != null) ? existing.contentApprover() : user.contentApprover();
+                InMemoryAccounts.this.users.put(
+                        id, withContentApprover(withId(user, id), approver));
             }
         };
     }
@@ -680,7 +709,8 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 user.country(),
                 user.avatar(),
-                user.likes());
+                user.likes(),
+                user.contentApprover());
     }
 
     static User withPronouns(User user, PronounSet pronounSet) {
@@ -703,7 +733,8 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 user.country(),
                 user.avatar(),
-                user.likes());
+                user.likes(),
+                user.contentApprover());
     }
 
     static User withStatus(User user, AccountStatus status) {
@@ -726,7 +757,33 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 user.country(),
                 user.avatar(),
-                user.likes());
+                user.likes(),
+                user.contentApprover());
+    }
+
+    /** A conta com a marca de Aprovador de conteúdo (história 8.9). */
+    public static User withContentApprover(User user, boolean contentApprover) {
+        return new User(
+                user.id(),
+                user.email(),
+                user.passwordHash(),
+                user.birthDate(),
+                user.role(),
+                user.status(),
+                user.metricsId(),
+                user.name(),
+                user.pronounSet(),
+                user.termsVersion(),
+                user.privacyVersion(),
+                user.termsAcceptedAt(),
+                user.createdAt(),
+                user.emailVerifiedAt(),
+                user.pendingEmail(),
+                user.deletionRequestedAt(),
+                user.country(),
+                user.avatar(),
+                user.likes(),
+                contentApprover);
     }
 
     static User withPasswordHash(User user, String passwordHash) {
@@ -749,7 +806,8 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 user.country(),
                 user.avatar(),
-                user.likes());
+                user.likes(),
+                user.contentApprover());
     }
 
     static User withEmailVerifiedAt(User user, Instant verifiedAt) {
@@ -772,7 +830,8 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 user.country(),
                 user.avatar(),
-                user.likes());
+                user.likes(),
+                user.contentApprover());
     }
 
     static User with(
@@ -849,6 +908,7 @@ public class InMemoryAccounts {
                 user.deletionRequestedAt(),
                 country,
                 avatar,
-                likes);
+                likes,
+                user.contentApprover());
     }
 }

@@ -118,7 +118,12 @@ final class SessionAuthenticationFilter extends OncePerRequestFilter {
         SecurityContext context = this.contexts.createEmptyContext();
         context.setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(
-                        new SessionPrincipal(session.userId(), session.role(), session.metricsId()),
+                        new SessionPrincipal(
+                                session.userId(),
+                                session.role(),
+                                session.metricsId(),
+                                session.contentApprover(),
+                                session.name()),
                         null,
                         List.of(new SimpleGrantedAuthority(session.role().authority()))));
         this.contexts.setContext(context);

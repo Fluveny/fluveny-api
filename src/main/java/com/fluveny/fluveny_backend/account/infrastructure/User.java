@@ -29,6 +29,8 @@ import java.util.UUID;
  *     sem nenhuma escolha
  * @param likes opcional: os gostos do Swipe (história 3.4), o subdocumento {@code likes} ({@code
  *     itemKey → like | dislike}); nulo sem nenhuma escolha
+ * @param contentApprover se a conta da equipe é Aprovadora de conteúdo (história 8.9, AD-12):
+ *     mudado só pelo Administrador; {@code false} na conta sem o campo e no Aluno
  */
 public record User(
         String id,
@@ -49,7 +51,52 @@ public record User(
         Instant deletionRequestedAt,
         String country,
         StudentAvatar avatar,
-        StudentLikes likes) {
+        StudentLikes likes,
+        boolean contentApprover) {
+
+    /** Uma conta sem a marca de Aprovador de conteúdo (as de antes da história 8.9). */
+    public User(
+            String id,
+            String email,
+            String passwordHash,
+            LocalDate birthDate,
+            Role role,
+            AccountStatus status,
+            UUID metricsId,
+            String name,
+            PronounSet pronounSet,
+            String termsVersion,
+            String privacyVersion,
+            Instant termsAcceptedAt,
+            Instant createdAt,
+            Instant emailVerifiedAt,
+            String pendingEmail,
+            Instant deletionRequestedAt,
+            String country,
+            StudentAvatar avatar,
+            StudentLikes likes) {
+        this(
+                id,
+                email,
+                passwordHash,
+                birthDate,
+                role,
+                status,
+                metricsId,
+                name,
+                pronounSet,
+                termsVersion,
+                privacyVersion,
+                termsAcceptedAt,
+                createdAt,
+                emailVerifiedAt,
+                pendingEmail,
+                deletionRequestedAt,
+                country,
+                avatar,
+                likes,
+                false);
+    }
 
     /** Uma conta sem gostos do Swipe (as de antes da história 3.4). */
     public User(

@@ -122,6 +122,14 @@ class AccountLocalSeederIT {
                                             user.getString("passwordHash")))
                     .isTrue();
         }
+        // História 8.9: o Administrador nasce Aprovador; o Criador, não.
+        for (Document user : users) {
+            if (AccountLocalSeeder.ADMIN.equals(user.getString("email"))) {
+                assertThat(user.getBoolean("contentApprover")).isTrue();
+            } else {
+                assertThat(user.get("contentApprover")).isNull();
+            }
+        }
         // O seed não publica eventos: STUDENT_REGISTERED é só do cadastro.
         assertThat(this.mongo.getCollection("events").countDocuments()).isZero();
     }
@@ -170,5 +178,28 @@ class AccountLocalSeederIT {
                                 .getCollection("one_time_tokens")
                                 .countDocuments(new Document("purpose", "EMAIL_CHANGE")))
                 .isZero();
+    }
+
+    /** História 8.9: o seed de novo não desfaz a marca que o Administrador tirou. */
+    @Test
+    void reseedingKeepsTheAdminChoiceOnTheContentApproverMark() {
+        this.mongo
+                .getCollection("users")
+                .updateOne(
+                        new Document("email", AccountLocalSeeder.ADMIN),
+                        new Document("$set", new Document("contentApprover", false)));
+        this.seeder.seed();
+        Document admin =
+                users().stream()
+                        .filter(u -> AccountLocalSeeder.ADMIN.equals(u.getString("email")))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(admin.getBoolean("contentApprover")).isFalse();
+        // Volta ao estado do seed para os outros testes.
+        this.mongo
+                .getCollection("users")
+                .updateOne(
+                        new Document("email", AccountLocalSeeder.ADMIN),
+                        new Document("$set", new Document("contentApprover", true)));
     }
 }

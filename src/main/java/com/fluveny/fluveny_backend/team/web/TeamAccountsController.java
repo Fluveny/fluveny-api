@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -92,5 +93,23 @@ class TeamAccountsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void reactivate(@PathVariable String id) {
         this.accounts.reactivate(id);
+    }
+
+    @Operation(
+            operationId = "setTeamAccountContentApprover",
+            description =
+                    "Marca (true) ou desmarca (false) a conta como Aprovadora de conteúdo e"
+                            + " responde 204. Vale na próxima requisição da pessoa, sem novo"
+                            + " login: só quem tem a marca aprova e publica versões em"
+                            + " homologação. Repetir o mesmo valor também dá 204. Só conta ADMIN"
+                            + " ou CONTENT_CREATOR ativa ou convidada: desativada, de Aluno,"
+                            + " inexistente ou id inválido, 404. Corpo sem contentApprover ou"
+                            + " com campo desconhecido: 400 VALIDATION_FAILED.")
+    @PutMapping("/{id}/content-approver")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setContentApprover(
+            @PathVariable String id, @Valid @RequestBody ContentApproverRequest body) {
+        this.accounts.setContentApprover(
+                SessionPrincipal.current().userId(), id, body.contentApprover());
     }
 }

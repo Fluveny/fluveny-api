@@ -389,6 +389,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseDraftVersionGenerated" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DraftVersionGenerated"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseListPreviewUnit" : {
         "properties" : {
           "data" : {
@@ -439,6 +451,21 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/UnitListItemStudentView"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseListUnitVersionEntry" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UnitVersionEntry"
             },
             "type" : "array"
           },
@@ -701,6 +728,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseUnitVersionExport" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UnitVersionExport"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseUnitVersionInfo" : {
         "properties" : {
           "data" : {
@@ -729,6 +768,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/UsageIndicators"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseVersionApproval" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/VersionApproval"
           },
           "message" : {
             "type" : "string"
@@ -1503,6 +1554,16 @@
         "required" : [ "abandonmentPct", "activityKey", "activityType", "averageResultPct", "cantSpeakPct", "extraHelpPct", "firstAttemptErrorPct", "firstCompletions", "started" ],
         "type" : "object"
       },
+      "ContentApproverRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "contentApprover" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "contentApprover" ],
+        "type" : "object"
+      },
       "ContentEditorSchema" : {
         "properties" : {
           "editorTypes" : {
@@ -1812,6 +1873,32 @@
           }
         },
         "required" : [ "key", "keys" ],
+        "type" : "object"
+      },
+      "DraftVersionGenerate" : {
+        "properties" : {
+          "draftRevision" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "draftToken" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "draftRevision", "draftToken" ],
+        "type" : "object"
+      },
+      "DraftVersionGenerated" : {
+        "properties" : {
+          "created" : {
+            "type" : "boolean"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "created", "versionId" ],
         "type" : "object"
       },
       "ExpressionActivity" : {
@@ -3364,6 +3451,9 @@
       },
       "StaffProfile" : {
         "properties" : {
+          "contentApprover" : {
+            "type" : "boolean"
+          },
           "email" : {
             "type" : "string"
           },
@@ -3375,7 +3465,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "email", "role" ],
+        "required" : [ "contentApprover", "email", "role" ],
         "type" : "object"
       },
       "StageContent" : {
@@ -4204,6 +4294,9 @@
       },
       "TeamAccount" : {
         "properties" : {
+          "contentApprover" : {
+            "type" : "boolean"
+          },
           "email" : {
             "type" : "string"
           },
@@ -4222,7 +4315,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "email", "id", "role", "status" ],
+        "required" : [ "contentApprover", "email", "id", "role", "status" ],
         "type" : "object"
       },
       "UnitBundleContent" : {
@@ -4320,6 +4413,10 @@
           "catalog" : {
             "description" : "O catálogo de mídia inteiro do rascunho (história 8.6): mediaKey → {kind, source, url?, alt?}, inclusive as imagens enviadas que nenhuma Atividade usa ainda."
           },
+          "draftToken" : {
+            "description" : "Token opaco do rascunho inteiro (história 8.9): muda quando qualquer parte (Unidade, Estágio ou Atividade) é gravada, criada ou removida. A geração de versão exige o token lido.",
+            "type" : "string"
+          },
           "media" : {
             "description" : "As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação."
           },
@@ -4355,7 +4452,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "catalog", "media", "problems", "revision", "stages", "unit", "unitKey", "updatedAt", "updatedBy" ],
+        "required" : [ "catalog", "draftToken", "media", "problems", "revision", "stages", "unit", "unitKey", "updatedAt", "updatedBy" ],
         "type" : "object"
       },
       "UnitDraftCreate" : {
@@ -4480,6 +4577,62 @@
           }
         },
         "required" : [ "comingSoon", "order", "stages", "title", "unitKey", "usefulExpressions", "versionId" ],
+        "type" : "object"
+      },
+      "UnitVersionEntry" : {
+        "properties" : {
+          "approval" : {
+            "$ref" : "#/components/schemas/VersionApproval",
+            "type" : "null"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "createdBy" : {
+            "$ref" : "#/components/schemas/VersionActor",
+            "type" : "null"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "published", "versionId" ],
+        "type" : "object"
+      },
+      "UnitVersionExport" : {
+        "properties" : {
+          "approval" : {
+            "$ref" : "#/components/schemas/VersionApproval"
+          },
+          "canonicalJson" : {
+            "type" : "string"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approval", "canonicalJson", "versionId" ],
+        "type" : "object"
+      },
+      "UnitVersionImport" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "approval" : {
+            "$ref" : "#/components/schemas/VersionApproval",
+            "type" : "null"
+          },
+          "canonicalJson" : {
+            "type" : "string"
+          },
+          "versionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approval", "canonicalJson", "versionId" ],
         "type" : "object"
       },
       "UnitVersionInfo" : {
@@ -4923,6 +5076,31 @@
           }
         },
         "required" : [ "alex", "both", "neither", "student" ],
+        "type" : "object"
+      },
+      "VersionActor" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ],
+        "type" : "object"
+      },
+      "VersionApproval" : {
+        "properties" : {
+          "approvedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "approvedBy" : {
+            "$ref" : "#/components/schemas/VersionActor"
+          }
+        },
+        "required" : [ "approvedAt", "approvedBy" ],
         "type" : "object"
       },
       "VisitorEvent" : {
@@ -5570,6 +5748,139 @@
         "tags" : [ "content-drafts" ]
       }
     },
+    "/api/v1/admin/content/drafts/{unitKey}/versions" : {
+      "get" : {
+        "description" : "As versões da Unidade, da mais recente para a mais antiga, com autor, data, aprovação e se é a publicada neste ambiente. Versões do job de publicação do repositório vêm com createdBy null. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID.",
+        "operationId" : "listDraftVersions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListUnitVersionEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      },
+      "post" : {
+        "description" : "Gera a versão do rascunho: monta o pacote (o mesmo da prévia e da publicação), roda a validação da publicação (schema, FR-29, sinceAppVersion ≤ minAppVersion, imagem remote) e grava a UnitVersion como candidata, sem publicar, com o autor da sessão. Versão nova: 201 com created true; o mesmo conteúdo de uma versão existente: 200 com created false, sem mudar o autor. Com pendência: 422 DRAFT_HAS_PROBLEMS com a lista em problems, e nada é gravado. draftRevision diferente da revisão da Unidade ou draftToken diferente do atual (qualquer Estágio ou Atividade mudou depois da leitura): 409 DRAFT_CONFLICT. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID.",
+        "operationId" : "generateDraftVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DraftVersionGenerate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDraftVersionGenerated"
+                }
+              }
+            },
+            "description" : "O mesmo conteúdo já era uma versão"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDraftVersionGenerated"
+                }
+              }
+            },
+            "description" : "Versão nova gravada"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/approve" : {
+      "post" : {
+        "description" : "Aprova a versão: grava {approvedBy, approvedAt} uma vez, sem mudar o JSON canônico nem o hash. Já aprovada: 200 com a aprovação existente. Só conta com a marca de Aprovador de conteúdo (contentApprover em GET /api/v1/staff/me): sem ela, 403 CONTENT_APPROVER_REQUIRED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID.",
+        "operationId" : "approveDraftVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVersionApproval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/publish" : {
+      "post" : {
+        "description" : "Publica a versão aprovada neste ambiente (homologação): o aluno passa a ver esta versão. Responde 204. Versão sem aprovação: 409 VERSION_NOT_APPROVED. Tipo ou imagem que o App mínimo não renderiza mais: 422 UNSUPPORTED_ACTIVITY_TYPE. Nos dois casos o ponteiro não se move. Repete a validação inteira da publicação (422 INVALID_CONTENT ou UNIT_KEY_MISMATCH também). Só conta com a marca de Aprovador de conteúdo (contentApprover em GET /api/v1/staff/me): sem ela, 403 CONTENT_APPROVER_REQUIRED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID.",
+        "operationId" : "publishDraftVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
     "/api/v1/admin/content/schema" : {
       "get" : {
         "description" : "Todos os arquivos .schema.json de content/schema (Tipos de Atividade, text, key, media, unit e stage), pelo caminho relativo, com as anotações x-fluveny-editor (rótulo, ordem, ajuda e widget de cada campo), e os Tipos que têm formulário (editorTypes) e o registro dos nomes de widget (widgets). Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
@@ -5690,6 +6001,36 @@
         "tags" : [ "content-admin" ]
       }
     },
+    "/api/v1/admin/content/units/{unitKey}/versions/import" : {
+      "post" : {
+        "description" : "Recebe a versão aprovada da homologação (escrita na produção pelo job promote-content.yml) e responde 204: confere que o sha256 do canonicalJson é o versionId (senão 422 VERSION_HASH_MISMATCH), exige approval com approvedBy.id, approvedBy.name e approvedAt até 5 minutos no futuro (senão 422 VERSION_NOT_APPROVED), valida como a publicação (422 INVALID_CONTENT, UNIT_KEY_MISMATCH ou UNSUPPORTED_ACTIVITY_TYPE), grava a versão com a cópia da aprovação (ou reaproveita a do mesmo hash) e move o ponteiro. Em qualquer recusa, nada é gravado. Não é atômico: uma falha depois da gravação pode deixar a versão aprovada gravada sem o ponteiro movido; rodar de novo converge. O mesmo hash noutra Unidade: 404 UNIT_VERSION_NOT_FOUND; versão já gravada com aprovação ilegível: 409 VERSION_NOT_APPROVED. Campo desconhecido: 400 VALIDATION_FAILED.",
+        "operationId" : "importUnitVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnitVersionImport"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "content-admin" ]
+      }
+    },
     "/api/v1/admin/content/units/{unitKey}/versions/{versionId}" : {
       "get" : {
         "operationId" : "getUnitVersion",
@@ -5714,6 +6055,40 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseUnitVersionInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "content-admin" ]
+      }
+    },
+    "/api/v1/admin/content/units/{unitKey}/versions/{versionId}/export" : {
+      "get" : {
+        "description" : "A versão aprovada para a promoção (lida na homologação pelo job promote-content.yml): o JSON canônico, o id (sha256) e o registro de aprovação. Sem aprovação: 409 VERSION_NOT_APPROVED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND.",
+        "operationId" : "exportUnitVersion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "versionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUnitVersionExport"
                 }
               }
             },
@@ -6716,6 +7091,36 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/content-approver" : {
+      "put" : {
+        "description" : "Marca (true) ou desmarca (false) a conta como Aprovadora de conteúdo e responde 204. Vale na próxima requisição da pessoa, sem novo login: só quem tem a marca aprova e publica versões em homologação. Repetir o mesmo valor também dá 204. Só conta ADMIN ou CONTENT_CREATOR ativa ou convidada: desativada, de Aluno, inexistente ou id inválido, 404. Corpo sem contentApprover ou com campo desconhecido: 400 VALIDATION_FAILED.",
+        "operationId" : "setTeamAccountContentApprover",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContentApproverRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "team" ]

@@ -24,7 +24,17 @@ public class ActiveUsers {
         return this.users
                 .findById(userId)
                 .filter(user -> user.status() == AccountStatus.ACTIVE)
-                .map(user -> new ActiveUser(user.id(), user.role(), user.metricsId()));
+                .map(user ->
+                        new ActiveUser(
+                                user.id(),
+                                user.role(),
+                                user.metricsId(),
+                                user.contentApprover(),
+                                blankToNull(user.name())));
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.strip();
     }
 
     /**
@@ -44,12 +54,21 @@ public class ActiveUsers {
      * Uma conta ativa.
      *
      * @param metricsId o identificador de {@code events} da conta (história 3.10); nulo na equipe
+     * @param contentApprover se a conta da equipe é Aprovadora de conteúdo (história 8.9)
+     * @param name o nome da conta, sem os espaços das pontas; nulo se não tem
      */
-    public record ActiveUser(String userId, Role role, UUID metricsId) {
+    public record ActiveUser(
+            String userId, Role role, UUID metricsId, boolean contentApprover, String name) {
 
         /** Uma conta sem {@code metricsId} (a equipe). */
         public ActiveUser(String userId, Role role) {
-            this(userId, role, null);
+            this(userId, role, null, false, null);
+        }
+
+        /** Sem o nome. */
+        @Override
+        public String toString() {
+            return "ActiveUser[role=" + this.role + "]";
         }
     }
 }

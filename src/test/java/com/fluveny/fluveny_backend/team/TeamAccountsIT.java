@@ -417,4 +417,47 @@ class TeamAccountsIT {
         assertThat(this.mongo.getCollection("one_time_tokens").countDocuments()).isZero();
         assertThat(this.mongo.getCollection("mail_outbox").countDocuments()).isZero();
     }
+
+    /** História 8.9: a marca só vale para conta da equipe ativa ou convidada. */
+    @Test
+    void theContentApproverMarkSkipsDeactivatedStaffAndStudents() {
+        String deactivated =
+                staff("des@example.com", Role.CONTENT_CREATOR, AccountStatus.DEACTIVATED);
+        String student = staff("aluno@example.com", Role.STUDENT, AccountStatus.ACTIVE);
+        String creator = staff("ana@example.com", Role.CONTENT_CREATOR, AccountStatus.ACTIVE);
+        assertThat(this.users.setContentApprover(deactivated, true)).isFalse();
+        assertThat(this.users.setContentApprover(student, true)).isFalse();
+        assertThat(this.users.setContentApprover(creator, true)).isTrue();
+        for (String id : new String[] {deactivated, student}) {
+            assertThat(
+                            this.mongo
+                                    .findById(
+                                            new org.bson.types.ObjectId(id),
+                                            Document.class,
+                                            "users")
+                                    .containsKey("contentApprover"))
+                    .isFalse();
+        }
+        assertThat(this.users.findById(creator).orElseThrow().contentApprover()).isTrue();
+    }
+
+    /** História 8.9: a desativação tira a marca na mesma escrita; reativar não devolve. */
+    @Test
+    void theDeactivationClearsTheContentApproverMark() throws Exception {
+        String admin = staff("admin@example.com", Role.ADMIN, AccountStatus.ACTIVE);
+        String creator = staff("ana@example.com", Role.CONTENT_CREATOR, AccountStatus.ACTIVE);
+        assertThat(this.users.setContentApprover(creator, true)).isTrue();
+        String token = session(admin, Role.ADMIN);
+        assertThat(deactivate(token, creator)).isEqualTo(204);
+        assertThat(
+                        this.mongo
+                                .findById(
+                                        new org.bson.types.ObjectId(creator),
+                                        Document.class,
+                                        "users")
+                                .containsKey("contentApprover"))
+                .isFalse();
+        assertThat(reactivate(token, creator)).isEqualTo(204);
+        assertThat(this.users.findById(creator).orElseThrow().contentApprover()).isFalse();
+    }
 }

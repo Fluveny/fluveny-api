@@ -45,11 +45,21 @@ public interface UserStore {
     /**
      * Muda o status da conta da equipe de {@code from} para {@code to}, numa atualização
      * condicional (história 4.3): só se ela é {@code ADMIN} ou {@code CONTENT_CREATOR} e ainda está
-     * em {@code from}.
+     * em {@code from}. Para {@code DEACTIVATED}, tira também a marca de Aprovador de conteúdo
+     * (história 8.9) na mesma escrita.
      *
      * @return {@code true} se a conta cumpria as condições e mudou
      */
     boolean changeStaffStatus(String id, AccountStatus from, AccountStatus to);
+
+    /**
+     * Marca ou desmarca a conta como Aprovadora de conteúdo (história 8.9, AD-12), numa atualização
+     * condicional: só se ela é {@code ADMIN} ou {@code CONTENT_CREATOR} e está {@code ACTIVE} ou
+     * {@code INVITED}. Repetir o mesmo valor conta como sucesso.
+     *
+     * @return {@code true} se a conta cumpria as condições
+     */
+    boolean setContentApprover(String id, boolean contentApprover);
 
     /**
      * Ativa a conta convidada (história 4.1): numa só atualização condicional, só se ela ainda está
@@ -137,8 +147,9 @@ public interface UserStore {
 
     /**
      * Para o carregador local: cria a conta do e-mail ou atualiza senha, nome, pronomes, papel,
-     * status, país e {@code emailVerifiedAt} dela, zera o {@code pendingEmail}, sem trocar o {@code
-     * metricsId} nem o {@code createdAt}.
+     * status, país e {@code emailVerifiedAt} dela (o {@code contentApprover} só na criação, e só
+     * quando {@code true}), zera o {@code pendingEmail}, sem trocar o {@code metricsId} nem o
+     * {@code createdAt}.
      */
     void upsertByEmail(User user);
 }

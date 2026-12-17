@@ -144,7 +144,12 @@ public class Sessions implements SessionAuthenticator {
             this.store.renew(tokenHash, renewedUntil);
         }
         return new AuthenticatedSession(
-                user.get().userId(), user.get().role(), renewedUntil, user.get().metricsId());
+                user.get().userId(),
+                user.get().role(),
+                renewedUntil,
+                user.get().metricsId(),
+                user.get().contentApprover(),
+                user.get().name());
     }
 
     private Instant now() {

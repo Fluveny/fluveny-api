@@ -23,6 +23,9 @@ import com.fluveny.fluveny_backend.content.publication.CanonicalJson;
 import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion;
 import com.fluveny.fluveny_backend.content.publication.PublishUnitVersion.TypeCheck;
 import com.fluveny.fluveny_backend.content.publication.UnitBundle;
+import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionActor;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.fluveny.fluveny_backend.platform.DeployTokenTest;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
@@ -228,6 +231,195 @@ class ContentDraftIT {
 
     private long count(String kind) {
         return this.mongo.getCollection("unit_drafts").countDocuments(new Document("kind", kind));
+    }
+
+    // --- gerar, aprovar e publicar (história 8.9) ---
+
+    @Autowired private UnitVersionStore versionStore;
+
+    private String generate(String token) throws Exception {
+        String draftToken =
+                json(read(DRAFT, token).andExpect(status().isOk()))
+                        .at("/data/draftToken")
+                        .asString();
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("draftRevision", 1);
+        body.put("draftToken", draftToken);
+        return json(this.mvc
+                        .perform(
+                                post(DRAFT + "/versions")
+                                        .cookie(new Cookie("fluveny_session", token))
+                                        .header("X-Fluveny-Client", "web")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(body.toString()))
+                        .andExpect(status().isCreated()))
+                .at("/data/versionId")
+                .asString();
+    }
+
+    private ResultActions importVersion(String canonicalJson, String versionId) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("canonicalJson", canonicalJson);
+        body.put("versionId", versionId);
+        ObjectNode approval = body.putObject("approval");
+        approval.putObject("approvedBy").put("id", "approver-1").put("name", "Letras");
+        approval.put("approvedAt", "2026-12-01T10:00:00.123Z");
+        return this.mvc.perform(
+                post("/api/v1/admin/content/units/unit-1/versions/import")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body.toString()));
+    }
+
+    /** A importação contra o Mongo: a versão gravada leva a aprovação da entrada. */
+    @Test
+    void theImportStoresTheApprovalFromTheInput() throws Exception {
+        String canonical = CanonicalJson.of(fixture("valid"));
+        String versionId = CanonicalJson.sha256Id(canonical);
+        importVersion(canonical, versionId).andExpect(status().isNoContent());
+
+        Document stored = this.mongo.findById(versionId, Document.class, "unit_versions");
+        Document approval = stored.get("approval", Document.class);
+        assertThat(approval.get("approvedBy", Document.class).getString("id"))
+                .isEqualTo("approver-1");
+        assertThat(approval.get("approvedBy", Document.class).getString("name"))
+                .isEqualTo("Letras");
+        assertThat(approval.getDate("approvedAt").toInstant())
+                .isEqualTo(Instant.parse("2026-12-01T10:00:00.123Z"));
+        assertThat(stored.getString("canonicalJson")).isEqualTo(canonical);
+        Document pointer = this.mongo.findById("unit-1", Document.class, "unit_pointers");
+        assertThat(pointer.getString("publishedVersionId")).isEqualTo(versionId);
+    }
+
+    /** Uma aprovação gravada que não se lê nunca vale como ausente nem como aprovada. */
+    @Test
+    void anUnreadableStoredApprovalIsNeverApproved() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String[] approver = account(Role.CONTENT_CREATOR);
+        this.mongo
+                .getCollection("users")
+                .updateOne(
+                        new Document("_id", new org.bson.types.ObjectId(approver[0])),
+                        new Document("$set", new Document("contentApprover", true)));
+        String versionId = generate(approver[1]);
+        this.mongo
+                .getCollection("unit_versions")
+                .updateOne(
+                        new Document("_id", versionId),
+                        new Document("$set", new Document("approval", new Document("x", 1))));
+        String canonical =
+                this.mongo
+                        .findById(versionId, Document.class, "unit_versions")
+                        .getString("canonicalJson");
+
+        this.mvc
+                .perform(
+                        post(DRAFT + "/versions/" + versionId + "/approve")
+                                .cookie(new Cookie("fluveny_session", approver[1]))
+                                .header("X-Fluveny-Client", "web"))
+                .andExpect(status().isInternalServerError());
+        this.mvc
+                .perform(
+                        post(DRAFT + "/versions/" + versionId + "/publish")
+                                .cookie(new Cookie("fluveny_session", approver[1]))
+                                .header("X-Fluveny-Client", "web"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERSION_NOT_APPROVED"));
+        this.mvc
+                .perform(
+                        get("/api/v1/admin/content/units/unit-1/versions/" + versionId + "/export")
+                                .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERSION_NOT_APPROVED"));
+        importVersion(canonical, versionId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERSION_NOT_APPROVED"));
+        assertThat(this.mongo.findById("unit-1", Document.class, "unit_pointers")).isNull();
+    }
+
+    /**
+     * A aprovação é append-only no documento da versão: o JSON canônico e o hash não mudam, a
+     * segunda aprovação não troca a primeira, e o ponteiro só se move para a versão aprovada.
+     */
+    @Test
+    void theApprovalIsAppendOnlyAndNeverChangesTheCanonicalJson() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String[] creator = account(Role.CONTENT_CREATOR);
+        assertThat(this.users.setContentApprover(creator[0], true)).isTrue();
+        String versionId = generate(creator[1]);
+        Document before = this.mongo.findById(versionId, Document.class, "unit_versions");
+        assertThat(before.get("createdBy", Document.class).getString("id")).isEqualTo(creator[0]);
+        assertThat(before.containsKey("approval")).isFalse();
+        // O hash da versão gerada do rascunho é o da publicação do mesmo pacote (1.7).
+        assertThat(versionId).isEqualTo(CanonicalJson.sha256Id(CanonicalJson.of(fixture("valid"))));
+
+        this.mvc
+                .perform(
+                        post(DRAFT + "/versions/" + versionId + "/publish")
+                                .cookie(new Cookie("fluveny_session", creator[1]))
+                                .header("X-Fluveny-Client", "web"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERSION_NOT_APPROVED"));
+        assertThat(this.mongo.findById("unit-1", Document.class, "unit_pointers")).isNull();
+
+        this.mvc
+                .perform(
+                        post(DRAFT + "/versions/" + versionId + "/approve")
+                                .cookie(new Cookie("fluveny_session", creator[1]))
+                                .header("X-Fluveny-Client", "web"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approvedBy.id").value(creator[0]))
+                .andExpect(jsonPath("$.data.approvedBy.name").value("Letras"));
+        Document after = this.mongo.findById(versionId, Document.class, "unit_versions");
+        assertThat(after.getString("canonicalJson")).isEqualTo(before.getString("canonicalJson"));
+        assertThat(after.getDate("createdAt")).isEqualTo(before.getDate("createdAt"));
+        assertThat(after.get("createdBy")).isEqualTo(before.get("createdBy"));
+        assertThat(CanonicalJson.sha256Id(after.getString("canonicalJson"))).isEqualTo(versionId);
+        Document approval = after.get("approval", Document.class);
+        assertThat(approval).isNotNull();
+
+        // A escrita condicional nunca troca a aprovação gravada.
+        assertThat(
+                        this.versionStore.approveIfAbsent(
+                                versionId,
+                                new VersionApproval(
+                                        new VersionActor("outra", "Outra"), Instant.now())))
+                .isFalse();
+        assertThat(this.mongo.findById(versionId, Document.class, "unit_versions").get("approval"))
+                .isEqualTo(approval);
+        assertThat(this.versionStore.findById(versionId).orElseThrow().approval().approvedBy().id())
+                .isEqualTo(creator[0]);
+
+        this.mvc
+                .perform(
+                        post(DRAFT + "/versions/" + versionId + "/publish")
+                                .cookie(new Cookie("fluveny_session", creator[1]))
+                                .header("X-Fluveny-Client", "web"))
+                .andExpect(status().isNoContent());
+        assertThat(
+                        this.mongo
+                                .findById("unit-1", Document.class, "unit_pointers")
+                                .getString("publishedVersionId"))
+                .isEqualTo(versionId);
+    }
+
+    /** Duas aprovações ao mesmo tempo: uma grava, e as duas respondem a mesma aprovação. */
+    @Test
+    void concurrentApprovalsKeepOneRecord() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String[] creator = account(Role.CONTENT_CREATOR);
+        String versionId = generate(creator[1]);
+        List<Boolean> results =
+                java.util.stream.IntStream.range(0, 8)
+                        .parallel()
+                        .mapToObj(i ->
+                                this.versionStore.approveIfAbsent(
+                                        versionId,
+                                        new VersionApproval(
+                                                new VersionActor("a" + i, null),
+                                                Instant.now().truncatedTo(ChronoUnit.MILLIS))))
+                        .toList();
+        assertThat(results).containsOnlyOnce(true);
     }
 
     // --- imagem remota (história 8.6) ---

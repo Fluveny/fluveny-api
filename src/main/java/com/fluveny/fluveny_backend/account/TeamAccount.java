@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
  * @param email o e-mail da conta, normalizado
  * @param role o papel: {@code ADMIN} ou {@code CONTENT_CREATOR}
  * @param status {@code INVITED} (convite enviado), {@code ACTIVE} ou {@code DEACTIVATED}
+ * @param contentApprover se a conta é Aprovadora de conteúdo (história 8.9, AD-12)
  */
 @Schema(name = "TeamAccount")
 public record TeamAccount(
@@ -19,11 +20,18 @@ public record TeamAccount(
         @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) String name,
         @Schema(requiredMode = RequiredMode.REQUIRED) String email,
         @Schema(requiredMode = RequiredMode.REQUIRED) StaffRole role,
-        @Schema(requiredMode = RequiredMode.REQUIRED) AccountStatus status) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) AccountStatus status,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean contentApprover) {
 
     /** Sem nome nem e-mail. */
     @Override
     public String toString() {
-        return "TeamAccount[role=" + this.role + ", status=" + this.status + "]";
+        return "TeamAccount[role="
+                + this.role
+                + ", status="
+                + this.status
+                + ", contentApprover="
+                + this.contentApprover
+                + "]";
     }
 }

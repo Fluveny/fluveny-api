@@ -18,6 +18,7 @@ import com.fluveny.fluveny_backend.content.publication.UnitPointer;
 import com.fluveny.fluveny_backend.content.publication.UnitPointerStore;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionStore;
+import com.fluveny.fluveny_backend.content.publication.VersionApproval;
 import com.fluveny.fluveny_backend.learning.visitor.FirstAttempt;
 import com.fluveny.fluveny_backend.learning.visitor.VisitorAttemptStore;
 import com.fluveny.fluveny_backend.metrics.EventType;
@@ -651,6 +652,11 @@ abstract class StudentLearningTestSupport {
                 public boolean insertIfAbsent(UnitVersion version) {
                     return InMemoryLearning.this.versions.putIfAbsent(version.id(), version)
                             == null;
+                }
+
+                @Override
+                public boolean approveIfAbsent(String id, VersionApproval approval) {
+                    return false;
                 }
 
                 @Override

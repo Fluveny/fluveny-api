@@ -16,6 +16,16 @@ public interface UnitVersionStore {
 
     Optional<UnitVersion> findById(String id);
 
+    /**
+     * Grava o registro de aprovação da versão (história 8.9), só se ela ainda não tem um: a escrita
+     * condicional nunca troca uma aprovação gravada, nem em duas aprovações simultâneas. O JSON
+     * canônico e o resto do documento não mudam.
+     *
+     * @return {@code true} se gravou agora; {@code false} se a versão não existe ou já tinha
+     *     aprovação
+     */
+    boolean approveIfAbsent(String id, VersionApproval approval);
+
     List<UnitVersion> findAllById(Collection<String> ids);
 
     /**
