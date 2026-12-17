@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.content;
 
 import com.fluveny.fluveny_backend.content.activity.ContentText;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -14,6 +15,8 @@ import java.util.Optional;
  * @param stages os Estágios na ordem do conteúdo; vazio na Unidade "em breve"
  * @param badges o catálogo de Badges da versão publicada (história 3.9, AD-9); vazio sem {@code
  *     badges[]} no {@code unit.json}
+ * @param remoteMedia as imagens {@code remote} do catálogo de mídia da versão, por {@code mediaKey}
+ *     (história 8.6); as {@code bundled} ficam de fora
  */
 public record UnitStructure(
         String unitKey,
@@ -21,19 +24,32 @@ public record UnitStructure(
         int order,
         ContentText title,
         List<Stage> stages,
-        List<Badge> badges) {
+        List<Badge> badges,
+        Map<String, RemoteMedia> remoteMedia) {
 
     public UnitStructure {
         Objects.requireNonNull(unitKey, "unitKey");
         Objects.requireNonNull(versionId, "versionId");
         stages = List.copyOf(stages);
         badges = List.copyOf(badges);
+        remoteMedia = Map.copyOf(remoteMedia);
+    }
+
+    /** Sem imagens {@code remote}. */
+    public UnitStructure(
+            String unitKey,
+            String versionId,
+            int order,
+            ContentText title,
+            List<Stage> stages,
+            List<Badge> badges) {
+        this(unitKey, versionId, order, title, stages, badges, Map.of());
     }
 
     /** Sem catálogo de Badges. */
     public UnitStructure(
             String unitKey, String versionId, int order, ContentText title, List<Stage> stages) {
-        this(unitKey, versionId, order, title, stages, List.of());
+        this(unitKey, versionId, order, title, stages, List.of(), Map.of());
     }
 
     /** Unidade publicada sem Estágios ("em breve"). */

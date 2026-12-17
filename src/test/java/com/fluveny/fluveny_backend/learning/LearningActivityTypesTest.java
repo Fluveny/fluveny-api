@@ -144,7 +144,8 @@ class LearningActivityTypesTest {
                         tuple("choice:guesswho", "0.2.0"),
                         tuple("speech:personalized", "0.3.0"),
                         tuple("gaps:profile", "0.3.0"),
-                        tuple("choice:personalized", "0.3.0"));
+                        tuple("choice:personalized", "0.3.0"),
+                        tuple("media:remote", "0.4.0"));
         assertThat(ChoiceActivity.variantSupportType("qa")).isNull();
         assertThat(ChoiceActivity.variantSupportType("vocab")).isNull();
         assertThat(ChoiceActivity.variantSupportType(null)).isNull();
@@ -194,11 +195,22 @@ class LearningActivityTypesTest {
      */
     @Test
     void theVennComesLastSinceTheAppTagV030AndHasNoCompletion() {
-        assertThat(new LearningActivityTypes().activityTypes().getLast())
+        List<ActivityTypeSupport> all = new LearningActivityTypes().activityTypes();
+        assertThat(all.get(all.size() - 2))
                 .isEqualTo(new ActivityTypeSupport(VennActivity.TYPE, "0.3.0"));
         for (Outcome outcome : Outcome.values()) {
             assertThat(LearningActivityTypes.allowsCompletion(VennActivity.TYPE, outcome))
                     .isFalse();
         }
+    }
+
+    /**
+     * História 8.6: a imagem enviada pelo Painel tem a entrada {@code media:remote}, a última, com
+     * a tag v0.4.0 do App que a renderiza (a da 8.6b).
+     */
+    @Test
+    void theRemoteImageHasItsEntrySinceTheAppTagV040() {
+        assertThat(new LearningActivityTypes().activityTypes().getLast())
+                .isEqualTo(new ActivityTypeSupport("media:remote", "0.4.0"));
     }
 }

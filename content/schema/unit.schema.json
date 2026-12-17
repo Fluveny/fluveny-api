@@ -35,7 +35,7 @@
   },
   "$defs": {
     "badge": {
-      "description": "Um Badge do catálogo: chave estável, nome e critério em inglês (o Aluno vê), a arte pelo mediaKey (imagem que vem no App) e a regra que o concede.",
+      "description": "Um Badge do catálogo: chave estável, nome e critério em inglês (o Aluno vê), a arte pelo mediaKey (imagem que vem no App ou enviada pelo Painel) e a regra que o concede.",
       "type": "object",
       "additionalProperties": false,
       "required": ["badgeKey", "name", "mediaKey", "criteria", "rule"],

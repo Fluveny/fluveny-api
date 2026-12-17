@@ -226,8 +226,10 @@ class ProblemFormatTest {
     }
 
     @Test
-    void uploadTooLargeIsPayloadTooLarge() throws Exception {
-        expectProblem(this.mvc.perform(get("/test/open/too-large")), 413, "PAYLOAD_TOO_LARGE");
+    void uploadTooLargeIsMediaTooLarge() throws Exception {
+        // O único envio multipart é o de imagem do rascunho (8.6): passar do teto do
+        // multipart responde como imagem grande demais.
+        expectProblem(this.mvc.perform(get("/test/open/too-large")), 422, "MEDIA_TOO_LARGE");
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.fluveny.fluveny_backend.learning.student;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;
+import java.util.Map;
 
 /**
  * O resumo da Unidade concluída (história 3.9, FR-12, UX-DR49): a tela de conclusão com o Badge.
@@ -15,6 +17,8 @@ import java.time.Instant;
  * @param skippedCount as Atividades puladas, gravadas na conclusão
  * @param studyTimeMs a soma dos tempos gravados, em milissegundos
  * @param badge o Badge da conclusão; ausente se ele ainda não foi gravado
+ * @param media a arte do Badge, se foi enviada pelo Painel ({@code source: remote}, história 8.6),
+ *     por {@code mediaKey}; vazio sem ela
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "StudentUnitSummary")
@@ -44,4 +48,10 @@ public record StudentUnitSummary(
                         description =
                                 "O Badge da conclusão da Unidade. Ausente se a gravação dele"
                                         + " falhou; a próxima leitura tenta de novo.")
-                StudentBadge badge) {}
+                StudentBadge badge,
+        @Schema(
+                        requiredMode = RequiredMode.REQUIRED,
+                        description =
+                                "A arte do Badge, se foi enviada pelo Painel (source remote), por"
+                                        + " mediaKey, com a URL; vazio se ela vem no App.")
+                Map<String, RemoteMedia> media) {}

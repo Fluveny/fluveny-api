@@ -115,6 +115,29 @@ class MongoUnitDraftStore implements UnitDraftStore {
     }
 
     @Override
+    public Optional<UnitDraftEntry> updateMediaIfRevision(
+            String id, long expectedRevision, String media, String updatedBy, Instant updatedAt) {
+        Document updated =
+                this.mongo.findAndModify(
+                        Query.query(
+                                Criteria.where("_id")
+                                        .is(id)
+                                        .and("kind")
+                                        .is(DraftKind.UNIT.name())
+                                        .and("revision")
+                                        .is(expectedRevision)),
+                        new Update()
+                                .set("media", media)
+                                .set("revision", expectedRevision + 1)
+                                .set("updatedBy", updatedBy)
+                                .set("updatedAt", Date.from(updatedAt)),
+                        FindAndModifyOptions.options().returnNew(true),
+                        Document.class,
+                        COLLECTION);
+        return Optional.ofNullable(updated).map(MongoUnitDraftStore::toEntry);
+    }
+
+    @Override
     public Optional<UnitDraftEntry> insertStage(
             UnitDraftEntry stage,
             long unitRevision,

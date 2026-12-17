@@ -430,6 +430,34 @@ class ContentPublicationIT {
     }
 
     /**
+     * História 8.6: a imagem enviada pelo Painel ({@code source: remote}) depende de {@code
+     * media:remote} (tag v0.4.0 no source real), acima do mínimo 0.0.0 do teste: a publicação a
+     * recusa, com um erro por {@code mediaKey} em {@code media.json}.
+     */
+    @Test
+    void aRemoteImageAboveTheMinAppVersionIs422AndNothingIsStored() throws Exception {
+        ObjectNode bundle = validBundle();
+        ((ObjectNode) bundle.get("media"))
+                .putObject("flag-brazil")
+                .put("kind", "image")
+                .put("source", "remote")
+                .put("url", "https://media.example.com/media/unit-1/flag-brazil-abc.png")
+                .put("alt", "The flag of Brazil.");
+        publish(UNIT, bundle)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_ACTIVITY_TYPE"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].file").value("media.json"))
+                .andExpect(jsonPath("$.errors[0].pointer").value("/flag-brazil"))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value(
+                                        "A imagem enviada pelo Painel só é renderizada a partir do"
+                                                + " App 0.4.0, acima do mínimo 0.0.0."));
+        assertThat(versions()).isZero();
+    }
+
+    /**
      * História 3.1: V/F e Guess Who dependem de {@code choice:<variant>} em {@code /api/v1/meta},
      * sem {@code sinceAppVersion} na fonte de teste (o caminho nulo do portão; em produção têm a
      * tag v0.2.0), então a publicação os recusa com o App mínimo; Q&A depende só de {@code choice}.

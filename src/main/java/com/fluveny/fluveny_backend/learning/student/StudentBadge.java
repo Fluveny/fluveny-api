@@ -8,7 +8,8 @@ import java.time.Instant;
  * Um Badge do Aluno (história 3.9, AD-9), como foi concedido: nome, arte e critério copiados do
  * catálogo na concessão, em inglês.
  *
- * @param mediaKey a arte, que vem no App
+ * @param mediaKey a arte: no App ({@code bundled}) ou em {@code media} ({@code remote}, história
+ *     8.6)
  * @param criteria o critério, como o Aluno lê
  * @param earnedAt quando foi concedido
  */

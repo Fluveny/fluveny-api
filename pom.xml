@@ -22,6 +22,7 @@
 		<json-schema-validator.version>3.0.9</json-schema-validator.version>
 		<spotless.version>3.11.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
+		<awssdk.version>2.61.2</awssdk.version>
 	</properties>
 
 	<dependencyManagement>
@@ -30,6 +31,13 @@
 				<groupId>org.springframework.modulith</groupId>
 				<artifactId>spring-modulith-bom</artifactId>
 				<version>${spring-modulith.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${awssdk.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
@@ -79,6 +87,19 @@
 			<groupId>com.networknt</groupId>
 			<artifactId>json-schema-validator</artifactId>
 			<version>${json-schema-validator.version}</version>
+		</dependency>
+
+		<!-- Imagens do editor no bucket (história 8.6, [ASSUMPTION: Cloudflare R2]) pela API S3. Só
+		     o cliente síncrono: o cliente HTTP assíncrono (Netty) fica de fora. -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
 		<dependency>

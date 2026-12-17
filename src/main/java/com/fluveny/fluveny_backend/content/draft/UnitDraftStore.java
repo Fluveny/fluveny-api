@@ -35,6 +35,16 @@ public interface UnitDraftStore {
             String id, long expectedRevision, String json, String updatedBy, Instant updatedAt);
 
     /**
+     * Troca o catálogo de mídia da parte {@link DraftKind#UNIT} (história 8.6) só se a revisão
+     * gravada for {@code expectedRevision}, numa operação atômica do Mongo; a revisão sobe 1 e o
+     * JSON da Unidade não muda.
+     *
+     * @return a parte gravada, ou vazio se ela não existe ou a revisão é outra
+     */
+    Optional<UnitDraftEntry> updateMediaIfRevision(
+            String id, long expectedRevision, String media, String updatedBy, Instant updatedAt);
+
+    /**
      * Cria um Estágio (história 8.2), numa transação: troca o JSON da Unidade (com o {@code
      * stageKey} novo no fim de {@code stages}) só se a revisão dela for {@code unitRevision},
      * subindo-a 1, e insere o Estágio.

@@ -13,10 +13,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * As regras da Leitura (história 3.3): exatamente uma forma e {@code signature} só com {@code
  * paragraphs} ({@code READING_SHAPE_MISMATCH}), {@code alt} obrigatório no cartaz (schema), mídia
- * do cartaz como imagem bundled ({@code MEDIA_NOT_BUNDLED_IMAGE}), {@code posterKey} e {@code
- * entryKey} únicos na lista ({@code DUPLICATE_KEY}) e expressão existente ({@code INVALID_MARKUP}).
- * A Leitura de uma fixture de fidelidade entra no fim do Estágio {@code s2-where-from} da fixture
- * {@code valid}.
+ * do cartaz como imagem ({@code MEDIA_NOT_IMAGE}), {@code posterKey} e {@code entryKey} únicos na
+ * lista ({@code DUPLICATE_KEY}) e expressão existente ({@code INVALID_MARKUP}). A Leitura de uma
+ * fixture de fidelidade entra no fim do Estágio {@code s2-where-from} da fixture {@code valid}.
  */
 class ReadingRulesTest {
 
@@ -107,9 +106,9 @@ class ReadingRulesTest {
     }
 
     @Test
-    void posterMediaMustBeABundledImage() throws Exception {
+    void posterMediaMustBeAnImage() throws Exception {
         for (String[] media :
-                List.of(new String[] {"image", "remote"}, new String[] {"video", "bundled"})) {
+                List.of(new String[] {"video", "bundled"}, new String[] {"audio", "remote"})) {
             add("posters");
             ObjectNode entry = ((ObjectNode) this.bundle.get("media")).putObject("test-person");
             entry.put("kind", media[0]).put("source", media[1]);
@@ -124,12 +123,12 @@ class ReadingRulesTest {
                                     S2,
                                     this.at + "/posters/0/mediaKey",
                                     "test-person",
-                                    ContentRule.MEDIA_NOT_BUNDLED_IMAGE),
+                                    ContentRule.MEDIA_NOT_IMAGE),
                             tuple(
                                     S2,
                                     this.at + "/posters/1/mediaKey",
                                     "test-person",
-                                    ContentRule.MEDIA_NOT_BUNDLED_IMAGE));
+                                    ContentRule.MEDIA_NOT_IMAGE));
         }
     }
 

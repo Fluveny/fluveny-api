@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Códigos, títulos e {@link ApiException} (AD-11, Loop 1 da história 1.2). */
@@ -120,5 +123,20 @@ class ErrorContractTest {
         assertThat(response.getContentAsString())
                 .contains("\"code\":\"NOT_FOUND\"")
                 .doesNotContain("instance");
+    }
+
+    @Test
+    void aFileOverTheMultipartLimitIsMediaTooLarge() throws Exception {
+        ResponseEntity<Object> response =
+                new ProblemHandler()
+                        .handleException(
+                                new MaxUploadSizeExceededException(4 * 1024 * 1024),
+                                new ServletWebRequest(
+                                        new MockHttpServletRequest("POST", "/x"),
+                                        new MockHttpServletResponse()));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
+        assertThat(((ProblemDetail) response.getBody()).getProperties())
+                .containsEntry("code", "MEDIA_TOO_LARGE");
     }
 }

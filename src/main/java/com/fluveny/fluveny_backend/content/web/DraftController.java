@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.content.web;
 
+import com.fluveny.fluveny_backend.content.draft.DraftImages;
 import com.fluveny.fluveny_backend.content.draft.DraftKeys;
 import com.fluveny.fluveny_backend.content.draft.DraftViews;
 import com.fluveny.fluveny_backend.content.draft.UnitDrafts;
@@ -7,7 +8,9 @@ import com.fluveny.fluveny_backend.platform.security.RequiresRole;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import com.fluveny.fluveny_backend.platform.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,8 +21,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,8 +33,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -63,8 +70,11 @@ class DraftController {
 
     private final UnitDrafts drafts;
 
-    DraftController(UnitDrafts drafts) {
+    private final DraftImages images;
+
+    DraftController(UnitDrafts drafts, DraftImages images) {
         this.drafts = drafts;
+        this.images = images;
     }
 
     @Operation(
@@ -316,6 +326,80 @@ class DraftController {
         return ApiResponse.of(
                 this.drafts.newKeys(unitKey, body.prefix(), body.count(), body.avoid()));
     }
+
+    @Operation(
+            operationId = "uploadDraftImage",
+            description =
+                    "Envia uma imagem nova (história 8.6), em multipart: file, alt (texto"
+                            + " alternativo padrão, em inglês, de 1 a 200 caracteres), prefix"
+                            + " (opcional, o começo do mediaKey em kebab-case; ausente, image) e"
+                            + " revision (a revisão lida da Unidade). O arquivo é validado pelo"
+                            + " conteúdo, não pela extensão nem pelo Content-Type: PNG, JPEG ou"
+                            + " WebP, até 1 MiB, cada lado de 64 a 2048 px. Grava no bucket com"
+                            + " cache imutável, gera o mediaKey e acrescenta {kind: image, source:"
+                            + " remote, url, alt} ao catálogo do rascunho; a revisão da Unidade"
+                            + " sobe 1. Nada é apagado nem sobrescrito no bucket. Outro formato:"
+                            + " 422 MEDIA_TYPE_UNSUPPORTED; mais de 1 MiB: 422 MEDIA_TOO_LARGE;"
+                            + " lado fora da faixa: 422 MEDIA_DIMENSIONS; alt vazio ou longo,"
+                            + " prefix inválido ou sem file ou revision: 400 VALIDATION_FAILED."
+                            + " Sem bucket configurado: 503 MEDIA_STORAGE_DISABLED. Revisão velha:"
+                            + " 409 DRAFT_CONFLICT, com a Unidade atual em current (um objeto já"
+                            + " enviado fica órfão no bucket). Unidade sem rascunho: 404"
+                            + " DRAFT_NOT_FOUND. Com a sessão do navegador (cookie), exige"
+                            + " X-Fluveny-Client."
+                            + ACCESS,
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            content =
+                                    @Content(
+                                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                                            schema = @Schema(implementation = ImageUpload.class))))
+    @PostMapping(path = "/{unitKey}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<DraftViews.MediaUploaded> uploadImage(
+            @PathVariable String unitKey,
+            @Parameter(hidden = true) @RequestPart("file") MultipartFile file,
+            @Parameter(hidden = true) @RequestParam long revision,
+            @Parameter(hidden = true) @RequestParam(required = false) String alt,
+            @Parameter(hidden = true) @RequestParam(required = false) String prefix)
+            throws IOException {
+        return ApiResponse.of(this.images.upload(unitKey, revision, alt, prefix, file.getBytes()));
+    }
+
+    /**
+     * O formulário multipart do envio de imagem, só para o contrato: a rota lê cada campo.
+     *
+     * @param file a imagem
+     * @param revision a revisão lida da Unidade
+     * @param alt o texto alternativo padrão, em inglês
+     * @param prefix o começo do {@code mediaKey}
+     */
+    @Schema(name = "DraftImageUpload")
+    record ImageUpload(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            type = "string",
+                            format = "binary",
+                            description = "PNG, JPEG ou WebP, até 1 MiB, lados de 64 a 2048 px.")
+                    String file,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "A revisão lida da Unidade.")
+                    long revision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            minLength = 1,
+                            maxLength = DraftImages.ALT_MAX,
+                            description =
+                                    "O texto alternativo padrão, em inglês; o conteúdo continua"
+                                            + " com o próprio alt onde usa a imagem.")
+                    String alt,
+            @Schema(
+                            maxLength = DraftKeys.SLUG_MAX,
+                            pattern = DraftKeys.KEY_PREFIX,
+                            description = "O começo do mediaKey, em kebab-case; ausente, image.")
+                    String prefix) {}
 
     /**
      * @param prefix o começo da chave, em kebab-case (ex. {@code item}, {@code option})

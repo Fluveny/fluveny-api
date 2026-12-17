@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.learning;
 
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.activity.AvatarActivity;
 import com.fluveny.fluveny_backend.content.activity.BuildActivity;
 import com.fluveny.fluveny_backend.content.activity.CardsActivity;
@@ -56,6 +57,12 @@ public class LearningActivityTypes implements ActivityTypeSource {
      * e a Escolha corrigida pelo gosto ({@code choice:personalized}).
      */
     static final String APP_0_3_0 = "0.3.0";
+
+    /**
+     * A tag {@code v0.4.0} do {@code fluveny-app} (história 8.6b): a primeira versão do App que
+     * renderiza a imagem enviada pelo Painel ({@code media:remote}).
+     */
+    static final String APP_0_4_0 = "0.4.0";
 
     /**
      * As conclusões ({@code completions}) que cada Tipo aceita (histórias 1.13 a 1.19, 3.2 a 3.5 e
@@ -119,7 +126,10 @@ public class LearningActivityTypes implements ActivityTypeSource {
                 // v0.3.0 do App.
                 new ActivityTypeSupport(ChoiceActivity.PERSONALIZED_SUPPORT_TYPE, APP_0_3_0),
                 // História 3.11: o Diagrama de Venn, com a tag v0.3.0 do App.
-                new ActivityTypeSupport(VennActivity.TYPE, APP_0_3_0));
+                new ActivityTypeSupport(VennActivity.TYPE, APP_0_3_0),
+                // História 8.6: a imagem enviada pelo Painel (source remote), que não é Tipo; a
+                // publicação a recusa enquanto o App mínimo for anterior ao 0.4.0.
+                new ActivityTypeSupport(RemoteMedia.SUPPORT_TYPE, APP_0_4_0));
     }
 
     /** Os Tipos com regra de conclusão; o teste confere que batem com {@link #activityTypes()}. */

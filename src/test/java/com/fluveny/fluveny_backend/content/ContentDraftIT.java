@@ -3,6 +3,7 @@ package com.fluveny.fluveny_backend.content;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,6 +27,7 @@ import com.fluveny.fluveny_backend.platform.DeployTokenTest;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,6 +53,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -78,7 +81,9 @@ import tools.jackson.databind.node.ObjectNode;
         properties = {
             "fluveny.content.drafts-enabled=true",
             "fluveny.mail.dispatch.enabled=false",
-            "fluveny.app.min-version=0.3.0"
+            "fluveny.app.min-version=0.3.0",
+            "fluveny.media.storage=local",
+            "fluveny.media.public-base-url=https://media.example.com"
         })
 class ContentDraftIT {
 
@@ -92,9 +97,20 @@ class ContentDraftIT {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+    private static final Path MEDIA_DIR = mediaDir();
+
+    private static Path mediaDir() {
+        try {
+            return Files.createTempDirectory("fluveny-media-it");
+        } catch (java.io.IOException ex) {
+            throw new java.io.UncheckedIOException(ex);
+        }
+    }
+
     @DynamicPropertySource
     static void tokenHash(DynamicPropertyRegistry registry) {
         registry.add("FLUVENY_DEPLOY_TOKEN_SHA256", () -> DeployTokenTest.sha256Hex(TOKEN));
+        registry.add("fluveny.media.local-dir", MEDIA_DIR::toString);
     }
 
     @Autowired private MockMvc mvc;
@@ -212,6 +228,83 @@ class ContentDraftIT {
 
     private long count(String kind) {
         return this.mongo.getCollection("unit_drafts").countDocuments(new Document("kind", kind));
+    }
+
+    // --- imagem remota (história 8.6) ---
+
+    @Test
+    void anUploadedImageUsedByAChoiceReachesTheStudentWithItsUrl() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        String token = account(Role.CONTENT_CREATOR)[1];
+        byte[] png = DraftRoutesTest.png(800, 600);
+        JsonNode uploaded =
+                json(
+                        this.mvc
+                                .perform(
+                                        multipart(DRAFT + "/media")
+                                                .file(
+                                                        new MockMultipartFile(
+                                                                "file",
+                                                                "cat.png",
+                                                                "image/png",
+                                                                png))
+                                                .param("revision", "1")
+                                                .param("alt", "A cat.")
+                                                .cookie(new Cookie("fluveny_session", token))
+                                                .header("X-Fluveny-Client", "web"))
+                                .andExpect(status().isCreated()));
+        String mediaKey = uploaded.at("/data/mediaKey").asString();
+        String url = uploaded.at("/data/catalog/" + mediaKey + "/url").asString();
+        assertThat(url).startsWith("https://media.example.com/media/unit-1/" + mediaKey + "-");
+        String objectKey = url.substring("https://media.example.com/".length());
+        // A imagem regravada, sem metadados: decodifica com o mesmo tamanho.
+        assertThat(javax.imageio.ImageIO.read(MEDIA_DIR.resolve(objectKey).toFile()).getWidth())
+                .isEqualTo(800);
+        Document unit = this.mongo.findById("unit-1:unit:unit-1", Document.class, "unit_drafts");
+        assertThat(((Number) unit.get("revision")).longValue()).isEqualTo(2);
+
+        ObjectNode flags =
+                (ObjectNode)
+                        fixture("valid").get("stages").get(1).get("activities").get(0).deepCopy();
+        ((ObjectNode) flags.get("items").get(0).get("options").get(0)).put("mediaKey", mediaKey);
+        save("s2-flags", 1, flags, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.problems").isEmpty());
+        this.publisher.publish("unit-1", this.drafts.bundle("unit-1"), true, TypeCheck.SKIP);
+
+        String student = account(Role.STUDENT)[1];
+        this.mvc
+                .perform(
+                        get("/api/v1/units/unit-1/stages/s2-where-from")
+                                .header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.media.length()").value(1))
+                .andExpect(jsonPath("$.data.media['" + mediaKey + "'].url").value(url))
+                .andExpect(jsonPath("$.data.media['flag-japan']").doesNotExist());
+    }
+
+    /**
+     * A troca condicional do catálogo (história 8.6): com revisão velha ou num {@code _id} que não
+     * é parte Unidade, nada é gravado.
+     */
+    @Test
+    void theCatalogUpdateNeedsTheRevisionAndTheUnitPart() throws Exception {
+        importDraft(fixture("valid")).andExpect(status().isCreated());
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Document unitBefore =
+                this.mongo.findById("unit-1:unit:unit-1", Document.class, "unit_drafts");
+        Document stageBefore =
+                this.mongo.findById("unit-1:stage:s1-meet-alex", Document.class, "unit_drafts");
+
+        assertThat(this.store.updateMediaIfRevision("unit-1:unit:unit-1", 7, "{}", "x", now))
+                .isEmpty();
+        assertThat(this.store.updateMediaIfRevision("unit-1:stage:s1-meet-alex", 1, "{}", "x", now))
+                .isEmpty();
+
+        assertThat(this.mongo.findById("unit-1:unit:unit-1", Document.class, "unit_drafts"))
+                .isEqualTo(unitBefore);
+        assertThat(this.mongo.findById("unit-1:stage:s1-meet-alex", Document.class, "unit_drafts"))
+                .isEqualTo(stageBefore);
     }
 
     // --- importação ---

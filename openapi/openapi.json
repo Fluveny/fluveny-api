@@ -365,6 +365,18 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseDraftMediaUploaded" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DraftMediaUploaded"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseDraftNewKey" : {
         "properties" : {
           "data" : {
@@ -1672,6 +1684,34 @@
         "required" : [ "lineKey", "speaker", "text" ],
         "type" : "object"
       },
+      "DraftImageUpload" : {
+        "properties" : {
+          "alt" : {
+            "description" : "O texto alternativo padrão, em inglês; o conteúdo continua com o próprio alt onde usa a imagem.",
+            "maxLength" : 200,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "file" : {
+            "description" : "PNG, JPEG ou WebP, até 1 MiB, lados de 64 a 2048 px.",
+            "format" : "binary",
+            "type" : "string"
+          },
+          "prefix" : {
+            "description" : "O começo do mediaKey, em kebab-case; ausente, image.",
+            "maxLength" : 24,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "revision" : {
+            "description" : "A revisão lida da Unidade.",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "alt", "file", "revision" ],
+        "type" : "object"
+      },
       "DraftKeyCreate" : {
         "properties" : {
           "avoid" : {
@@ -1699,6 +1739,31 @@
           }
         },
         "required" : [ "prefix" ],
+        "type" : "object"
+      },
+      "DraftMediaUploaded" : {
+        "properties" : {
+          "catalog" : {
+            "description" : "O catálogo de mídia inteiro do rascunho, já com a imagem nova ({kind: image, source: remote, url, alt}), como o catalog do GET."
+          },
+          "mediaKey" : {
+            "description" : "O mediaKey novo, gerado pelo servidor.",
+            "type" : "string"
+          },
+          "problems" : {
+            "description" : "As pendências do rascunho inteiro depois do envio.",
+            "items" : {
+              "$ref" : "#/components/schemas/ContentProblem"
+            },
+            "type" : "array"
+          },
+          "unitRevision" : {
+            "description" : "A revisão da Unidade depois do envio (o envio a sobe).",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "catalog", "mediaKey", "problems", "unitRevision" ],
         "type" : "object"
       },
       "DraftNewKey" : {
@@ -2437,6 +2502,13 @@
           "criteria" : {
             "type" : "string"
           },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "A arte enviada pelo Painel (source remote), por mediaKey, com a URL; vazio quando a arte vem no App (bundled).",
+            "type" : "object"
+          },
           "mediaKey" : {
             "type" : "string"
           },
@@ -2447,7 +2519,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "badgeKey", "criteria", "mediaKey", "name", "unitKey" ],
+        "required" : [ "badgeKey", "criteria", "media", "mediaKey", "name", "unitKey" ],
         "type" : "object"
       },
       "PasswordRecoveryRequest" : {
@@ -2803,6 +2875,15 @@
           }
         },
         "required" : [ "alt", "mediaKey", "name", "posterKey", "text" ],
+        "type" : "object"
+      },
+      "RemoteMediaStudentView" : {
+        "properties" : {
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "url" ],
         "type" : "object"
       },
       "RequestEmailChange" : {
@@ -3247,6 +3328,13 @@
             "$ref" : "#/components/schemas/ContentText",
             "description" : "A frase do resumo do fim do Estágio, crua (pode ter placeholders e variantes he/she/they). Só quando o conteúdo tem."
           },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "As imagens enviadas pelo Painel (source remote) que as Atividades do Estágio usam, por mediaKey, com a URL. Imagens que vêm no App (bundled) não aparecem: o App as resolve pelo registro local.",
+            "type" : "object"
+          },
           "stageKey" : {
             "type" : "string"
           },
@@ -3257,7 +3345,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "activities", "stageKey", "title", "versionId" ],
+        "required" : [ "activities", "media", "stageKey", "title", "versionId" ],
         "type" : "object"
       },
       "StageSummaryStudentView" : {
@@ -3411,9 +3499,16 @@
               "$ref" : "#/components/schemas/BadgeCatalogEntry"
             },
             "type" : "array"
+          },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "As artes enviadas pelo Painel (source remote) dos Badges, por mediaKey, com a URL. As que vêm no App (bundled) não aparecem.",
+            "type" : "object"
           }
         },
-        "required" : [ "badges", "catalog" ],
+        "required" : [ "badges", "catalog", "media" ],
         "type" : "object"
       },
       "StudentCompletion" : {
@@ -3717,6 +3812,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "media" : {
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/RemoteMediaStudentView"
+            },
+            "description" : "A arte do Badge, se foi enviada pelo Painel (source remote), por mediaKey, com a URL; vazio se ela vem no App.",
+            "type" : "object"
+          },
           "skippedCount" : {
             "description" : "As Atividades puladas da Unidade, contadas na conclusão (as mesmas do Badge).",
             "format" : "int32",
@@ -3740,7 +3842,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "completedAt", "skippedCount", "studyTimeMs", "unitKey", "versionId", "xpAwarded" ],
+        "required" : [ "completedAt", "media", "skippedCount", "studyTimeMs", "unitKey", "versionId", "xpAwarded" ],
         "type" : "object"
       },
       "SurveyAnswer" : {
@@ -3966,6 +4068,9 @@
       },
       "UnitDraft" : {
         "properties" : {
+          "catalog" : {
+            "description" : "O catálogo de mídia inteiro do rascunho (história 8.6): mediaKey → {kind, source, url?, alt?}, inclusive as imagens enviadas que nenhuma Atividade usa ainda."
+          },
           "media" : {
             "description" : "As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação."
           },
@@ -4001,7 +4106,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "media", "problems", "revision", "stages", "unit", "unitKey", "updatedAt", "updatedBy" ],
+        "required" : [ "catalog", "media", "problems", "revision", "stages", "unit", "unitKey", "updatedAt", "updatedBy" ],
         "type" : "object"
       },
       "UnitDraftCreate" : {
@@ -4805,6 +4910,43 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "content-drafts" ]
+      }
+    },
+    "/api/v1/admin/content/drafts/{unitKey}/media" : {
+      "post" : {
+        "description" : "Envia uma imagem nova (história 8.6), em multipart: file, alt (texto alternativo padrão, em inglês, de 1 a 200 caracteres), prefix (opcional, o começo do mediaKey em kebab-case; ausente, image) e revision (a revisão lida da Unidade). O arquivo é validado pelo conteúdo, não pela extensão nem pelo Content-Type: PNG, JPEG ou WebP, até 1 MiB, cada lado de 64 a 2048 px. Grava no bucket com cache imutável, gera o mediaKey e acrescenta {kind: image, source: remote, url, alt} ao catálogo do rascunho; a revisão da Unidade sobe 1. Nada é apagado nem sobrescrito no bucket. Outro formato: 422 MEDIA_TYPE_UNSUPPORTED; mais de 1 MiB: 422 MEDIA_TOO_LARGE; lado fora da faixa: 422 MEDIA_DIMENSIONS; alt vazio ou longo, prefix inválido ou sem file ou revision: 400 VALIDATION_FAILED. Sem bucket configurado: 503 MEDIA_STORAGE_DISABLED. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current (um objeto já enviado fica órfão no bucket). Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED.",
+        "operationId" : "uploadDraftImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "unitKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DraftImageUpload"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDraftMediaUploaded"
+                }
+              }
+            },
+            "description" : "Created"
           }
         },
         "tags" : [ "content-drafts" ]

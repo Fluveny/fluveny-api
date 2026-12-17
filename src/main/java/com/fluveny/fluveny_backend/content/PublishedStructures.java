@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.content;
 
 import com.fluveny.fluveny_backend.content.publication.PublishedUnits;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,14 @@ public class PublishedStructures {
     /** As Unidades publicadas, por {@code order}. */
     public List<UnitStructure> units() {
         return this.published.structures();
+    }
+
+    /**
+     * As imagens {@code remote} de todas as versões da Unidade, por {@code mediaKey}, a mais
+     * recente primeiro (história 8.6): a arte de um Badge ganho que saiu da versão publicada.
+     */
+    public Map<String, RemoteMedia> remoteMedia(String unitKey) {
+        return this.published.remoteMediaOfAllVersions(unitKey);
     }
 
     /** A Unidade publicada; vazio se ela não tem versão publicada. */

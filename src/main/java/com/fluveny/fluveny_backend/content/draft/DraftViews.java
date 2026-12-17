@@ -52,6 +52,15 @@ public final class DraftViews {
                     JsonNode media,
             @Schema(
                             requiredMode = RequiredMode.REQUIRED,
+                            implementation = Object.class,
+                            description =
+                                    "O catálogo de mídia inteiro do rascunho (história 8.6):"
+                                            + " mediaKey → {kind, source, url?, alt?}, inclusive"
+                                            + " as imagens enviadas que nenhuma Atividade usa"
+                                            + " ainda.")
+                    JsonNode catalog,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
                             description =
                                     "As pendências de validação do rascunho remontado; vazia"
                                             + " quando ele pode virar versão.")
@@ -161,6 +170,29 @@ public final class DraftViews {
                                             + " fora de avoid, de toda chave do rascunho e das"
                                             + " versões da Unidade.")
                     List<String> keys) {}
+
+    @Schema(name = "DraftMediaUploaded")
+    public record MediaUploaded(
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "O mediaKey novo, gerado pelo servidor.")
+                    String mediaKey,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            implementation = Object.class,
+                            description =
+                                    "O catálogo de mídia inteiro do rascunho, já com a imagem nova"
+                                            + " ({kind: image, source: remote, url, alt}), como o"
+                                            + " catalog do GET.")
+                    JsonNode catalog,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "A revisão da Unidade depois do envio (o envio a sobe).")
+                    long unitRevision,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description = "As pendências do rascunho inteiro depois do envio.")
+                    List<ContentProblem> problems) {}
 
     @Schema(name = "ContentEditorSchema")
     public record EditorSchema(

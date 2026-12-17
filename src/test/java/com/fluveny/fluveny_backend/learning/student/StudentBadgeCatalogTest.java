@@ -78,6 +78,7 @@ class StudentBadgeCatalogTest extends StudentLearningTestSupport {
         first.andExpect(jsonPath("$.data.newBadges[0].unitKey").value("unit-1"))
                 .andExpect(jsonPath("$.data.newBadges[0].name").value("Sharp Mind"))
                 .andExpect(jsonPath("$.data.newBadges[0].mediaKey").value("badge-campus-explorer"))
+                .andExpect(jsonPath("$.data.newBadges[0].media").isEmpty())
                 .andExpect(
                         jsonPath("$.data.newBadges[0].criteria")
                                 .value("Get an activity right on the first try."));
@@ -191,6 +192,27 @@ class StudentBadgeCatalogTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.catalog[3].earned").value(true))
                 .andExpect(jsonPath("$.data.catalog[3].earnedAt").value("2026-11-23T12:00:30Z"))
                 .andExpect(jsonPath("$.data.catalog[4].earned").value(false));
+    }
+
+    @Test
+    void aBundledArtHasNoMediaAndARemoteArtComesWithItsUrl() throws Exception {
+        read(BADGES).andExpect(jsonPath("$.data.media").isEmpty());
+        String url =
+                "https://media.example.com/media/unit-1/badge-campus-explorer-0a1b2c3d4e5f.png";
+        ObjectNode bundle = BadgeCatalogFixture.withSpineCatalog(validBundle());
+        ((ObjectNode) bundle.get("media"))
+                .putObject("badge-campus-explorer")
+                .put("kind", "image")
+                .put("source", "remote")
+                .put("url", url)
+                .put("alt", "A campus badge.");
+        this.versionId = publish(bundle);
+        send(ATTEMPTS, allRight()).andExpect(status().isOk());
+
+        read(BADGES)
+                .andExpect(jsonPath("$.data.media.length()").value(1))
+                .andExpect(jsonPath("$.data.media['badge-campus-explorer'].url").value(url))
+                .andExpect(jsonPath("$.data.media['badge-campus-explorer'].alt").doesNotExist());
     }
 
     @Test

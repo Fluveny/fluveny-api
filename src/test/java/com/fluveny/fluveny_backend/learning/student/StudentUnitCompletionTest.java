@@ -330,7 +330,35 @@ class StudentUnitCompletionTest extends StudentLearningTestSupport {
                 .andExpect(jsonPath("$.data.badge.name").value("Campus Explorer"))
                 .andExpect(jsonPath("$.data.badge.mediaKey").value("badge-campus-explorer"))
                 .andExpect(jsonPath("$.data.badge.criteria").value("Finish every stage of Unit 1."))
-                .andExpect(jsonPath("$.data.badge.earnedAt").value("2026-11-23T12:00:30Z"));
+                .andExpect(jsonPath("$.data.badge.earnedAt").value("2026-11-23T12:00:30Z"))
+                // A arte vem no App (bundled): sem URL.
+                .andExpect(jsonPath("$.data.media").isEmpty());
+    }
+
+    /** História 8.6: com a arte do Badge enviada pelo Painel, o resumo traz a URL dela. */
+    @Test
+    void theUnitSummaryCarriesTheUrlOfARemoteBadgeArt() throws Exception {
+        String url =
+                "https://media.example.com/media/unit-1/badge-campus-explorer-0a1b2c3d4e5f.png";
+        ObjectNode bundle = validBundle();
+        ((ObjectNode) bundle.get("media"))
+                .putObject("badge-campus-explorer")
+                .put("kind", "image")
+                .put("source", "remote")
+                .put("url", url)
+                .put("alt", "A campus badge.");
+        this.versionId = publish(bundle);
+        completeStageOne();
+        send(ATTEMPTS, flags("brazil"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.newBadges[0].media['badge-campus-explorer'].url")
+                                .value(url));
+
+        read(UNIT_SUMMARY)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.media.length()").value(1))
+                .andExpect(jsonPath("$.data.media['badge-campus-explorer'].url").value(url));
     }
 
     @Test

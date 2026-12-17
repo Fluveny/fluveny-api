@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.content.publication;
 
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.activity.ChoiceActivity;
 import com.fluveny.fluveny_backend.content.activity.FreeActivity;
 import com.fluveny.fluveny_backend.content.activity.GapsActivity;
@@ -202,7 +203,9 @@ public class PublishUnitVersion {
      * com {@code profile: true} ou item com {@code personalized} e a Resposta Livre com item do
      * Extra Help com {@code personalized}, também a entrada {@code gaps:profile} (história 3.7),
      * com um erro por campo; a Escolha com item com {@code personalized}, também a entrada {@code
-     * choice:personalized} (história 3.8), com um erro por item.
+     * choice:personalized} (história 3.8), com um erro por item; cada imagem {@code remote} do
+     * catálogo do pacote, também a entrada {@code media:remote} (história 8.6), com um erro por
+     * {@code mediaKey} em {@code media.json}.
      */
     private void checkTypes(String unitKey, JsonNode bundle) {
         Map<String, String> since = sinceVersions();
@@ -265,6 +268,22 @@ public class PublishUnitVersion {
                                         "UNSUPPORTED_ACTIVITY_TYPE",
                                         profileMessage(field, version, min)));
                     }
+                }
+            }
+        }
+        // História 8.6: a imagem enviada pelo Painel (source remote) só a partir do App que a
+        // renderiza.
+        for (var entry : bundle.path("media").properties()) {
+            if ("remote".equals(entry.getValue().path("source").asString(null))) {
+                String version = since.get(RemoteMedia.SUPPORT_TYPE);
+                if (version == null || !atMost(version, min)) {
+                    problems.add(
+                            new ContentProblem(
+                                    "media.json",
+                                    "/" + entry.getKey(),
+                                    null,
+                                    "UNSUPPORTED_ACTIVITY_TYPE",
+                                    remoteMessage(version, min)));
                 }
             }
         }
@@ -354,6 +373,19 @@ public class PublishUnitVersion {
                         + "): nenhuma versão do App o renderiza."
                 : subject
                         + " só é renderizado a partir do App "
+                        + version
+                        + ", acima do mínimo "
+                        + min
+                        + ".";
+    }
+
+    /** O detalhe da recusa de uma imagem {@code remote} (história 8.6). */
+    private static String remoteMessage(String version, String min) {
+        return (version == null)
+                ? "A imagem enviada pelo Painel ainda não tem sinceAppVersion ("
+                        + RemoteMedia.SUPPORT_TYPE
+                        + "): nenhuma versão do App a renderiza."
+                : "A imagem enviada pelo Painel só é renderizada a partir do App "
                         + version
                         + ", acima do mínimo "
                         + min

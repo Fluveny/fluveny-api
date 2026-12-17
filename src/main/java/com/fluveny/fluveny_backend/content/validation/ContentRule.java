@@ -160,10 +160,10 @@ public enum ContentRule {
 
     /**
      * Mídia de opção da Escolha (história 3.1), de cartaz da Leitura (história 3.3) ou do Badge
-     * (história 3.9) que não é imagem que vem no App ({@code kind} diferente de {@code image} ou
-     * {@code source} diferente de {@code bundled}).
+     * (história 3.9) que não é imagem ({@code kind} diferente de {@code image}). Desde a história
+     * 8.6 vale {@code source} {@code bundled} (vem no App) ou {@code remote} (enviada pelo Painel).
      */
-    MEDIA_NOT_BUNDLED_IMAGE,
+    MEDIA_NOT_IMAGE,
 
     /** Texto com variantes de pronome sem uma das três ({@code he}, {@code she}, {@code they}). */
     PRONOUN_VARIANTS_MISSING,

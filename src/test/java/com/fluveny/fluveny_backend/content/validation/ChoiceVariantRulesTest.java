@@ -10,8 +10,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * As regras da Escolha por {@code variant} (história 3.1): a forma das opções de cada variante, o
- * {@code alt} de toda opção com imagem e a mídia da opção como imagem bundled. Parte da Escolha
- * {@code s2-flags} da fixture {@code valid}.
+ * {@code alt} de toda opção com imagem e a mídia da opção como imagem (bundled ou remote). Parte da
+ * Escolha {@code s2-flags} da fixture {@code valid}.
  */
 class ChoiceVariantRulesTest {
 
@@ -156,9 +156,21 @@ class ChoiceVariantRulesTest {
     }
 
     @Test
-    void optionMediaMustBeABundledImage() throws Exception {
+    void aRemoteImageIsAcceptedOnAnOption() throws Exception {
+        flags();
+        ((ObjectNode) this.bundle.get("media"))
+                .putObject("flag-brazil")
+                .put("kind", "image")
+                .put("source", "remote")
+                .put("url", "https://cdn.example.com/media/unit-1/flag-brazil-0a1b2c3d4e5f.png")
+                .put("alt", "The flag of Brazil.");
+        assertThat(errors()).isEmpty();
+    }
+
+    @Test
+    void optionMediaMustBeAnImage() throws Exception {
         for (String[] media :
-                List.of(new String[] {"image", "remote"}, new String[] {"video", "bundled"})) {
+                List.of(new String[] {"video", "bundled"}, new String[] {"audio", "remote"})) {
             flags();
             ObjectNode entry = ((ObjectNode) this.bundle.get("media")).putObject("flag-brazil");
             entry.put("kind", media[0]).put("source", media[1]);
@@ -173,7 +185,7 @@ class ChoiceVariantRulesTest {
                                     S2,
                                     ITEM + "/options/0/mediaKey",
                                     "flag-brazil",
-                                    ContentRule.MEDIA_NOT_BUNDLED_IMAGE));
+                                    ContentRule.MEDIA_NOT_IMAGE));
         }
     }
 

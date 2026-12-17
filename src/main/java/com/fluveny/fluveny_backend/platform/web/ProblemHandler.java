@@ -32,6 +32,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -48,7 +49,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *
  * <p>Status: só o 500 vai para o log e o Sentry; outro status (um 503 de timeout, um
  * {@code @ResponseStatus}) sai com o próprio código e título. Parâmetro, cabeçalho ou parte
- * obrigatórios que faltam viram {@code VALIDATION_FAILED} com o nome em {@code errors}.
+ * obrigatórios que faltam viram {@code VALIDATION_FAILED} com o nome em {@code errors}. O arquivo
+ * acima do limite do multipart vira {@code 422 MEDIA_TOO_LARGE} (história 8.6), não 413.
  */
 @RestControllerAdvice
 class ProblemHandler extends ResponseEntityExceptionHandler {
@@ -149,6 +151,12 @@ class ProblemHandler extends ResponseEntityExceptionHandler {
                     case MissingServletRequestParameterException e -> missing(e.getParameterName());
                     case MissingRequestHeaderException e -> missing(e.getHeaderName());
                     case MissingServletRequestPartException e -> missing(e.getRequestPartName());
+                    // O arquivo acima do limite do multipart (só o envio de imagem, história 8.6).
+                    case MaxUploadSizeExceededException e ->
+                            Problems.of(
+                                    HttpStatus.UNPROCESSABLE_CONTENT,
+                                    "MEDIA_TOO_LARGE",
+                                    "O arquivo passa do limite de envio.");
                     // JSON malformado: não há campo a apontar, então errors vem vazio.
                     case HttpMessageNotReadableException e -> validationFailed(List.of());
                     default ->

@@ -174,12 +174,11 @@ class BadgeRulesTest {
     }
 
     @Test
-    void theArtIsABundledImage() {
+    void theArtIsAnImage() {
         ((ObjectNode) this.bundle.get("media").get("badge-campus-explorer")).put("kind", "video");
         assertThat(errors())
                 .extracting(ContentError::file, ContentError::pointer, ContentError::rule)
-                .containsExactly(
-                        tuple(UNIT, "/badges/0/mediaKey", ContentRule.MEDIA_NOT_BUNDLED_IMAGE));
+                .containsExactly(tuple(UNIT, "/badges/0/mediaKey", ContentRule.MEDIA_NOT_IMAGE));
     }
 
     @Test

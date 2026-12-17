@@ -194,7 +194,22 @@ public class UnitDrafts {
                 unit.updatedAt(),
                 assembled.stages(),
                 assembled.bundle().get("media"),
+                catalog(unit),
                 problems(unitKey, assembled.bundle()));
+    }
+
+    /**
+     * O catálogo de mídia inteiro do rascunho (história 8.6), inclusive o que ninguém usa. Sem
+     * catálogo, ou com um que não é objeto, vale vazio.
+     */
+    static ObjectNode catalog(UnitDraftEntry unit) {
+        JsonNode media = (unit.media() == null) ? null : parse(unit.media());
+        return (media instanceof ObjectNode object) ? object : MAPPER.createObjectNode();
+    }
+
+    /** As pendências do rascunho remontado agora. */
+    List<ContentProblem> problemsOf(String unitKey) {
+        return problems(unitKey, assemble(unitKey, this.store.findByUnit(unitKey)).bundle());
     }
 
     /**
@@ -887,7 +902,7 @@ public class UnitDrafts {
         return UnitDraftEntry.id(unitKey, DraftKind.UNIT, unitKey);
     }
 
-    private ApiException unitConflict(String unitKey, long revision) {
+    ApiException unitConflict(String unitKey, long revision) {
         UnitDraftEntry current = this.store.findById(unitId(unitKey)).orElse(null);
         if (current == null) {
             return draftNotFound();
@@ -1004,7 +1019,8 @@ public class UnitDrafts {
     /**
      * Remonta o pacote pela ordem de {@code unit.stages} e de cada {@code stage.activities}, como o
      * {@link UnitBundle#fromDirectory}: chave repetida conta uma vez, e parte que falta fica de
-     * fora (a validação aponta). A mídia é a da importação, só com as entradas referenciadas.
+     * fora (a validação aponta). A mídia é a do catálogo do rascunho (a da importação mais as
+     * imagens enviadas, história 8.6), só com as entradas referenciadas.
      */
     private static Assembled assemble(String unitKey, List<UnitDraftEntry> entries) {
         UnitDraftEntry unitEntry = null;
@@ -1052,8 +1068,7 @@ public class UnitDrafts {
                             stageEntry.updatedAt(),
                             activityViews));
         }
-        JsonNode catalog =
-                (unitEntry.media() == null) ? MAPPER.createObjectNode() : parse(unitEntry.media());
+        JsonNode catalog = catalog(unitEntry);
         List<JsonNode> documents = new ArrayList<>();
         documents.add(unit);
         stages.forEach(documents::add);
@@ -1091,7 +1106,7 @@ public class UnitDrafts {
                 entry.updatedAt());
     }
 
-    private void requireEnabled() {
+    void requireEnabled() {
         if (!enabled()) {
             throw new ApiException(
                     HttpStatus.NOT_FOUND,

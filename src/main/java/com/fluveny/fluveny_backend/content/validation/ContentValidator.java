@@ -688,10 +688,11 @@ public final class ContentValidator {
     /**
      * O catálogo de Badges do {@code unit.json} (história 3.9, AD-9): no máximo um Badge {@code
      * UNIT_COMPLETED} ({@code DUPLICATE_BADGE_RULE}, ponteiro em cada {@code rule} repetida), e a
-     * arte é imagem que vem no App ({@code MEDIA_NOT_BUNDLED_IMAGE}). {@code badgeKey} repetido é
-     * {@code DUPLICATE_KEY} ({@link #LIST_SCOPED_KEYS}); {@code mediaKey} fora do manifesto, {@code
-     * MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema. O {@code stageKey} da regra
-     * precisa estar em {@code stages} da Unidade ({@code BADGE_STAGE_NOT_FOUND}, história 3.15).
+     * arte é imagem, do App ou enviada pelo Painel ({@code MEDIA_NOT_IMAGE}). {@code badgeKey}
+     * repetido é {@code DUPLICATE_KEY} ({@link #LIST_SCOPED_KEYS}); {@code mediaKey} fora do
+     * manifesto, {@code MEDIA_NOT_FOUND}; {@code rule} desconhecida, erro de schema. O {@code
+     * stageKey} da regra precisa estar em {@code stages} da Unidade ({@code BADGE_STAGE_NOT_FOUND},
+     * história 3.15).
      */
     private static void checkBadges(
             JsonNode unit,
@@ -723,15 +724,13 @@ public final class ContentValidator {
             }
             JsonNode mediaKey = badge.path("mediaKey");
             JsonNode entry = mediaKey.isString() ? media.get(mediaKey.asString()) : null;
-            if (entry != null
-                    && (!"image".equals(entry.path("kind").asString(null))
-                            || !"bundled".equals(entry.path("source").asString(null)))) {
+            if (entry != null && !"image".equals(entry.path("kind").asString(null))) {
                 report.add(
                         unitFile,
                         "/badges/" + i + "/mediaKey",
                         mediaKey.asString(),
-                        ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
-                        "A arte do Badge precisa ser kind image e source bundled.");
+                        ContentRule.MEDIA_NOT_IMAGE,
+                        "A arte do Badge precisa ser kind image.");
             }
         }
         if (unitCompleted.size() > 1) {
@@ -1147,9 +1146,9 @@ public final class ContentValidator {
     }
 
     /**
-     * Mídia da opção da Escolha (história 3.1): o {@code mediaKey} aponta para uma imagem que vem
-     * no App ({@code kind: image}, {@code source: bundled}). {@code mediaKey} fora do manifesto já
-     * é {@code MEDIA_NOT_FOUND}.
+     * Mídia da opção da Escolha (história 3.1): o {@code mediaKey} aponta para uma imagem ({@code
+     * kind: image}), que vem no App ({@code bundled}) ou foi enviada pelo Painel ({@code remote},
+     * história 8.6). {@code mediaKey} fora do manifesto já é {@code MEDIA_NOT_FOUND}.
      */
     private static void checkChoiceMedia(
             JsonNode activity,
@@ -1176,23 +1175,22 @@ public final class ContentValidator {
                 if (entry == null) {
                     continue;
                 }
-                if (!"image".equals(entry.path("kind").asString(null))
-                        || !"bundled".equals(entry.path("source").asString(null))) {
+                if (!"image".equals(entry.path("kind").asString(null))) {
                     report.add(
                             file,
                             pointer + "/items/" + i + "/options/" + j + "/mediaKey",
                             mediaKey.asString(),
-                            ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
-                            "A mídia da opção da Escolha precisa ser kind image e source bundled.");
+                            ContentRule.MEDIA_NOT_IMAGE,
+                            "A mídia da opção da Escolha precisa ser kind image.");
                 }
             }
         }
     }
 
     /**
-     * Mídia do cartaz da Leitura (história 3.3): o {@code mediaKey} aponta para uma imagem que vem
-     * no App ({@code kind: image}, {@code source: bundled}). {@code mediaKey} fora do manifesto já
-     * é {@code MEDIA_NOT_FOUND}.
+     * Mídia do cartaz da Leitura (história 3.3): o {@code mediaKey} aponta para uma imagem ({@code
+     * kind: image}), que vem no App ({@code bundled}) ou foi enviada pelo Painel ({@code remote},
+     * história 8.6). {@code mediaKey} fora do manifesto já é {@code MEDIA_NOT_FOUND}.
      */
     private static void checkReadingMedia(
             JsonNode activity,
@@ -1214,14 +1212,13 @@ public final class ContentValidator {
             if (entry == null) {
                 continue;
             }
-            if (!"image".equals(entry.path("kind").asString(null))
-                    || !"bundled".equals(entry.path("source").asString(null))) {
+            if (!"image".equals(entry.path("kind").asString(null))) {
                 report.add(
                         file,
                         pointer + "/posters/" + i + "/mediaKey",
                         mediaKey.asString(),
-                        ContentRule.MEDIA_NOT_BUNDLED_IMAGE,
-                        "A mídia do cartaz da Leitura precisa ser kind image e source bundled.");
+                        ContentRule.MEDIA_NOT_IMAGE,
+                        "A mídia do cartaz da Leitura precisa ser kind image.");
             }
         }
     }

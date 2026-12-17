@@ -3,6 +3,8 @@ package com.fluveny.fluveny_backend.learning.student;
 import com.fluveny.fluveny_backend.account.StudentIdentities;
 import com.fluveny.fluveny_backend.account.StudentIdentity;
 import com.fluveny.fluveny_backend.content.ContentActivities;
+import com.fluveny.fluveny_backend.content.PublishedStructures;
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.activity.ContentText;
 import com.fluveny.fluveny_backend.content.activity.FreeActivity;
 import com.fluveny.fluveny_backend.content.render.PronounSet;
@@ -67,6 +69,8 @@ class StudentAttempts {
 
     private final Clock clock;
 
+    private final PublishedStructures structures;
+
     StudentAttempts(
             ContentActivities activities,
             ActivityResultStore store,
@@ -74,10 +78,12 @@ class StudentAttempts {
             StudentWriteLimit limit,
             MetricsPublisher metrics,
             StageSequence sequence,
-            Clock clock) {
+            Clock clock,
+            PublishedStructures structures) {
         this.activities = activities;
         this.store = store;
         this.identities = identities;
+        this.structures = structures;
         this.limit = limit;
         this.metrics = metrics;
         this.sequence = sequence;
@@ -252,7 +258,7 @@ class StudentAttempts {
                     this.sequence
                             .afterFirstRecord(userId, found.unitKey(), identity.metricsId())
                             .stream()
-                            .map(StudentAttempts::newBadge)
+                            .map(this::newBadge)
                             .toList();
             return new Recorded(first.xpAwarded(), badges);
         }
@@ -264,13 +270,16 @@ class StudentAttempts {
                         .orElse(0));
     }
 
-    private static NewBadge newBadge(EarnedBadge badge) {
+    /** O Badge novo, com a arte {@code remote} da Unidade dele (história 8.6). */
+    private NewBadge newBadge(EarnedBadge badge) {
         return new NewBadge(
                 badge.badgeKey(),
                 badge.unitKey(),
                 badge.name(),
                 badge.mediaKey(),
-                badge.criteria());
+                badge.criteria(),
+                RemoteMedia.pick(
+                        List.of(badge.mediaKey()), this.structures.remoteMedia(badge.unitKey())));
     }
 
     /**

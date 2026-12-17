@@ -2,6 +2,7 @@ package com.fluveny.fluveny_backend.learning.student;
 
 import com.fluveny.fluveny_backend.content.ContentActivities;
 import com.fluveny.fluveny_backend.content.PublishedStructures;
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.UnitStructure;
 import com.fluveny.fluveny_backend.learning.grading.Outcome;
 import com.fluveny.fluveny_backend.learning.visitor.FirstAttempt;
@@ -78,7 +79,8 @@ class VisitorBadgeGrants implements VisitorBadgeEvaluator {
                                 unit.unitKey(),
                                 badge.name(),
                                 badge.mediaKey(),
-                                badge.criteria()))
+                                badge.criteria(),
+                                RemoteMedia.pick(List.of(badge.mediaKey()), unit.remoteMedia())))
                 .toList();
     }
 

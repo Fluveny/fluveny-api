@@ -1,6 +1,7 @@
 package com.fluveny.fluveny_backend.learning.student;
 
 import com.fluveny.fluveny_backend.content.PublishedStructures;
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.UnitStructure;
 import com.fluveny.fluveny_backend.platform.web.ApiException;
 import java.util.ArrayList;
@@ -10,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -68,6 +71,7 @@ class StudentUnitSummaries {
             throw new ApiException(
                     HttpStatus.CONFLICT, UNIT_NOT_COMPLETED, "A Unidade ainda não foi concluída.");
         }
+        Optional<StudentBadge> badge = badgeOf(userId, unit).map(StudentBadge::of);
         Set<String> keys = StageSequence.publishedKeys(unit);
         long xp = 0;
         long studyTime = 0;
@@ -85,7 +89,9 @@ class StudentUnitSummaries {
                 StudentDashboards.average(all, unitKey, keys),
                 completion.skippedCount(),
                 studyTime,
-                badgeOf(userId, unit).map(StudentBadge::of).orElse(null));
+                badge.orElse(null),
+                RemoteMedia.pick(
+                        badge.map(StudentBadge::mediaKey).stream().toList(), unit.remoteMedia()));
     }
 
     /**
@@ -136,7 +142,21 @@ class StudentUnitSummaries {
                                 won.earnedAt()));
             }
         }
-        return new StudentBadges(earned.stream().map(StudentBadge::of).toList(), catalog);
+        // A arte de cada Badge vem da Unidade dele, da versão mais recente para a mais antiga.
+        Map<String, Map<String, RemoteMedia>> byUnit = new HashMap<>();
+        Map<String, RemoteMedia> media = new TreeMap<>();
+        BiConsumer<String, String> resolve =
+                (unitKey, mediaKey) -> {
+                    RemoteMedia found =
+                            byUnit.computeIfAbsent(unitKey, this.structures::remoteMedia)
+                                    .get(mediaKey);
+                    if (found != null) {
+                        media.putIfAbsent(mediaKey, found);
+                    }
+                };
+        earned.forEach(badge -> resolve.accept(badge.unitKey(), badge.mediaKey()));
+        catalog.forEach(entry -> resolve.accept(entry.unitKey(), entry.mediaKey()));
+        return new StudentBadges(earned.stream().map(StudentBadge::of).toList(), catalog, media);
     }
 
     /**

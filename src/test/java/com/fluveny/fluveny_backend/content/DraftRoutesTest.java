@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -24,6 +25,7 @@ import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.ActivityRemoval;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore.StageRemoval;
+import com.fluveny.fluveny_backend.content.media.MediaStorage;
 import com.fluveny.fluveny_backend.content.publication.UnitBundle;
 import com.fluveny.fluveny_backend.content.publication.UnitVersion;
 import com.fluveny.fluveny_backend.content.publication.UnitVersionMeta;
@@ -33,7 +35,11 @@ import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSource;
 import com.fluveny.fluveny_backend.platform.meta.ActivityTypeSupport;
 import com.fluveny.fluveny_backend.platform.security.Role;
 import jakarta.servlet.http.Cookie;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,6 +53,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -62,12 +69,15 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -127,6 +137,8 @@ class DraftRoutesTest {
 
     @Autowired private ScriptedSuffixes suffixes;
 
+    @Autowired private FakeMediaStorage media;
+
     @BeforeEach
     void reset() {
         this.accounts.clear();
@@ -134,8 +146,10 @@ class DraftRoutesTest {
         this.store.calls.set(0);
         this.store.insertActivityMisses.set(0);
         this.store.stageChangesOnRemove.set(0);
+        this.store.mediaUpdateMisses.set(0);
         this.versions.versions.clear();
         this.suffixes.reset();
+        this.media.reset();
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -159,6 +173,12 @@ class DraftRoutesTest {
             return new ScriptedSuffixes();
         }
 
+        @Bean
+        @Primary
+        FakeMediaStorage fakeMediaStorage() {
+            return new FakeMediaStorage();
+        }
+
         /**
          * Antes do source real (história 8.3): o Venn sem versão do App e o Swipe acima do mínimo
          * (0.3.0) não podem ser criados.
@@ -170,6 +190,38 @@ class DraftRoutesTest {
                     List.of(
                             new ActivityTypeSupport("venn", null),
                             new ActivityTypeSupport("swipe", "0.4.0"));
+        }
+    }
+
+    /** O bucket em memória (história 8.6): ligado por padrão, guarda cada objeto gravado. */
+    static class FakeMediaStorage implements MediaStorage {
+
+        static final String BASE = "https://media.example.com";
+
+        record Stored(byte[] bytes, String contentType) {}
+
+        final Map<String, Stored> objects = new ConcurrentHashMap<>();
+
+        volatile boolean enabled = true;
+
+        void reset() {
+            this.objects.clear();
+            this.enabled = true;
+        }
+
+        @Override
+        public boolean enabled() {
+            return this.enabled;
+        }
+
+        @Override
+        public void put(String objectKey, byte[] bytes, String contentType) {
+            this.objects.putIfAbsent(objectKey, new Stored(bytes, contentType));
+        }
+
+        @Override
+        public String url(String objectKey) {
+            return BASE + "/" + objectKey;
         }
     }
 
@@ -241,6 +293,9 @@ class DraftRoutesTest {
 
         final AtomicInteger calls = new AtomicInteger();
 
+        /** Quantas vezes {@code updateMediaIfRevision} perde a corrida (sem gravar nada). */
+        final AtomicInteger mediaUpdateMisses = new AtomicInteger();
+
         /** Quantas vezes {@code insertActivity} perde a corrida pelo Estágio (sem gravar nada). */
         final AtomicInteger insertActivityMisses = new AtomicInteger();
 
@@ -304,6 +359,31 @@ class DraftRoutesTest {
                             current.key(),
                             json,
                             current.media(),
+                            expectedRevision + 1,
+                            updatedBy,
+                            at);
+            this.entries.put(id, saved);
+            return Optional.of(saved);
+        }
+
+        @Override
+        public synchronized Optional<UnitDraftEntry> updateMediaIfRevision(
+                String id, long expectedRevision, String media, String updatedBy, Instant at) {
+            this.calls.incrementAndGet();
+            UnitDraftEntry current = this.entries.get(id);
+            if (this.mediaUpdateMisses.getAndUpdate(n -> Math.max(0, n - 1)) > 0
+                    || current == null
+                    || current.kind() != DraftKind.UNIT
+                    || current.revision() != expectedRevision) {
+                return Optional.empty();
+            }
+            UnitDraftEntry saved =
+                    new UnitDraftEntry(
+                            current.unitKey(),
+                            current.kind(),
+                            current.key(),
+                            current.json(),
+                            media,
                             expectedRevision + 1,
                             updatedBy,
                             at);
@@ -470,7 +550,8 @@ class DraftRoutesTest {
         return put(SAVE).contentType(MediaType.APPLICATION_JSON).content(body.toString());
     }
 
-    ResultActions asSession(MockHttpServletRequestBuilder request, String token) throws Exception {
+    ResultActions asSession(AbstractMockHttpServletRequestBuilder<?> request, String token)
+            throws Exception {
         return this.mvc.perform(
                 request.cookie(new Cookie("fluveny_session", token))
                         .header("X-Fluveny-Client", "web"));
@@ -517,17 +598,463 @@ class DraftRoutesTest {
                 delete(STAGE + "/activities/s1-greetings").param("revision", "1"));
     }
 
-    /** As rotas de apoio ao formulário da 8.4, com corpos válidos. */
-    static List<MockHttpServletRequestBuilder> editorRoutes() {
+    /** As rotas de apoio ao formulário da 8.4 e o envio de imagem da 8.6, com corpos válidos. */
+    static List<AbstractMockHttpServletRequestBuilder<?>> editorRoutes() throws Exception {
         return List.of(
                 get(SCHEMA),
                 post(DRAFT + "/keys")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"prefix\":\"item\"}"));
+                        .content("{\"prefix\":\"item\"}"),
+                upload(png(800, 600), Map.of("revision", "1", "alt", "A cat.")));
     }
 
-    static List<MockHttpServletRequestBuilder> allTeamRoutes() {
-        List<MockHttpServletRequestBuilder> routes = new ArrayList<>(unitAndStageRoutes());
+    // --- Imagens (história 8.6) ---
+
+    /** {@code POST .../media} em multipart, com o arquivo e os campos do formulário. */
+    static MockMultipartHttpServletRequestBuilder upload(byte[] file, Map<String, String> fields) {
+        MockMultipartHttpServletRequestBuilder request = multipart(DRAFT + "/media");
+        if (file != null) {
+            request.file(new MockMultipartFile("file", "picture.png", "image/png", file));
+        }
+        fields.forEach(request::param);
+        return request;
+    }
+
+    static byte[] png(int width, int height) throws Exception {
+        return image(width, height, "png");
+    }
+
+    static byte[] image(int width, int height, String format) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, 0x336699);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        assertThat(ImageIO.write(image, format, out)).isTrue();
+        return out.toByteArray();
+    }
+
+    ResultActions uploadAs(Role role, byte[] file, Map<String, String> fields) throws Exception {
+        return asSession(upload(file, fields), token(role));
+    }
+
+    private static String sha12(byte[] bytes) throws Exception {
+        return java.util.HexFormat.of()
+                .formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+                .substring(0, 12);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CONTENT_CREATOR", "ADMIN"})
+    void anImageGoesToTheBucketAndToTheCatalog(String role) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        byte[] file = png(800, 600);
+        uploadAs(Role.valueOf(role), file, Map.of("revision", "1", "alt", "  A red cat.  "))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mediaKey").value("image-a000"))
+                .andExpect(jsonPath("$.data.catalog['image-a000'].kind").value("image"))
+                .andExpect(jsonPath("$.data.catalog['image-a000'].source").value("remote"))
+                .andExpect(jsonPath("$.data.catalog['image-a000'].alt").value("A red cat."))
+                .andExpect(jsonPath("$.data.catalog['flag-brazil'].source").value("bundled"))
+                .andExpect(jsonPath("$.data.unitRevision").value(2))
+                .andExpect(jsonPath("$.data.problems").isEmpty());
+        // O objeto é a imagem regravada: a chave leva o sha256 dela, não o do arquivo enviado.
+        assertThat(this.media.objects).hasSize(1);
+        String objectKey = this.media.objects.keySet().iterator().next();
+        byte[] stored = this.media.objects.get(objectKey).bytes();
+        assertThat(objectKey).isEqualTo("media/unit-1/image-a000-" + sha12(stored) + ".png");
+        assertThat(this.media.objects.get(objectKey).contentType()).isEqualTo("image/png");
+        assertThat(ImageIO.read(new ByteArrayInputStream(stored)).getWidth()).isEqualTo(800);
+        String url = FakeMediaStorage.BASE + "/" + objectKey;
+        // O catálogo tem a imagem; a mídia do pacote, só quando alguma Atividade a usa.
+        asSession(get(DRAFT), token(Role.CONTENT_CREATOR))
+                .andExpect(jsonPath("$.data.revision").value(2))
+                .andExpect(jsonPath("$.data.catalog['image-a000'].url").value(url))
+                .andExpect(jsonPath("$.data.media['image-a000']").doesNotExist());
+    }
+
+    @Test
+    void anOptionThatUsesTheUploadedImageHasNoProblemAndTheBundleCarriesIt() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        uploadAs(Role.CONTENT_CREATOR, png(800, 600), Map.of("revision", "1", "alt", "A cat."))
+                .andExpect(status().isCreated());
+        ObjectNode flags =
+                (ObjectNode) validBundle().get("stages").get(1).get("activities").get(0).deepCopy();
+        ((ObjectNode) flags.get("items").get(0).get("options").get(0))
+                .put("mediaKey", "image-a000");
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("revision", 1);
+        body.set("activity", flags);
+        send(put(DRAFT + "/activities/s2-flags"), body.toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.problems").isEmpty());
+        asSession(get(DRAFT), token(Role.CONTENT_CREATOR))
+                .andExpect(jsonPath("$.data.media['image-a000'].source").value("remote"))
+                .andExpect(jsonPath("$.data.media['image-a000'].alt").value("A cat."))
+                .andExpect(jsonPath("$.data.media['flag-brazil']").doesNotExist());
+    }
+
+    @Test
+    void thePrefixStartsTheMediaKeyAndAJpegIsAccepted() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        uploadAs(
+                        Role.CONTENT_CREATOR,
+                        image(64, 2048, "jpg"),
+                        Map.of("revision", "1", "alt", "A flag.", "prefix", "flag-chile"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mediaKey").value("flag-chile-a000"));
+        FakeMediaStorage.Stored stored = this.media.objects.values().iterator().next();
+        assertThat(stored.contentType()).isEqualTo("image/jpeg");
+        assertThat(this.media.objects)
+                .containsOnlyKeys("media/unit-1/flag-chile-a000-" + sha12(stored.bytes()) + ".jpg");
+    }
+
+    @Test
+    void aWebpIsUnsupported() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, webp(), Map.of("revision", "1", "alt", "A poster.")),
+                422,
+                "MEDIA_TYPE_UNSUPPORTED");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    /** Um WebP sem perda mínimo (cabeçalho VP8L), suficiente para a assinatura. */
+    private static byte[] webp() {
+        byte[] b = new byte[30];
+        System.arraycopy("RIFF".getBytes(StandardCharsets.US_ASCII), 0, b, 0, 4);
+        b[4] = 22;
+        System.arraycopy("WEBPVP8L".getBytes(StandardCharsets.US_ASCII), 0, b, 8, 8);
+        b[16] = 10;
+        b[20] = 0x2F;
+        return b;
+    }
+
+    @Test
+    void aValidHeaderWithACorruptBodyIsUnsupported() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        for (String format : List.of("png", "jpg")) {
+            byte[] file = image(100, 100, format);
+            // Mantém a assinatura e o cabeçalho com o tamanho; o resto vira lixo.
+            int keep = format.equals("png") ? 33 : headerEnd(file);
+            for (int i = keep; i < file.length; i++) {
+                file[i] = (byte) 0x5A;
+            }
+            expectProblem(
+                    uploadAs(Role.CONTENT_CREATOR, file, Map.of("revision", "1", "alt", "A.")),
+                    422,
+                    "MEDIA_TYPE_UNSUPPORTED");
+        }
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    /** O fim do segmento SOF do JPEG: o que vem depois dele é corpo. */
+    private static int headerEnd(byte[] jpeg) {
+        int i = 2;
+        while (true) {
+            int marker = jpeg[i + 1] & 0xFF;
+            int length = ((jpeg[i + 2] & 0xFF) << 8) | (jpeg[i + 3] & 0xFF);
+            i += 2 + length;
+            if (marker == 0xC0) {
+                return i;
+            }
+        }
+    }
+
+    @Test
+    void aJpegWithHeightZeroIsADimensionProblem() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        byte[] file = image(100, 100, "jpg");
+        // Altura (2 bytes) logo depois do marcador, do tamanho e da precisão do SOF0.
+        int at = sofStart(file) + 5;
+        file[at] = 0;
+        file[at + 1] = 0;
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, file, Map.of("revision", "1", "alt", "A.")),
+                422,
+                "MEDIA_DIMENSIONS");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    private static int sofStart(byte[] jpeg) {
+        int i = 2;
+        while ((jpeg[i + 1] & 0xFF) != 0xC0) {
+            i += 2 + (((jpeg[i + 2] & 0xFF) << 8) | (jpeg[i + 3] & 0xFF));
+        }
+        return i;
+    }
+
+    @Test
+    void theExifOfAJpegIsRemoved() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        byte[] plain = image(100, 100, "jpg");
+        byte[] exif = "Exif\0\0MM\0*\0\0\0\bGPS-SECRET".getBytes(StandardCharsets.ISO_8859_1);
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        file.write(plain, 0, 2);
+        file.write(0xFF);
+        file.write(0xE1);
+        file.write((exif.length + 2) >> 8);
+        file.write((exif.length + 2) & 0xFF);
+        file.write(exif);
+        file.write(plain, 2, plain.length - 2);
+        assertThat(ImageIO.read(new ByteArrayInputStream(file.toByteArray()))).isNotNull();
+        uploadAs(Role.CONTENT_CREATOR, file.toByteArray(), Map.of("revision", "1", "alt", "A."))
+                .andExpect(status().isCreated());
+        String stored =
+                new String(
+                        this.media.objects.values().iterator().next().bytes(),
+                        StandardCharsets.ISO_8859_1);
+        assertThat(stored).doesNotContain("Exif").doesNotContain("GPS-SECRET");
+    }
+
+    @Test
+    void anApngIsStoredAsASingleFrame() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        byte[] plain = png(100, 100);
+        // acTL (2 quadros) logo depois do IHDR (8 de assinatura + 25 do chunk).
+        byte[] actl = {0, 0, 0, 2, 0, 0, 0, 0};
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        file.write(plain, 0, 33);
+        file.write(pngChunk("acTL", actl));
+        file.write(plain, 33, plain.length - 33);
+        uploadAs(Role.CONTENT_CREATOR, file.toByteArray(), Map.of("revision", "1", "alt", "A."))
+                .andExpect(status().isCreated());
+        String stored =
+                new String(
+                        this.media.objects.values().iterator().next().bytes(),
+                        StandardCharsets.ISO_8859_1);
+        assertThat(stored).doesNotContain("acTL").doesNotContain("fcTL");
+    }
+
+    private static byte[] pngChunk(String type, byte[] data) {
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        byte[] name = type.getBytes(StandardCharsets.US_ASCII);
+        crc.update(name);
+        crc.update(data);
+        java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocate(12 + data.length);
+        chunk.putInt(data.length).put(name).put(data).putInt((int) crc.getValue());
+        return chunk.array();
+    }
+
+    @Test
+    void theAltCountsCodePoints() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        // 200 emojis: 400 unidades UTF-16, 200 code points.
+        String alt = "\uD83D\uDE00".repeat(ALT_MAX_FOR_TEST);
+        uploadAs(Role.CONTENT_CREATOR, png(100, 100), Map.of("revision", "1", "alt", alt))
+                .andExpect(status().isCreated());
+        expectProblem(
+                uploadAs(
+                        Role.CONTENT_CREATOR,
+                        png(100, 100),
+                        Map.of("revision", "2", "alt", alt + "\uD83D\uDE00")),
+                400,
+                "VALIDATION_FAILED");
+    }
+
+    private static final int ALT_MAX_FOR_TEST = 200;
+
+    @Test
+    void anObjectStoredBeforeALostRaceIs409AndTheCatalogDoesNotChange() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.store.mediaUpdateMisses.set(1);
+        expectProblem(
+                        uploadAs(
+                                Role.CONTENT_CREATOR,
+                                png(800, 600),
+                                Map.of("revision", "1", "alt", "A.")),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current.revision").value(1));
+        // O objeto já foi gravado (fica órfão no bucket); o catálogo não muda.
+        assertThat(this.media.objects).hasSize(1);
+        assertThat(this.store.entries.get("unit-1:unit:unit-1").media()).doesNotContain("remote");
+        assertThat(revisionOf("unit-1:unit:unit-1")).isEqualTo(1);
+    }
+
+    @Test
+    void anUploadWithoutTheClientHeaderIsRefused() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(
+                this.mvc.perform(
+                        upload(png(100, 100), Map.of("revision", "1", "alt", "A."))
+                                .cookie(
+                                        new Cookie(
+                                                "fluveny_session", token(Role.CONTENT_CREATOR)))),
+                403,
+                "CLIENT_HEADER_REQUIRED");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    @Test
+    void aCatalogThatIsNotAnObjectCountsAsEmpty() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        UnitDraftEntry unit = this.store.entries.get("unit-1:unit:unit-1");
+        this.store.entries.put(
+                "unit-1:unit:unit-1",
+                new UnitDraftEntry(
+                        unit.unitKey(),
+                        unit.kind(),
+                        unit.key(),
+                        unit.json(),
+                        "[]",
+                        unit.revision(),
+                        unit.updatedBy(),
+                        unit.updatedAt()));
+        asSession(get(DRAFT), token(Role.CONTENT_CREATOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.catalog").isEmpty());
+        uploadAs(Role.CONTENT_CREATOR, png(100, 100), Map.of("revision", "1", "alt", "A."))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.catalog.length()").value(1));
+    }
+
+    @Test
+    void theMediaKeyAvoidsTheKeysOfTheDraft() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.suffixes.script.add("a000");
+        uploadAs(
+                        Role.CONTENT_CREATOR,
+                        png(100, 100),
+                        Map.of("revision", "1", "alt", "One.", "prefix", "flag"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mediaKey").value("flag-a000"));
+        // flag-a000 já está no catálogo: o próximo sufixo do roteiro vale.
+        this.suffixes.script.add("a000");
+        this.suffixes.script.add("b111");
+        uploadAs(
+                        Role.CONTENT_CREATOR,
+                        png(100, 100),
+                        Map.of("revision", "2", "alt", "Two.", "prefix", "flag"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mediaKey").value("flag-b111"));
+    }
+
+    @Test
+    void aGifOrATextFileIsUnsupportedAndNothingIsStored() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        for (byte[] file :
+                List.of(
+                        image(100, 100, "gif"),
+                        "not a picture at all, just text".getBytes(StandardCharsets.UTF_8),
+                        new byte[0])) {
+            expectProblem(
+                    uploadAs(Role.CONTENT_CREATOR, file, Map.of("revision", "1", "alt", "A.")),
+                    422,
+                    "MEDIA_TYPE_UNSUPPORTED");
+        }
+        assertThat(this.media.objects).isEmpty();
+        assertThat(revisionOf("unit-1:unit:unit-1")).isEqualTo(1);
+    }
+
+    @Test
+    void anImageOverOneMebibyteIsTooLarge() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        // Ruído não comprime: a imagem regravada passa de 1 MiB.
+        BufferedImage noise = new BufferedImage(800, 800, BufferedImage.TYPE_INT_RGB);
+        java.util.Random random = new java.util.Random(42);
+        for (int y = 0; y < 800; y++) {
+            for (int x = 0; x < 800; x++) {
+                noise.setRGB(x, y, random.nextInt());
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(noise, "png", out);
+        byte[] file = out.toByteArray();
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, file, Map.of("revision", "1", "alt", "A.")),
+                422,
+                "MEDIA_TOO_LARGE");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"4000x100", "100x4000", "63x100", "100x63", "2049x2048"})
+    void aSideOutsideTheRangeIs422(String size) throws Exception {
+        importDraft().andExpect(status().isCreated());
+        String[] sides = size.split("x");
+        expectProblem(
+                uploadAs(
+                        Role.CONTENT_CREATOR,
+                        png(Integer.parseInt(sides[0]), Integer.parseInt(sides[1])),
+                        Map.of("revision", "1", "alt", "A.")),
+                422,
+                "MEDIA_DIMENSIONS");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    @Test
+    void anInvalidAltOrPrefixIs400() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        for (Map<String, String> fields :
+                List.of(
+                        Map.of("revision", "1"),
+                        Map.of("revision", "1", "alt", "   "),
+                        Map.of("revision", "1", "alt", "a".repeat(201)),
+                        Map.of("revision", "1", "alt", "A.", "prefix", "Flag_Chile"),
+                        Map.of("revision", "1", "alt", "A.", "prefix", "a".repeat(25)))) {
+            expectProblem(
+                    uploadAs(Role.CONTENT_CREATOR, png(100, 100), fields),
+                    400,
+                    "VALIDATION_FAILED");
+        }
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    @Test
+    void withoutABucketTheUploadIs503AndNothingChanges() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        this.media.enabled = false;
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, png(800, 600), Map.of("revision", "1", "alt", "A.")),
+                503,
+                "MEDIA_STORAGE_DISABLED");
+        assertThat(this.media.objects).isEmpty();
+        assertThat(revisionOf("unit-1:unit:unit-1")).isEqualTo(1);
+    }
+
+    @Test
+    void aStaleRevisionIs409WithTheUnitAndTheCatalogDoesNotChange() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        send(put(DRAFT + "/unit"), "{\"revision\":1,\"title\":\"Hello again\",\"order\":1}")
+                .andExpect(status().isOk());
+        expectProblem(
+                        uploadAs(
+                                Role.CONTENT_CREATOR,
+                                png(800, 600),
+                                Map.of("revision", "1", "alt", "A.")),
+                        409,
+                        "DRAFT_CONFLICT")
+                .andExpect(jsonPath("$.current.unitKey").value("unit-1"))
+                .andExpect(jsonPath("$.current.revision").value(2))
+                .andExpect(jsonPath("$.current.unit.title").value("Hello again"));
+        assertThat(this.store.entries.get("unit-1:unit:unit-1").media()).doesNotContain("remote");
+    }
+
+    @Test
+    void anUploadOnAUnitWithoutDraftIs404() throws Exception {
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, png(800, 600), Map.of("revision", "1", "alt", "A.")),
+                404,
+                "DRAFT_NOT_FOUND");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    @Test
+    void anUploadWithoutFileOrRevisionIs400() throws Exception {
+        importDraft().andExpect(status().isCreated());
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, null, Map.of("revision", "1", "alt", "A.")),
+                400,
+                "VALIDATION_FAILED");
+        expectProblem(
+                uploadAs(Role.CONTENT_CREATOR, png(100, 100), Map.of("alt", "A.")),
+                400,
+                "VALIDATION_FAILED");
+        assertThat(this.media.objects).isEmpty();
+    }
+
+    static List<AbstractMockHttpServletRequestBuilder<?>> allTeamRoutes() throws Exception {
+        List<AbstractMockHttpServletRequestBuilder<?>> routes =
+                new ArrayList<>(unitAndStageRoutes());
         routes.addAll(activityRoutes());
         routes.addAll(editorRoutes());
         return routes;
@@ -535,7 +1062,7 @@ class DraftRoutesTest {
 
     @Test
     void anonymousIs401OnTheDraftTeamRoutes() throws Exception {
-        for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
+        for (AbstractMockHttpServletRequestBuilder<?> request : allTeamRoutes()) {
             expectProblem(
                     this.mvc.perform(request.header("X-Fluveny-Client", "web")),
                     401,
@@ -547,7 +1074,7 @@ class DraftRoutesTest {
     @Test
     void aStudentIs403OnTheDraftTeamRoutes() throws Exception {
         String token = token(Role.STUDENT);
-        for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
+        for (AbstractMockHttpServletRequestBuilder<?> request : allTeamRoutes()) {
             expectProblem(asSession(request, token), 403, "ACCESS_DENIED");
         }
         assertThat(this.store.calls).hasValue(0);
@@ -1774,7 +2301,7 @@ class DraftRoutesTest {
                     List.of(get(LIST), get(DRAFT), saveRequest())) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
-            for (MockHttpServletRequestBuilder request : allTeamRoutes()) {
+            for (AbstractMockHttpServletRequestBuilder<?> request : allTeamRoutes()) {
                 expectProblem(asSession(request, token), 404, "DRAFTS_DISABLED");
             }
             assertThat(store.calls).hasValue(0);

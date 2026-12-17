@@ -1,11 +1,13 @@
 package com.fluveny.fluveny_backend.content.publication;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.activity.ActivityStudentView;
 import com.fluveny.fluveny_backend.content.activity.ContentText;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.util.List;
+import java.util.Map;
 
 /** As respostas das rotas do aluno (história 1.7): só a visão do aluno, sem campo secreto. */
 public final class StudentViews {
@@ -58,6 +60,8 @@ public final class StudentViews {
      *
      * @param completion a frase do que o aluno aprendeu, no resumo do fim do Estágio (história
      *     1.20); fora da resposta quando o conteúdo não tem
+     * @param media as imagens {@code remote} que as Atividades do Estágio usam, por {@code
+     *     mediaKey} (história 8.6); vazio sem nenhuma
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "StageStudentView")
@@ -71,5 +75,13 @@ public final class StudentViews {
                                     "A frase do resumo do fim do Estágio, crua (pode ter"
                                             + " placeholders e variantes he/she/they). Só quando"
                                             + " o conteúdo tem.")
-                    ContentText completion) {}
+                    ContentText completion,
+            @Schema(
+                            requiredMode = RequiredMode.REQUIRED,
+                            description =
+                                    "As imagens enviadas pelo Painel (source remote) que as"
+                                            + " Atividades do Estágio usam, por mediaKey, com a"
+                                            + " URL. Imagens que vêm no App (bundled) não"
+                                            + " aparecem: o App as resolve pelo registro local.")
+                    Map<String, RemoteMedia> media) {}
 }

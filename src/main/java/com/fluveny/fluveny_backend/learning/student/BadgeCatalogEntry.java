@@ -10,7 +10,8 @@ import java.time.Instant;
  * ganhar. Texto em inglês: o do catálogo publicado; o de um Badge ganho que saiu do catálogo é o
  * copiado na concessão.
  *
- * @param mediaKey a arte, que vem no App
+ * @param mediaKey a arte: no App ({@code bundled}) ou em {@code media} ({@code remote}, história
+ *     8.6)
  * @param criteria o critério, como o Aluno lê (o App anuncia "Locked: <critério>" no não ganho)
  * @param earned se o Aluno já ganhou
  * @param earnedAt quando foi concedido; ausente se não ganho

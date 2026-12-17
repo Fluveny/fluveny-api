@@ -1,5 +1,6 @@
 package com.fluveny.fluveny_backend.content.publication;
 
+import com.fluveny.fluveny_backend.content.RemoteMedia;
 import com.fluveny.fluveny_backend.content.UnitStructure;
 import com.fluveny.fluveny_backend.content.activity.ActivityStudentView;
 import com.fluveny.fluveny_backend.content.activity.ContentText;
@@ -9,10 +10,13 @@ import com.fluveny.fluveny_backend.platform.web.ApiException;
 import com.fluveny.fluveny_backend.platform.web.ErrorCode;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -128,12 +132,30 @@ public class PublishedUnits {
             activities.add(this.projector.activity(activity));
         }
         JsonNode completion = stage.get("completion");
+        Set<String> mediaKeys = new HashSet<>();
+        collectMediaKeys(stage.get("activities"), mediaKeys);
         return new StudentViews.Stage(
                 unit.versionId(),
                 stageKey,
                 title(stage),
                 activities,
-                completion == null ? null : this.projector.read(completion, ContentText.class));
+                completion == null ? null : this.projector.read(completion, ContentText.class),
+                RemoteMedia.pick(mediaKeys, unit.remoteMedia()));
+    }
+
+    /** Todo {@code mediaKey} em qualquer profundidade (opção da Escolha, cartaz da Leitura...). */
+    static void collectMediaKeys(JsonNode node, Set<String> keys) {
+        if (node.isArray()) {
+            node.forEach(child -> collectMediaKeys(child, keys));
+        } else if (node.isObject()) {
+            for (var property : node.properties()) {
+                if ("mediaKey".equals(property.getKey()) && property.getValue().isString()) {
+                    keys.add(property.getValue().asString());
+                } else {
+                    collectMediaKeys(property.getValue(), keys);
+                }
+            }
+        }
     }
 
     /**
@@ -151,6 +173,22 @@ public class PublishedUnits {
      */
     public List<UnitStructure> structures() {
         return published().stream().map(this::toStructure).toList();
+    }
+
+    /**
+     * As imagens {@code remote} de todas as versões gravadas da Unidade, por {@code mediaKey}, da
+     * versão mais recente para a mais antiga: a primeira URL de cada chave vale (história 8.6). Um
+     * Badge ganho continua com a arte depois que ela sai da versão publicada.
+     */
+    public Map<String, RemoteMedia> remoteMediaOfAllVersions(String unitKey) {
+        Map<String, RemoteMedia> all = new HashMap<>();
+        this.versions.findByUnit(unitKey).stream()
+                .sorted(
+                        Comparator.comparing(UnitVersion::createdAt)
+                                .thenComparing(UnitVersion::id)
+                                .reversed())
+                .forEach(version -> toPublished(version).remoteMedia().forEach(all::putIfAbsent));
+        return all;
     }
 
     private UnitStructure toStructure(Published unit) {
@@ -179,7 +217,13 @@ public class PublishedUnits {
                             rule.path("n").isIntegralNumber() ? rule.get("n").asInt() : null));
         }
         return new UnitStructure(
-                unit.unitKey(), unit.versionId(), unit.order(), title(unit.unit()), stages, badges);
+                unit.unitKey(),
+                unit.versionId(),
+                unit.order(),
+                title(unit.unit()),
+                stages,
+                badges,
+                unit.remoteMedia());
     }
 
     /** Sem sessão: só o primeiro Estágio da Unidade publicada de menor {@code order}. */
@@ -245,6 +289,15 @@ public class PublishedUnits {
             for (JsonNode stage : raw.get("stages")) {
                 stages.add(this.projector.project(stage, ContentSchemas.STAGE));
             }
+            // Do catálogo de mídia, só a URL das imagens remote (história 8.6): nada secreto.
+            ObjectNode remote = projected.putObject("remoteMedia");
+            for (var entry : raw.path("media").properties()) {
+                JsonNode media = entry.getValue();
+                if ("remote".equals(media.path("source").asString(null))
+                        && media.path("url").isString()) {
+                    remote.put(entry.getKey(), media.get("url").asString());
+                }
+            }
             bundle = projected;
             synchronized (this.parsed) {
                 this.parsed.put(version.id(), bundle);
@@ -252,10 +305,24 @@ public class PublishedUnits {
         }
         List<JsonNode> stages = new ArrayList<>();
         bundle.get("stages").forEach(stages::add);
+        Map<String, RemoteMedia> remoteMedia = new HashMap<>();
+        for (var entry : bundle.get("remoteMedia").properties()) {
+            remoteMedia.put(entry.getKey(), new RemoteMedia(entry.getValue().asString()));
+        }
         return new Published(
-                version.id(), version.unitKey(), version.order(), bundle.get("unit"), stages);
+                version.id(),
+                version.unitKey(),
+                version.order(),
+                bundle.get("unit"),
+                stages,
+                remoteMedia);
     }
 
     private record Published(
-            String versionId, String unitKey, int order, JsonNode unit, List<JsonNode> stages) {}
+            String versionId,
+            String unitKey,
+            int order,
+            JsonNode unit,
+            List<JsonNode> stages,
+            Map<String, RemoteMedia> remoteMedia) {}
 }
