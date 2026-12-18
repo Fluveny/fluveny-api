@@ -139,8 +139,7 @@ jobs:
           file="content/releases/$UNIT_KEY/$hash.json"
           branch="release/$UNIT_KEY-${hash:0:12}"
           mkdir -p "content/releases/$UNIT_KEY"
-          jq '{unitKey: $unit, versionId: .versionId, approval: .approval, canonicalJson: .canonicalJson}' \
-            --arg unit "$UNIT_KEY" "$EXPORT" > "$file"
+          scripts/release-file.sh "$UNIT_KEY" "$EXPORT" "$file"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Rodar de novo é seguro: com a branch já no origin, só garante o PR.

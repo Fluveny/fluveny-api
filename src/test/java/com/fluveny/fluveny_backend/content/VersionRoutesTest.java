@@ -706,6 +706,40 @@ class VersionRoutesTest {
         as(get(VERSIONS), token(Role.CONTENT_CREATOR, false)).andExpect(status().isOk());
     }
 
+    /**
+     * A virada (história 8.10): fora dos perfis {@code local} e {@code test}, a publicação do
+     * pacote do repositório responde {@code 404 BUNDLE_PUBLISH_DISABLED} com o token de deploy, sem
+     * gravar nada; sem token, continua {@code 401}.
+     */
+    @Test
+    void theRepositoryBundlePublishIsOffOutsideLocalAndTest() throws Exception {
+        for (String query : List.of("", "?publish=false")) {
+            MockHttpServletRequestBuilder request =
+                    post(UNIT_VERSIONS + query)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(DraftRoutesTest.validBundle().toString());
+            expectProblem(this.mvc.perform(request), 401, "UNAUTHENTICATED");
+            expectProblem(deploy(request), 404, "BUNDLE_PUBLISH_DISABLED");
+        }
+        // O portão vem antes da leitura do corpo e dos parâmetros.
+        expectProblem(
+                deploy(
+                        post(UNIT_VERSIONS)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{not json")),
+                404,
+                "BUNDLE_PUBLISH_DISABLED");
+        expectProblem(
+                deploy(
+                        post(UNIT_VERSIONS + "?publish=abc")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")),
+                404,
+                "BUNDLE_PUBLISH_DISABLED");
+        assertThat(this.versions.versions).isEmpty();
+        assertThat(this.pointers.pointers).isEmpty();
+    }
+
     @Nested
     @TestPropertySource(properties = "fluveny.content.drafts-enabled=false")
     class Disabled {

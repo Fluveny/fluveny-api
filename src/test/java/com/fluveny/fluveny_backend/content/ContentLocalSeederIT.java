@@ -9,25 +9,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fluveny.fluveny_backend.LocalMongoContainer;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftEntry;
 import com.fluveny.fluveny_backend.content.draft.UnitDraftStore;
+import com.fluveny.fluveny_backend.content.publication.UnitBundle;
+import com.fluveny.fluveny_backend.platform.DeployTokenTest;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 2º critério de aceite da 1.7: com uma Unidade em {@code content/units/}, a API no perfil {@code
- * local} a publica sozinha, e {@code GET /api/v1/units} a lista sem nenhuma ação manual. Os Tipos
- * têm {@code sinceAppVersion} de 0.1.0 a 0.3.0 no {@code learning}, acima do mínimo 0.0.0, e passam
- * mesmo assim: o perfil local pula só a compatibilidade de Tipo. O reset apaga o banco e publica de
- * novo. Com o editor ligado (padrão no {@code local}), cada Unidade também vira rascunho (história
- * 8.1), e rodar o carregador de novo não sobrescreve uma Atividade editada.
+ * 2º critério de aceite da 1.7: com uma Unidade em {@code units/} da pasta de conteúdo, a API no
+ * perfil {@code local} a publica sozinha, e {@code GET /api/v1/units} a lista sem nenhuma ação
+ * manual. Os Tipos têm {@code sinceAppVersion} de 0.1.0 a 0.3.0 no {@code learning}, acima do
+ * mínimo 0.0.0, e passam mesmo assim: o perfil local pula só a compatibilidade de Tipo. O reset
+ * apaga o banco e publica de novo. Com o editor ligado (padrão no {@code local}), cada Unidade
+ * também vira rascunho (história 8.1), e rodar o carregador de novo não sobrescreve uma Atividade
+ * editada.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,8 +41,11 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(LocalMongoContainer.class)
 class ContentLocalSeederIT {
 
+    static final String TOKEN = UUID.randomUUID().toString();
+
     @DynamicPropertySource
     static void contentDir(DynamicPropertyRegistry registry) {
+        registry.add("FLUVENY_DEPLOY_TOKEN_SHA256", () -> DeployTokenTest.sha256Hex(TOKEN));
         registry.add(
                 "fluveny.content.dir",
                 () ->
@@ -95,6 +104,31 @@ class ContentLocalSeederIT {
                 .perform(get("/api/v1/units"))
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].unitKey").value("unit-1"));
+    }
+
+    /**
+     * A virada (história 8.10): no perfil {@code local}, a publicação do pacote do repositório
+     * continua ligada; uma versão nova, sem mover o ponteiro, dá {@code 201}.
+     */
+    @Test
+    void theRepositoryBundlePublishStaysOnInTheLocalProfile() throws Exception {
+        Path valid =
+                Path.of(
+                        System.getProperty("basedir", System.getProperty("user.dir")),
+                        "src/test/resources/content-fixtures/valid");
+        ObjectNode bundle =
+                UnitBundle.fromDirectory(
+                        valid.resolve("units/unit-1"), valid.resolve("media.json"));
+        ((ObjectNode) bundle.get("unit")).put("title", "Local bundle publish");
+        this.mvc
+                .perform(
+                        post("/api/v1/admin/content/units/unit-1/versions?publish=false")
+                                .header("Authorization", "Bearer " + TOKEN)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(bundle.toString()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.created").value(true))
+                .andExpect(jsonPath("$.data.published").value(false));
     }
 
     @Test

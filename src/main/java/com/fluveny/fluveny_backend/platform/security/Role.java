@@ -10,9 +10,9 @@ public enum Role {
     ADMIN,
 
     /**
-     * Principal de máquina do job "Publicar conteúdo", autenticado pelo token de deploy do ambiente
-     * ({@code DeployTokenFilter}, história 1.7). Fica fora da hierarquia: nenhum usuário o alcança,
-     * e ele não alcança nenhum outro papel.
+     * Principal de máquina dos jobs "Importar rascunho" e "Promover conteúdo", autenticado pelo
+     * token de deploy do ambiente ({@code DeployTokenFilter}, história 1.7). Fica fora da
+     * hierarquia: nenhum usuário o alcança, e ele não alcança nenhum outro papel.
      */
     DEPLOY;
 

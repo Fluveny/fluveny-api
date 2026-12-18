@@ -25,10 +25,11 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Carregador local de {@code content} (AD-18, Decisão 5 da história 1.7): publica cada pasta de
- * {@code content/units/} com {@code publish=true}, pelo mesmo {@link PublishUnitVersion} da rota
- * admin. Pula só a compatibilidade de Tipo com o {@code minAppVersion}, com um aviso no log; as
- * outras validações valem. Unidade inválida fica de fora, com os erros no log. Idempotente: o id é
- * o hash, e republicar o mesmo conteúdo não cria nada.
+ * {@code units/} de {@code fluveny.content.dir} (a fixture congelada da Unit 1 e da Unit 2,
+ * história 8.10) com {@code publish=true}, pelo mesmo {@link PublishUnitVersion} da publicação.
+ * Pula só a compatibilidade de Tipo com o {@code minAppVersion}, com um aviso no log; as outras
+ * validações valem. Unidade inválida fica de fora, com os erros no log. Idempotente: o id é o hash,
+ * e republicar o mesmo conteúdo não cria nada.
  *
  * <p>Com o editor ligado ({@code fluveny.content.drafts-enabled}, padrão no {@code local}), cada
  * Unidade publicada também vira rascunho (história 8.1), só se ela ainda não tem um: rodar de novo
@@ -56,7 +57,8 @@ class ContentLocalSeeder implements LocalDataSeeder {
             ContentValidator validator,
             ContentIndexes indexes,
             UnitDrafts drafts,
-            @Value("${fluveny.content.dir:content}") String contentDir) {
+            @Value("${fluveny.content.dir:src/test/resources/content-fixtures}")
+                    String contentDir) {
         this.publisher = publisher;
         this.validator = validator;
         this.indexes = indexes;
@@ -77,7 +79,7 @@ class ContentLocalSeeder implements LocalDataSeeder {
         Path media = this.contentDir.resolve("media.json");
         if (!Files.isDirectory(units)) {
             log.warn(
-                    "Sem {}: nenhuma Unidade publicada (FLUVENY_CONTENT_DIR aponta a pasta content).",
+                    "Sem {}: nenhuma Unidade publicada (FLUVENY_CONTENT_DIR aponta a pasta com units/).",
                     units.toAbsolutePath());
             return;
         }

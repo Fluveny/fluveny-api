@@ -15,9 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * O pacote de publicação {@code {unit, stages[], media{}}} de uma Unidade (história 1.7): o {@code
- * unit.json}, os Estágios na ordem de {@code unit.stages} e só as entradas de {@code
- * content/media.json} que a Unidade referencia. O {@code scripts/content-bundle.mjs} do job monta o
- * mesmo pacote; o hash é só da API.
+ * unit.json}, os Estágios na ordem de {@code unit.stages} e só as entradas do {@code media.json} da
+ * pasta de conteúdo que a Unidade referencia. O {@code scripts/content-bundle.mjs} monta o mesmo
+ * pacote; o hash é só da API.
  */
 public final class UnitBundle {
 
@@ -27,8 +27,8 @@ public final class UnitBundle {
     private UnitBundle() {}
 
     /**
-     * Monta o pacote da pasta {@code content/units/<unitKey>/}. Estágio listado sem arquivo fica de
-     * fora (a validação aponta); a pasta deve ter sido validada antes.
+     * Monta o pacote da pasta {@code units/<unitKey>/} de uma pasta de conteúdo. Estágio listado
+     * sem arquivo fica de fora (a validação aponta); a pasta deve ter sido validada antes.
      */
     public static ObjectNode fromDirectory(Path unitDir, Path mediaManifest) {
         JsonNode unit = MAPPER.readTree(unitDir.resolve("unit.json").toFile());

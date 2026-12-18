@@ -1,24 +1,21 @@
 #!/usr/bin/env node
-// Pacote de publicação e chamadas do job "Publicar conteúdo" (história 1.7). Sem
-// dependências: só o Node (fetch nativo). O hash da versão é só da API; o script
-// nunca o calcula.
+// Pacote {unit, stages, media} de uma pasta de conteúdo e a importação do rascunho do
+// editor (histórias 1.7 e 8.1). Sem dependências: só o Node (fetch nativo). O hash da
+// versão é só da API; o script nunca o calcula.
 //
-//   node scripts/content-bundle.mjs bundle <unitKey> [--content <dir>]
+// Desde a virada (história 8.10), o repositório não é a fonte do conteúdo: a pasta vem
+// sempre de --content (o content/ do commit anterior à virada, no import-draft.yml, ou a
+// fixture congelada, no job "Publicação (API efêmera)" da CI).
+//
+//   node scripts/content-bundle.mjs bundle <unitKey> --content <dir>
 //     Imprime o pacote {unit, stages, media}: o unit.json, os Estágios na ordem de
 //     unit.stages e só as entradas de media.json que a Unidade referencia. É o
 //     mesmo pacote do carregador local (UnitBundle.fromDirectory).
 //
-//   node scripts/content-bundle.mjs publish <unitKey> --api <url> [--content <dir>] [--publish false]
-//     POST /api/v1/admin/content/units/<unitKey>/versions?publish=<true|false>.
-//     Imprime a resposta; com GITHUB_OUTPUT, grava version-id, created e published.
-//
-//   node scripts/content-bundle.mjs check <unitKey> <versionId> --api <url>
-//     GET .../versions/<versionId>: sai com 0 se a versão existe, 1 se não.
-//
-//   node scripts/content-bundle.mjs import-draft <unitKey> --api <url> [--content <dir>]
-//     POST /api/v1/admin/content/units/<unitKey>/draft com o mesmo pacote do publish
-//     (história 8.1): grava o rascunho do editor só se a Unidade ainda não tem um; com
-//     rascunho, nada muda. Com GITHUB_OUTPUT, grava created.
+//   node scripts/content-bundle.mjs import-draft <unitKey> --api <url> --content <dir>
+//     POST /api/v1/admin/content/units/<unitKey>/draft com o pacote (história 8.1):
+//     grava o rascunho do editor só se a Unidade ainda não tem um; com rascunho, nada
+//     muda. Com GITHUB_OUTPUT, grava created.
 //
 // O token vem só de FLUVENY_DEPLOY_TOKEN (nunca de argumento, para não ir ao log). Com
 // FLUVENY_PROXY_SECRET, toda chamada leva também o X-Fluveny-Proxy (história 1.6).
@@ -92,6 +89,12 @@ export function buildBundle(unitKey, contentDir) {
   return { unit, stages, media };
 }
 
+// A pasta de conteúdo (com units/ e media.json), sempre explícita desde a 8.10.
+function contentDir(options) {
+  if (!options.content) fail('falta --content <pasta com units/ e media.json>');
+  return resolve(options.content);
+}
+
 function token() {
   const value = process.env.FLUVENY_DEPLOY_TOKEN;
   if (!value) fail('FLUVENY_DEPLOY_TOKEN vazio: configure o secret no GitHub Environment do ambiente.');
@@ -114,9 +117,6 @@ function unitUrl(api, unitKey) {
   return `${api.replace(/\/+$/, '')}/api/v1/admin/content/units/${encodeURIComponent(unitKey)}`;
 }
 
-function versionsUrl(api, unitKey) {
-  return `${unitUrl(api, unitKey)}/versions`;
-}
 
 function output(values) {
   if (!process.env.GITHUB_OUTPUT) return;
@@ -144,7 +144,7 @@ function failWithProblem(status, text) {
 }
 
 async function importDraft(unitKey, options) {
-  const bundle = buildBundle(unitKey, resolve(options.content ?? 'content'));
+  const bundle = buildBundle(unitKey, contentDir(options));
   const response = await fetch(`${unitUrl(options.api, unitKey)}/draft`, {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),
@@ -157,60 +157,20 @@ async function importDraft(unitKey, options) {
   output({ created: data.created });
 }
 
-async function publish(unitKey, options) {
-  const bundle = buildBundle(unitKey, resolve(options.content ?? 'content'));
-  const publishFlag = options.publish ?? 'true';
-  if (publishFlag !== 'true' && publishFlag !== 'false') {
-    fail(`--publish aceita só true ou false: ${publishFlag}`);
-  }
-  const response = await fetch(`${versionsUrl(options.api, unitKey)}?publish=${publishFlag}`, {
-    method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(bundle),
-  });
-  const text = await response.text();
-  if (!response.ok) failWithProblem(response.status, text);
-  const { data } = JSON.parse(text);
-  console.log(
-    `${unitKey}: ${data.versionId} (${data.created ? 'versão nova' : 'versão já existia'}; ${data.published ? 'publicada' : 'candidata, ponteiro intacto'}).`,
-  );
-  output({ 'version-id': data.versionId, created: data.created, published: data.published });
-}
 
-async function check(unitKey, versionId, options) {
-  if (!/^sha256:[0-9a-f]{64}$/.test(versionId ?? '')) fail(`versionId inválido: ${versionId}`);
-  const response = await fetch(`${versionsUrl(options.api, unitKey)}/${versionId}`, {
-    headers: headers(),
-  });
-  if (response.status === 200) {
-    console.log(`${versionId} existe em ${options.api}.`);
-    return;
-  }
-  if (response.status === 404) {
-    console.error(`${versionId} não existe em ${options.api}: publique em homologação antes.`);
-    process.exit(1);
-  }
-  fail(`a API respondeu ${response.status} ao consultar ${versionId}.`);
-}
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const { positional, options } = parseArgs(rest);
   switch (command) {
     case 'bundle':
-      process.stdout.write(JSON.stringify(buildBundle(positional[0] ?? '', resolve(options.content ?? 'content'))) + '\n');
-      break;
-    case 'publish':
-      await publish(positional[0] ?? '', options);
-      break;
-    case 'check':
-      await check(positional[0] ?? '', positional[1], options);
+      process.stdout.write(JSON.stringify(buildBundle(positional[0] ?? '', contentDir(options))) + '\n');
       break;
     case 'import-draft':
       await importDraft(positional[0] ?? '', options);
       break;
     default:
-      fail('uso: content-bundle.mjs bundle|publish|check|import-draft (veja o cabeçalho do arquivo)');
+      fail('uso: content-bundle.mjs bundle|import-draft (veja o cabeçalho do arquivo)');
   }
 }
 

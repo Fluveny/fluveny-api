@@ -1,4 +1,4 @@
-# CI: segredos, build, testes, contrato (oasdiff), o workflow de publicação contra uma API efêmera
+# CI: segredos, build, testes, contrato (oasdiff), o fluxo do rascunho à promoção contra APIs efêmeras
 # e o build da imagem em todo PR e em todo push na main. A imagem só é publicada no GHCR em push na
 # main, e aí o job "Deploy em homologação" chama o deploy hook do Render com a imagem do commit.
 name: CI
@@ -101,17 +101,17 @@ jobs:
     timeout-minutes: 15
     env:
       API_URL: http://localhost:8080
-      EMPTY_API_URL: http://localhost:8081
-      FIXTURE: src/test/resources/content-fixtures/publish-ci
+      PROD_API_URL: http://localhost:8081
+      FIXTURE: src/test/resources/content-fixtures
+      UNIT_KEY: unit-1
     steps:
       - uses: actions/checkout@v4
 
-      # Os workflows publish-content.yml, import-draft.yml e promote-content.yml precisam ser válidos antes de qualquer coisa.
+      # Os workflows import-draft.yml e promote-content.yml precisam ser válidos antes de qualquer coisa.
       - name: actionlint
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color \
-            .github/workflows/publish-content.yml .github/workflows/ci.yml \
-            .github/workflows/keep-warm.yml .github/workflows/preview-candidate.yml \
+            .github/workflows/ci.yml .github/workflows/keep-warm.yml \
             .github/workflows/import-draft.yml .github/workflows/promote-content.yml
 
       - uses: jdx/mise-action@v5
@@ -148,39 +148,35 @@ jobs:
           done
           echo "::error::O replica set não ficou pronto." && exit 1
 
-      # Token gerado no job, mascarado; a API recebe só o sha256 (Decisão 2).
-      - name: Subir a API (perfil prod, mongo:8 do job)
+      # Duas APIs no perfil prod, cada uma com o seu banco: a de :8080 faz o papel da homologação
+      # (editor ligado, primeiro Administrador pelo BOOTSTRAP_ADMIN_EMAIL) e a de :8081, o da
+      # produção (editor desligado). Token de deploy, chave dos recibos e segredo de proxy gerados
+      # no job e mascarados; a API recebe só o sha256 do token.
+      - name: Subir a homologação e a produção (perfil prod)
         run: |
           TOKEN="$(openssl rand -hex 32)"
           echo "::add-mask::$TOKEN"
           echo "FLUVENY_DEPLOY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-          # Chave dos recibos (história 1.12), obrigatória em prod; gerada no job e mascarada.
           RECEIPT_KEY="$(openssl rand -base64 32)"
           echo "::add-mask::$RECEIPT_KEY"
-          export FLUVENY_RECEIPT_KEY="$RECEIPT_KEY"
-          # Origens da CORS (história 1.22), obrigatórias em prod; o job não usa navegador.
-          export FLUVENY_WEB_ORIGINS=https://app.fluveny.test
-          # Endereço do App (história 2.2), obrigatório em prod: base do link de confirmação.
-          export FLUVENY_APP_URL=https://app.fluveny.test
-          # Mínimo do App explícito (história 1.20): os Tipos têm sinceAppVersion 0.1.0, acima dele,
-          # e é isso que faz o step "Recusas" receber 422 UNSUPPORTED_ACTIVITY_TYPE.
-          export FLUVENY_MIN_APP_VERSION=0.0.0
-          # Editor de conteúdo (história 8.1): liga a importação do rascunho, como em homologação.
-          export FLUVENY_CONTENT_DRAFTS=true
-          # Segredo de proxy (história 1.6), obrigatório em prod; gerado no job e mascarado. O
-          # script e os curl abaixo o leem do ambiente, como o publish-content.yml.
           PROXY_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$PROXY_SECRET"
           echo "FLUVENY_PROXY_SECRET=$PROXY_SECRET" >> "$GITHUB_ENV"
+          export FLUVENY_RECEIPT_KEY="$RECEIPT_KEY"
           export FLUVENY_PROXY_SECRET="$PROXY_SECRET"
-          SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_ci?directConnection=true" \
-          FLUVENY_DEPLOY_TOKEN_SHA256="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)" \
+          FLUVENY_DEPLOY_TOKEN_SHA256="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
+          export FLUVENY_DEPLOY_TOKEN_SHA256
+          export FLUVENY_WEB_ORIGINS=https://app.fluveny.test
+          export FLUVENY_APP_URL=https://app.fluveny.test
+          # O App mínimo que renderiza todos os Tipos da Unit 1 (gerar e importar conferem).
+          export FLUVENY_MIN_APP_VERSION=0.3.0
+          FLUVENY_CONTENT_DRAFTS=true BOOTSTRAP_ADMIN_EMAIL=admin@fluveny.test \
+          SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_homolog?directConnection=true" \
             nohup java -jar target/fluveny-backend-*.jar > "$RUNNER_TEMP/api.log" 2>&1 &
-          # Uma segunda API, com outro banco, faz o papel de um registro que não tem o hash.
-          SERVER_PORT=8081 SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_ci_empty?directConnection=true" \
-          FLUVENY_DEPLOY_TOKEN_SHA256="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)" \
-            nohup java -jar target/fluveny-backend-*.jar > "$RUNNER_TEMP/api-empty.log" 2>&1 &
-          for url in "$API_URL" "$EMPTY_API_URL"; do
+          SERVER_PORT=8081 \
+          SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fluveny_prod?directConnection=true" \
+            nohup java -jar target/fluveny-backend-*.jar > "$RUNNER_TEMP/api-prod.log" 2>&1 &
+          for url in "$API_URL" "$PROD_API_URL"; do
             for _ in $(seq 1 60); do
               if curl -fsS "$url/api/v1/meta" > /dev/null 2>&1; then continue 2; fi
               sleep 2
@@ -189,91 +185,160 @@ jobs:
             exit 1
           done
 
-      # Os mesmos comandos dos jobs do publish-content.yml, com a API efêmera no
-      # papel de homologação e de produção.
-      - name: Homologação, publicar e republicar
+      # A equipe da homologação: o Administrador do BOOTSTRAP_ADMIN_EMAIL define a senha pelo link
+      # do e-mail (no mail_outbox, sem SMTP), convida a Criadora de Conteúdo, que define a dela.
+      # Senhas e sessões geradas no job e mascaradas.
+      - name: Equipe da homologação
         run: |
-          node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE" | tee "$RUNNER_TEMP/first.txt"
-          grep -q "versão nova" "$RUNNER_TEMP/first.txt"
-          node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE" | tee "$RUNNER_TEMP/second.txt"
-          grep -q "versão já existia" "$RUNNER_TEMP/second.txt"
+          set -euo pipefail
+          proxy=(-H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET")
+          # Define a senha pelo link do último e-mail de $1 e grava a sessão do Painel em $2. Nada
+          # sai na saída padrão além das máscaras.
+          session() {
+            local link="" password token
+            for _ in $(seq 1 15); do
+              link="$(docker exec mongo mongosh fluveny_homolog --quiet --eval \
+                "const m = db.mail_outbox.find({to: '$1'}).sort({createdAt: -1}).limit(1).toArray()[0]; print(m ? m.text : '')" \
+                | grep -oE 'definir-senha\?token=[A-Za-z0-9_-]{43}' | head -1 | cut -d= -f2 || true)"
+              [ -n "$link" ] && break
+              sleep 1
+            done
+            if [ -z "$link" ]; then echo "::error::Sem o link de definição de senha de $1."; return 1; fi
+            echo "::add-mask::$link"
+            password="$(openssl rand -hex 12)a1"
+            echo "::add-mask::$password"
+            jq -n --arg t "$link" --arg p "$password" '{token: $t, password: $p}' \
+              | curl -fsS "${proxy[@]}" -H 'Content-Type: application/json' -d @- \
+                "$API_URL/api/v1/auth/password-setup" > /dev/null
+            token="$(jq -n --arg e "$1" --arg p "$password" '{email: $e, password: $p}' \
+              | curl -fsS "${proxy[@]}" -H 'Content-Type: application/json' -H 'X-Fluveny-Client: android' \
+                -d @- "$API_URL/api/v1/auth/staff/login" | jq -er '.data.sessionToken')"
+            echo "::add-mask::$token"
+            echo "$2=$token" >> "$GITHUB_ENV"
+          }
+          session admin@fluveny.test ADMIN_SESSION
+          ADMIN_SESSION="$(grep '^ADMIN_SESSION=' "$GITHUB_ENV" | cut -d= -f2)"
+          CREATOR_ID="$(curl -fsS "${proxy[@]}" -H "Authorization: Bearer $ADMIN_SESSION" \
+            -H 'Content-Type: application/json' \
+            -d '{"name": "Ana CI", "email": "ana@fluveny.test", "role": "CONTENT_CREATOR"}' \
+            "$API_URL/api/v1/team/accounts" | jq -er '.data.id')"
+          echo "CREATOR_ID=$CREATOR_ID" >> "$GITHUB_ENV"
+          session ana@fluveny.test CREATOR_SESSION
 
-      - name: Produção, candidata, registro e ponteiro
+      # O comando do import-draft.yml (história 8.1), com a Unit 1 da fixture: a primeira
+      # importação grava, a segunda não muda nada.
+      - name: Importar o rascunho duas vezes
         run: |
-          GITHUB_OUTPUT="$RUNNER_TEMP/candidate.out" \
-            node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE" --publish false
-          VERSION_ID="$(grep '^version-id=' "$RUNNER_TEMP/candidate.out" | cut -d= -f2)"
-          grep -q '^published=true' "$RUNNER_TEMP/candidate.out" # já era a publicada
-          node scripts/content-bundle.mjs check unit-coming-soon "$VERSION_ID" --api "$API_URL"
-          GITHUB_OUTPUT="$RUNNER_TEMP/prod.out" \
-            node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE"
-          test "$(grep '^version-id=' "$RUNNER_TEMP/prod.out" | cut -d= -f2)" = "$VERSION_ID"
+          GITHUB_OUTPUT="$RUNNER_TEMP/draft-first.out" \
+            node scripts/content-bundle.mjs import-draft "$UNIT_KEY" --api "$API_URL" --content "$FIXTURE"
+          grep -q '^created=true' "$RUNNER_TEMP/draft-first.out"
+          GITHUB_OUTPUT="$RUNNER_TEMP/draft-second.out" \
+            node scripts/content-bundle.mjs import-draft "$UNIT_KEY" --api "$API_URL" --content "$FIXTURE"
+          grep -q '^created=false' "$RUNNER_TEMP/draft-second.out"
+
+      # O fluxo do Painel (história 8.9): gerar a versão do rascunho, aprovar e publicar em
+      # homologação. Sem a marca de Aprovadora, aprovar é 403, e a versão sem aprovação não sai
+      # pela exportação.
+      - name: Gerar, aprovar e publicar em homologação
+        run: |
+          set -euo pipefail
+          proxy=(-H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET")
+          creator=(-H "Authorization: Bearer $CREATOR_SESSION")
+          draft="$API_URL/api/v1/admin/content/drafts/$UNIT_KEY"
+          curl -fsS "${proxy[@]}" "${creator[@]}" "$draft" > "$RUNNER_TEMP/draft.json"
+          generate() {
+            jq '{draftRevision: .data.revision, draftToken: .data.draftToken}' "$RUNNER_TEMP/draft.json" \
+              | curl -sS "${proxy[@]}" "${creator[@]}" -H 'Content-Type: application/json' -d @- \
+                -o "$RUNNER_TEMP/generated.json" -w '%{http_code}' "$draft/versions"
+          }
+          test "$(generate)" = 201 || { cat "$RUNNER_TEMP/generated.json"; exit 1; }
+          VERSION_ID="$(jq -er '.data.versionId' "$RUNNER_TEMP/generated.json")"
+          echo "VERSION_ID=$VERSION_ID" >> "$GITHUB_ENV"
+          # O mesmo rascunho de novo: a mesma versão, nada novo.
+          test "$(generate)" = 200
+          jq -e --arg id "$VERSION_ID" '.data.versionId == $id and .data.created == false' "$RUNNER_TEMP/generated.json"
+          status() { curl -sS -o "$RUNNER_TEMP/status.json" -w '%{http_code}' "${proxy[@]}" "$@"; }
+          test "$(status "${creator[@]}" -X POST "$draft/versions/$VERSION_ID/approve")" = 403
+          jq -e '.code == "CONTENT_APPROVER_REQUIRED"' "$RUNNER_TEMP/status.json"
+          test "$(status -H "Authorization: Bearer $FLUVENY_DEPLOY_TOKEN" \
+            "$API_URL/api/v1/admin/content/units/$UNIT_KEY/versions/$VERSION_ID/export")" = 409
+          jq -e '.code == "VERSION_NOT_APPROVED"' "$RUNNER_TEMP/status.json"
+          # O Administrador marca a Aprovadora; vale na próxima requisição, sem novo login.
+          test "$(status -H "Authorization: Bearer $ADMIN_SESSION" -H 'Content-Type: application/json' \
+            -X PUT -d '{"contentApprover": true}' "$API_URL/api/v1/team/accounts/$CREATOR_ID/content-approver")" = 204
+          test "$(status "${creator[@]}" -X POST "$draft/versions/$VERSION_ID/approve")" = 200
+          jq -e '.data.approvedBy.name == "Ana CI"' "$RUNNER_TEMP/status.json"
+          test "$(status "${creator[@]}" -X POST "$draft/versions/$VERSION_ID/publish")" = 204
+          curl -fsS "${proxy[@]}" "$API_URL/api/v1/units/$UNIT_KEY" \
+            | jq -e --arg id "$VERSION_ID" '.data.versionId == $id'
+
+      # A promoção (promote-content.yml): exportar da homologação, importar na produção, que
+      # recalcula o hash e move o ponteiro. O aluno da produção vê a mesma versão.
+      - name: Exportar e importar na produção
+        run: |
+          set -euo pipefail
+          proxy=(-H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET")
+          deploy=(-H "Authorization: Bearer $FLUVENY_DEPLOY_TOKEN")
+          versions="api/v1/admin/content/units/$UNIT_KEY/versions"
+          curl -fsS "${proxy[@]}" "${deploy[@]}" "$API_URL/$versions/$VERSION_ID/export" \
+            | jq '.data' > "$RUNNER_TEMP/export.json"
+          jq -e --arg id "$VERSION_ID" '.versionId == $id and .approval.approvedBy.name == "Ana CI"' "$RUNNER_TEMP/export.json"
+          import() {
+            curl -sS -o "$RUNNER_TEMP/import.json" -w '%{http_code}' "${proxy[@]}" "${deploy[@]}" \
+              -H 'Content-Type: application/json' --data-binary @- "$PROD_API_URL/$versions/import"
+          }
+          # O canonicalJson alterado não passa: o hash não confere, e nada é gravado.
+          jq '.canonicalJson += " "' "$RUNNER_TEMP/export.json" > "$RUNNER_TEMP/tampered.json"
+          jq -e -n 'input.canonicalJson != input.canonicalJson' "$RUNNER_TEMP/tampered.json" "$RUNNER_TEMP/export.json"
+          test "$(import < "$RUNNER_TEMP/tampered.json")" = 422
+          jq -e '.code == "VERSION_HASH_MISMATCH"' "$RUNNER_TEMP/import.json"
+          test "$(import < "$RUNNER_TEMP/export.json")" = 204
+          # Rodar de novo converge.
+          test "$(import < "$RUNNER_TEMP/export.json")" = 204
+          curl -fsS "${proxy[@]}" "$PROD_API_URL/api/v1/units/$UNIT_KEY" \
+            | jq -e --arg id "$VERSION_ID" '.data.versionId == $id'
+
+      # O registro do PR de promoção, gravado pelo mesmo script do promote-content.yml (só no
+      # runner, nada é commitado), passa no ContentReleasesTest.
+      - name: Registro da versão promovida
+        run: |
+          set -euo pipefail
+          file="content/releases/$UNIT_KEY/${VERSION_ID#sha256:}.json"
+          mkdir -p "content/releases/$UNIT_KEY"
+          scripts/release-file.sh "$UNIT_KEY" "$RUNNER_TEMP/export.json" "$file"
+          ./mvnw -B -ntp -q test -Dtest=ContentReleasesTest -Dsurefire.failIfNoSpecifiedTests=false
+          rm -f "$file"
 
       - name: Recusas
         run: |
-          # Hash fora da homologação: o check falha, e o job de produção pararia.
-          if node scripts/content-bundle.mjs check unit-coming-soon "sha256:$(printf '0%.0s' $(seq 1 64))" --api "$API_URL"; then
-            echo "::error::O check aceitou um hash inexistente."; exit 1
-          fi
-          # Os Tipos têm sinceAppVersion 0.1.0, acima do FLUVENY_MIN_APP_VERSION=0.0.0 desta API
-          # (definido em "Subir a API"): 422 UNSUPPORTED_ACTIVITY_TYPE.
-          if node scripts/content-bundle.mjs publish unit-1 --api "$API_URL" --content src/test/resources/content-fixtures/valid 2> "$RUNNER_TEMP/unsupported.txt"; then
-            echo "::error::A publicação aceitou um Tipo acima da versão mínima do App."; exit 1
-          fi
-          grep -q UNSUPPORTED_ACTIVITY_TYPE "$RUNNER_TEMP/unsupported.txt"
-          # Token errado: 401 (desde a 2.1, Bearer que ninguém reconhece deixa a requisição anônima).
-          if FLUVENY_DEPLOY_TOKEN=errado node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE" 2> "$RUNNER_TEMP/forbidden.txt"; then
-            echo "::error::A publicação aceitou um token errado."; exit 1
+          set -euo pipefail
+          # A publicação do pacote do repositório saiu (história 8.10): 404 em homologação e
+          # produção, mesmo com o token de deploy.
+          for url in "$API_URL" "$PROD_API_URL"; do
+            node scripts/content-bundle.mjs bundle "$UNIT_KEY" --content "$FIXTURE" \
+              | curl -sS -o "$RUNNER_TEMP/bundle.json" -w '%{http_code}' \
+                -H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET" -H "Authorization: Bearer $FLUVENY_DEPLOY_TOKEN" \
+                -H 'Content-Type: application/json' --data-binary @- \
+                "$url/api/v1/admin/content/units/$UNIT_KEY/versions" > "$RUNNER_TEMP/bundle.status"
+            test "$(cat "$RUNNER_TEMP/bundle.status")" = 404
+            jq -e '.code == "BUNDLE_PUBLISH_DISABLED"' "$RUNNER_TEMP/bundle.json"
+          done
+          # Token errado: 401 (Bearer que ninguém reconhece deixa a requisição anônima).
+          if FLUVENY_DEPLOY_TOKEN=errado node scripts/content-bundle.mjs import-draft unit-2 --api "$API_URL" --content "$FIXTURE" 2> "$RUNNER_TEMP/forbidden.txt"; then
+            echo "::error::A importação aceitou um token errado."; exit 1
           fi
           grep -q "A API respondeu 401:" "$RUNNER_TEMP/forbidden.txt"
           grep -q "^UNAUTHENTICATED:" "$RUNNER_TEMP/forbidden.txt"
           # Sem o segredo de proxy (chamada direta ao host, pulando o Worker): 403.
-          if FLUVENY_PROXY_SECRET='' node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$FIXTURE" 2> "$RUNNER_TEMP/no-proxy.txt"; then
-            echo "::error::A publicação passou sem o segredo de proxy."; exit 1
+          if FLUVENY_PROXY_SECRET='' node scripts/content-bundle.mjs import-draft unit-2 --api "$API_URL" --content "$FIXTURE" 2> "$RUNNER_TEMP/no-proxy.txt"; then
+            echo "::error::A importação passou sem o segredo de proxy."; exit 1
           fi
           grep -q "A API respondeu 403:" "$RUNNER_TEMP/no-proxy.txt"
           grep -q "^ACCESS_DENIED:" "$RUNNER_TEMP/no-proxy.txt"
 
-      - name: Candidata nova fica fora do ponteiro e do registro
-        run: |
-          PUBLISHED="$(grep '^version-id=' "$RUNNER_TEMP/prod.out" | cut -d= -f2)"
-          CANDIDATE_DIR="$RUNNER_TEMP/candidate-content"
-          cp -R "$FIXTURE" "$CANDIDATE_DIR"
-          sed -i 's/"title": "Coming soon"/"title": "Coming soon, candidate"/' "$CANDIDATE_DIR/units/unit-coming-soon/unit.json"
-          GITHUB_OUTPUT="$RUNNER_TEMP/new-candidate.out" \
-            node scripts/content-bundle.mjs publish unit-coming-soon --api "$API_URL" --content "$CANDIDATE_DIR" --publish false
-          grep -q '^created=true' "$RUNNER_TEMP/new-candidate.out"
-          grep -q '^published=false' "$RUNNER_TEMP/new-candidate.out"
-          CANDIDATE="$(grep '^version-id=' "$RUNNER_TEMP/new-candidate.out" | cut -d= -f2)"
-          test "$CANDIDATE" != "$PUBLISHED"
-          # O ponteiro continua na versão publicada.
-          curl -fsS -H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET" "$API_URL/api/v1/units/unit-coming-soon" | grep -q "\"versionId\":\"$PUBLISHED\""
-          # A API que tem a candidata a acha; um registro sem ela recusa, e o job de produção pararia.
-          node scripts/content-bundle.mjs check unit-coming-soon "$CANDIDATE" --api "$API_URL"
-          if node scripts/content-bundle.mjs check unit-coming-soon "$CANDIDATE" --api "$EMPTY_API_URL" 2> "$RUNNER_TEMP/missing.txt"; then
-            echo "::error::O check aceitou um hash que o registro não tem."; exit 1
-          fi
-          grep -q "não existe em $EMPTY_API_URL" "$RUNNER_TEMP/missing.txt"
-
-      # O comando do import-draft.yml (história 8.1): a primeira importação grava, a segunda
-      # não muda nada.
-      - name: Importar o rascunho duas vezes
-        run: |
-          GITHUB_OUTPUT="$RUNNER_TEMP/draft-first.out" \
-            node scripts/content-bundle.mjs import-draft unit-1 --api "$API_URL" --content src/test/resources/content-fixtures/valid
-          grep -q '^created=true' "$RUNNER_TEMP/draft-first.out"
-          GITHUB_OUTPUT="$RUNNER_TEMP/draft-second.out" \
-            node scripts/content-bundle.mjs import-draft unit-1 --api "$API_URL" --content src/test/resources/content-fixtures/valid
-          grep -q '^created=false' "$RUNNER_TEMP/draft-second.out"
-
-      - name: O aluno vê a Unidade em breve
-        run: |
-          curl -fsS -H "X-Fluveny-Proxy: $FLUVENY_PROXY_SECRET" "$API_URL/api/v1/units" | tee "$RUNNER_TEMP/units.json"
-          node -e 'const {data}=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if (data.length !== 1 || data[0].unitKey !== "unit-coming-soon" || data[0].comingSoon !== true) process.exit(1)' "$RUNNER_TEMP/units.json"
-
       - name: Log da API
         if: failure()
-        run: cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/api-empty.log"
+        run: cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/api-prod.log"
 
   image:
     name: Imagem

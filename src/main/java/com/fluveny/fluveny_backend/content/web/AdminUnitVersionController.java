@@ -33,6 +33,12 @@ import tools.jackson.databind.JsonNode;
  * Publicação de Versões de Unidade (AD-4, história 1.7) e a promoção da versão aprovada da
  * homologação para a produção (história 8.9). Só os jobs do GitHub Actions chamam, com o token de
  * deploy do ambiente ({@code Role.DEPLOY}).
+ *
+ * <p>Desde a virada (história 8.10), a publicação do pacote do repositório ({@code POST} sem
+ * aprovação) só vale nos perfis {@code local} ou {@code test}, sem {@code prod}; fora deles o
+ * {@link BundlePublishGate} responde {@code 404 BUNDLE_PUBLISH_DISABLED} depois da autenticação e
+ * do papel e antes de ler o corpo, e o conteúdo só chega pelo rascunho (gerar, aprovar, publicar) e
+ * pela promoção. A rota fica no contrato (AD-11: só mudança aditiva no {@code /api/v1}).
  */
 @RestController
 @Tag(name = "content-admin")
@@ -113,6 +119,13 @@ class AdminUnitVersionController {
      */
     @Operation(
             operationId = "publishUnitVersion",
+            description =
+                    "Publicação do pacote do repositório (história 1.7). Desde a virada (história"
+                            + " 8.10), só nos perfis local ou test, sem prod: em homologação e produção,"
+                            + " 404 BUNDLE_PUBLISH_DISABLED depois da autenticação e do papel e"
+                            + " antes de ler o corpo e os parâmetros. O"
+                            + " conteúdo chega pelo rascunho (gerar, aprovar, publicar) e pela"
+                            + " promoção (export e import).",
             requestBody =
                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
                             required = true,
@@ -132,7 +145,13 @@ class AdminUnitVersionController {
                         responseCode = "201",
                         description = "Versão nova gravada",
                         content =
-                                @Content(schema = @Schema(implementation = PublicationBody.class)))
+                                @Content(schema = @Schema(implementation = PublicationBody.class))),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description =
+                                "BUNDLE_PUBLISH_DISABLED (problem+json): fora dos perfis local"
+                                        + " e test, isto é, em homologação e produção",
+                        content = @Content(mediaType = "application/problem+json"))
             })
     @PostMapping
     ResponseEntity<ApiResponse<Publication>> publish(

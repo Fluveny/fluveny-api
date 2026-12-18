@@ -557,8 +557,7 @@ class ContentDraftIT {
 
     @Test
     void theReassembledDraftHasTheSameHashAsThePublication() throws Exception {
-        Path content =
-                Path.of(System.getProperty("basedir", System.getProperty("user.dir")), "content");
+        Path content = ContentUnitsTest.FIXTURE;
         ObjectNode bundle =
                 UnitBundle.fromDirectory(
                         content.resolve("units/unit-1"), content.resolve("media.json"));

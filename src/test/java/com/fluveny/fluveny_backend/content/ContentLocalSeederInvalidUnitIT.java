@@ -18,9 +18,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Uma Unidade inválida em {@code content/units/} fica de fora do perfil {@code local}, sem derrubar
- * a partida nem as outras Unidades: só a {@code unit-1} válida é listada, e o {@code /local/seed}
- * continua respondendo 200.
+ * Uma Unidade inválida em {@code units/} da pasta de conteúdo fica de fora do perfil {@code local},
+ * sem derrubar a partida nem as outras Unidades: só a {@code unit-1} válida é listada, e o {@code
+ * /local/seed} continua respondendo 200.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

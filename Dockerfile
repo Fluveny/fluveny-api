@@ -20,10 +20,12 @@ RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /api
 
 COPY --from=builder /api/target/*.jar app.jar
-# Só para o carregador do perfil local (história 1.7): em homologação e produção o
-# conteúdo chega pelo job "Publicar conteúdo".
-COPY content/units ./content/units
-COPY content/media.json ./content/media.json
+# Só para o carregador do perfil local (o compose do App): a Unit 1 e a Unit 2
+# congeladas como fixture de teste (história 8.10). Em homologação e produção o
+# carregador nem existe, e o conteúdo chega pelo rascunho e pela promoção.
+COPY src/test/resources/content-fixtures/units ./content-fixtures/units
+COPY src/test/resources/content-fixtures/media.json ./content-fixtures/media.json
+ENV FLUVENY_CONTENT_DIR=/api/content-fixtures
 
 USER app
 

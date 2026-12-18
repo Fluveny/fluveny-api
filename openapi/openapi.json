@@ -5949,6 +5949,7 @@
     },
     "/api/v1/admin/content/units/{unitKey}/versions" : {
       "post" : {
+        "description" : "Publicação do pacote do repositório (história 1.7). Desde a virada (história 8.10), só nos perfis local ou test, sem prod: em homologação e produção, 404 BUNDLE_PUBLISH_DISABLED depois da autenticação e do papel e antes de ler o corpo e os parâmetros. O conteúdo chega pelo rascunho (gerar, aprovar, publicar) e pela promoção (export e import).",
         "operationId" : "publishUnitVersion",
         "parameters" : [ {
           "in" : "path",
@@ -5996,6 +5997,12 @@
               }
             },
             "description" : "Versão nova gravada"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : { }
+            },
+            "description" : "BUNDLE_PUBLISH_DISABLED (problem+json): fora dos perfis local e test, isto é, em homologação e produção"
           }
         },
         "tags" : [ "content-admin" ]

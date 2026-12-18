@@ -1,6 +1,8 @@
 package com.fluveny.fluveny_backend.platform.local;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +62,13 @@ class LocalDataLoaderIT {
                 .andExpect(jsonPath("$.data.seeders[1]").value("second"));
 
         assertThat(count()).as("sem duplicar").isEqualTo(2);
+
+        // História 8.10: sem FLUVENY_CONTENT_DIR, o carregador de content publica a Unit 1 e a
+        // Unit 2 congeladas na fixture (src/test/resources/content-fixtures).
+        this.mvc
+                .perform(get("/api/v1/units"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].unitKey", contains("unit-1", "unit-2")));
     }
 
     @Test

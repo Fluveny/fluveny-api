@@ -3,9 +3,11 @@
 # As chaves de conteúdo (activityKey, itemKey etc.) seguem o formato
 # s<estágio>-<nome-em-kebab-case>, como "s2-questions-lucy". Algumas têm
 # entropia alta o bastante para a regra generic-api-key acusá-las como segredo
-# (PR #160, conteúdo da 3.8). A exceção vale só para esse formato e só em
-# content/units/, então um segredo de verdade em qualquer outro lugar continua
-# bloqueando a CI.
+# (PR #160, conteúdo da 3.8). A exceção vale só para esse formato e só nos
+# JSON de conteúdo: a Unit 1 e a Unit 2 congeladas em
+# src/test/resources/content-fixtures/units/ (desde a virada, história 8.10) e
+# os registros de content/releases/, cujo canonicalJson traz as mesmas chaves.
+# Um segredo de verdade em qualquer outro lugar continua bloqueando a CI.
 
 [extend]
 useDefault = true
@@ -13,7 +15,10 @@ useDefault = true
 [[rules]]
 id = "generic-api-key"
 [rules.allowlist]
-paths = ['''^content/units/.*\.json$''']
+paths = [
+  '''^src/test/resources/content-fixtures/units/.*\.json$''',
+  '''^content/releases/.*\.json$''',
+]
 regexTarget = "secret"
 regexes = ['''^s\d+-[a-z0-9]+(-[a-z0-9]+)*$''']
 condition = "AND"

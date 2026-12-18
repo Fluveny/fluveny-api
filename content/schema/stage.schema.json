@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/stage.schema.json",
   "title": "Estágio",
-  "description": "content/units/<unitKey>/stages/<stageKey>.json.",
+  "description": "units/<unitKey>/stages/<stageKey>.json de uma pasta de conteúdo (a fixture congelada em src/test/resources/content-fixtures) ou um Estágio do rascunho.",
   "type": "object",
   "additionalProperties": false,
   "required": ["stageKey", "title", "activities"],

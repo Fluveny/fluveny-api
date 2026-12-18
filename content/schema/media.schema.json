@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/media.schema.json",
   "title": "Manifesto de mídia",
-  "description": "content/media.json: mediaKey → {kind, source, url?, alt?}. O conteúdo referencia mídia só pelo mediaKey; url é obrigatória quando source é remote. alt é o texto alternativo padrão de uma imagem enviada pelo Painel (história 8.6); o conteúdo continua com o próprio alt onde usa a imagem.",
+  "description": "media.json de uma pasta de conteúdo (a fixture congelada em src/test/resources/content-fixtures) ou o media do pacote: mediaKey → {kind, source, url?, alt?}. O conteúdo referencia mídia só pelo mediaKey; url é obrigatória quando source é remote. alt é o texto alternativo padrão de uma imagem enviada pelo Painel (história 8.6); o conteúdo continua com o próprio alt onde usa a imagem.",
   "type": "object",
   "propertyNames": { "$ref": "key.schema.json" },
   "additionalProperties": { "$ref": "#/$defs/media" },

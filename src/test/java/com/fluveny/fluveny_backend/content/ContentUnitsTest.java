@@ -11,14 +11,20 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
- * Valida o conteúdo real de {@code content/} (FR-29, AD-4): {@code media.json} e cada {@code
- * units/<unitKey>/}. Falha com o relatório completo, um erro por linha, para o PR de conteúdo não
- * chegar a um ambiente.
+ * Valida a Unit 1 e a Unit 2 congeladas na fixture (FR-29, AD-4, história 8.10): {@code media.json}
+ * e cada {@code units/<unitKey>/} de {@code src/test/resources/content-fixtures}, contra o schema
+ * de {@code content/schema/}. Falha com o relatório completo, um erro por linha.
  */
 class ContentUnitsTest {
 
-    static final Path CONTENT =
-            Path.of(System.getProperty("basedir", System.getProperty("user.dir")), "content");
+    static final Path BASEDIR =
+            Path.of(System.getProperty("basedir", System.getProperty("user.dir")));
+
+    /** O schema do repositório (a fonte única, AD-6). */
+    static final Path CONTENT = BASEDIR.resolve("content");
+
+    /** A Unit 1 e a Unit 2 congeladas (história 8.10): {@code units/} e {@code media.json}. */
+    static final Path FIXTURE = BASEDIR.resolve("src/test/resources/content-fixtures");
 
     /**
      * O caminho do teste: valida a pasta e falha listando arquivo, ponteiro, regra e chave de cada
@@ -37,8 +43,8 @@ class ContentUnitsTest {
     }
 
     @Test
-    void realContentIsValid() {
-        assertValid(CONTENT);
+    void frozenContentIsValid() {
+        assertValid(FIXTURE);
     }
 
     /** 2º critério de aceite da 1.5: conteúdo inválido falha com o relatório completo. */

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fluveny.github.io/content-schema/v1/unit.schema.json",
   "title": "Unidade",
-  "description": "content/units/<unitKey>/unit.json. Cada Estágio de stages tem o arquivo stages/<stageKey>.json, na mesma ordem.",
+  "description": "units/<unitKey>/unit.json de uma pasta de conteúdo (a fixture congelada em src/test/resources/content-fixtures) ou a parte Unidade do rascunho. Cada Estágio de stages tem o arquivo stages/<stageKey>.json, na mesma ordem.",
   "type": "object",
   "additionalProperties": false,
   "required": ["unitKey", "order", "schemaVersion", "title", "stages", "usefulExpressions"],
